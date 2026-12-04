@@ -37,13 +37,13 @@ clojure -Tneorepl eval :session agent :args '["(+ 1 2)"]'
 clojure -Tneorepl doc :args map
 ```
 
-Java 22 and newer warn about the native code JLine calls unless the JVM
-gets `--enable-native-access=ALL-UNNAMED`, which an installed tool can't
-pass, so the tool's REPL takes the terminal JLine drives with `stty`
-instead, except on Windows, which keeps the warning.
-`clojure -J--enable-native-access=ALL-UNNAMED -Tneorepl repl` passes it.
-An alias in `~/.clojure/deps.edn` runs the command line as it is, the JVM
-option included, with the latest release's tag and commit:
+Java 22 and newer warn about the native code JLine calls unless the JVM gets
+`--enable-native-access=ALL-UNNAMED`, which an installed tool can't pass, so
+the tool's REPL takes the terminal JLine drives with `stty` instead, except
+on Windows, which keeps the warning. `clojure
+-J--enable-native-access=ALL-UNNAMED -Tneorepl repl` passes it. An alias in
+`~/.clojure/deps.edn` runs the command line as it is, the JVM option
+included, with the latest release's tag and commit:
 
 ```clojure
 {:aliases
@@ -63,35 +63,36 @@ notices.
 `neorepl` connects to the nREPL server whose `.nrepl-port` file is in the
 current directory or one of its parents (`neorepl ports` lists the ones it
 can see) and starts a REPL. Enter evaluates the input once its forms are
-complete, and before that starts a line indented for the form it's in,
-Ctrl-C interrupts an evaluation and Ctrl-D exits. Code gets
-highlighted, along with the delimiter that pairs with the one at the cursor,
-values get pretty printed and the history is kept per project. What gets
-printed after an evaluation's done shows up above the prompt, and that
-includes what the server's own threads print, like a web server's
-handlers, with nREPL 1.5 or later and babashka. So do the values sent to
-`tap>` in Clojure, with cider-nrepl 0.64 or later, and `,tap` opens the
-last one in the inspector.
-TAB completes, and the arglists of the function you're calling show up
-under the input, with the parameter the argument at the cursor goes into in
-bold, and a macro's, like `defn`'s, matched by their shape. C-x C-d shows
-the documentation of what's at the cursor, C-x C-s its source and C-x C-a
-the vars whose names have it in them. C-x C-e opens what you've typed in
-your `$EDITOR`, as it does in bash, and brings back what you save, and C-x
-Enter evaluates only the form at the cursor, or the one right before it,
-then brings back what you'd typed. After an evaluation, the prompt shows
-at its right whether it worked, ✓ or ✗, and how long it took, until you
-press Enter.
+complete, and before that starts a line indented for the form it's in, Ctrl-C
+interrupts an evaluation and Ctrl-D exits. Code gets highlighted, along with
+the delimiter that pairs with the one at the cursor, values get pretty
+printed and the history is kept per project. What gets printed after an
+evaluation's done shows up above the prompt, and that includes what the
+server's own threads print, like a web server's handlers, with nREPL 1.5 or
+later and babashka. So do the values sent to `tap>` in Clojure, with
+cider-nrepl 0.64 or later, and `,tap` opens the last one in the inspector.
+
+TAB completes, and the arglists of the function you're calling show up under
+the input, with the parameter the argument at the cursor goes into in bold,
+and a macro's, like `defn`'s, matched by their shape. C-x C-d shows the
+documentation of what's at the cursor, C-x C-s its source and C-x C-a the
+vars whose names have it in them. C-x C-e opens what you've typed in your
+`$EDITOR`, as it does in bash, and brings back what you save, and C-x Enter
+evaluates only the form at the cursor, or the one right before it, then
+brings back what you'd typed. After an evaluation, the prompt shows at its
+right whether it worked, ✓ or ✗, and how long it took, until you press Enter.
+
 Commands start with a comma, the CIDER way: `,doc`, `,source`, `,apropos`,
 `,macroexpand`, `,pst` for the last error's stack trace, `,stacktrace` to
 browse it, `,reload`, `,autoreload` to reload what changed before each
 evaluation, `,test`, `,inspect`, `,trace`, `,profile`, `,edit` to open a
 definition in your `$EDITOR`, a copy of it for one in a jar, or with
-cider-nrepl, the namespace's file without a name, `,ns` to switch
-namespaces, loading the one you name if it isn't yet, or without a name, to
-browse them, their vars and their docs, `,spec` to browse the specs, from
-one to those its form names, `,sessions` to step into another session, like
-an agent's, and `,help` for the rest.
+cider-nrepl, the namespace's file without a name, `,ns` to switch namespaces,
+loading the one you name if it isn't yet, or without a name, to browse them,
+their vars and their docs, `,spec` to browse the specs, from one to those its
+form names, `,sessions` to step into another session, like an agent's, and
+`,help` for the rest.
+
 Without a terminal, say in a pipe or Emacs' `M-x shell`, it works like
 `clojure.main`'s REPL instead.
 
@@ -137,20 +138,19 @@ wide as the terminal, `server-output`, what the server's System/out and
 System/err get, and `taps`, for what shows up above the prompt, `quiet`,
 which leaves all of that out for a while, `outcome`, for how the last
 evaluation went at the right of the prompt, `hints`, for what could fix an
-error and where to see more of it, `tooling`, for the namespaces
-of nREPL, cider-nrepl and its libraries in `,apropos` and `,ns`, which are
-left out unless they're the project's, and `autoreload`. `print-length`
-and `print-level` take a number, how many items of a collection a value
-shows and how deep it goes, or `off`, which leaves that to the session's
-`*print-length*` and `*print-level*`. Pretty printing counts a map's
-entries as a level, as `clojure.pprint` does, so at level 1 `{:a 1}` is
-`{#}`. C-x C-h toggles eldoc, C-x C-p
-pretty printing and C-x C-q quiet, and every setting that's on or off,
-but autoreload, has a widget the inputrc can bind a key to, named
-`neorepl-toggle-` and the setting, like `"\C-xt": neorepl-toggle-taps`.
-What they start as goes in `~/.config/neorepl/config.edn`, or under
-`$XDG_CONFIG_HOME` if that's set, and `NO_COLOR` turns colors off whatever
-it says:
+error and where to see more of it, `tooling`, for the namespaces of nREPL,
+cider-nrepl and its libraries in `,apropos` and `,ns`, which are left out
+unless they're the project's, and `autoreload`. `print-length` and
+`print-level` take a number, how many items of a collection a value shows and
+how deep it goes, or `off`, which leaves that to the session's
+`*print-length*` and `*print-level*`. Pretty printing counts a map's entries
+as a level, as `clojure.pprint` does, so at level 1 `{:a 1}` is `{#}`. C-x
+C-h toggles eldoc, C-x C-p pretty printing and C-x C-q quiet, and every
+setting that's on or off, but autoreload, has a widget the inputrc can bind a
+key to, named `neorepl-toggle-` and the setting, like `"\C-xt":
+neorepl-toggle-taps`. What they start as goes in
+`~/.config/neorepl/config.edn`, or under `$XDG_CONFIG_HOME` if that's set,
+and `NO_COLOR` turns colors off whatever it says:
 
 ```clojure
 {:eldoc false
@@ -229,11 +229,11 @@ them as `suggestions`, each with the code to evaluate for it, as the MCP
 
 Evaluations share a session, so `*ns*`, `*1` and `*e` carry over from one
 call to the next. `--session NAME` keeps separate ones apart, `neorepl
-sessions` lists them and `neorepl sessions close NAME` starts one over.
-In the REPL, `,sessions NAME` steps into one, say to see what an agent left
-in `*1` and `*e`, and `,sessions -` steps back out.
-Servers whose sessions end with the connection, like Basilisp's and jank's,
-start each call afresh. `neorepl eval --help` has the rest.
+sessions` lists them and `neorepl sessions close NAME` starts one over. In
+the REPL, `,sessions NAME` steps into one, say to see what an agent left in
+`*1` and `*e`, and `,sessions -` steps back out. Servers whose sessions end
+with the connection, like Basilisp's and jank's, start each call afresh.
+`neorepl eval --help` has the rest.
 
 `neorepl load` loads a file the way `load-file` does, which is how you get
 your changes into the running program after editing it:
@@ -249,10 +249,10 @@ defined, `neorepl refs` which functions use it, or with `--deps`, which it
 uses, and `neorepl reload` reloads code, all using cider-nrepl when the
 server has it, which `refs` takes. `neorepl apropos` leaves out the vars of
 nREPL, cider-nrepl and its libraries, unless they're the project's or
-`--tooling` keeps them. In the REPL, `refs` and `refs --deps`
-are `,refs` and `,deps`. `--session NAME` looks things up as that session
-sees them: in its language, ClojureScript included, and in its namespace,
-the Clojure one in ClojureScript, which `--ns` can name otherwise:
+`--tooling` keeps them. In the REPL, `refs` and `refs --deps` are `,refs` and
+`,deps`. `--session NAME` looks things up as that session sees them: in its
+language, ClojureScript included, and in its namespace, the Clojure one in
+ClojureScript, which `--ns` can name otherwise:
 
 ```shell
 neorepl doc map
@@ -279,15 +279,14 @@ cider-nrepl, 0.64 or later on shadow-cljs.
 
 `,inspect` shows a value, or the last one without code, in cider-nrepl's
 inspector, full-screen: the arrow keys (or `j` and `k`) move between the
-values in it, Enter or → digs into one, Backspace or ← goes back, `[` and
-`]` page through big collections, a screenful at a time, `v` shows the
-object's fields, `P` turns pretty printing on and off, `g` shows the value
-again, for one that changes, like an atom's, `d` defines what's being
-inspected as a var in the REPL's namespace, under the name you type, and
-`q` takes you back to the REPL. `neorepl inspect` pushes, pops, pages and
-defines the same way for scripts and agents, one step at a time, since the
-inspector stays in the session. Both take
-cider-nrepl or babashka on the server:
+values in it, Enter or → digs into one, Backspace or ← goes back, `[` and `]`
+page through big collections, a screenful at a time, `v` shows the object's
+fields, `P` turns pretty printing on and off, `g` shows the value again, for
+one that changes, like an atom's, `d` defines what's being inspected as a var
+in the REPL's namespace, under the name you type, and `q` takes you back to
+the REPL. `neorepl inspect` pushes, pops, pages and defines the same way for
+scripts and agents, one step at a time, since the inspector stays in the
+session. Both take cider-nrepl or babashka on the server:
 
 ```shell
 neorepl inspect '(System/getProperties)'
@@ -296,13 +295,13 @@ neorepl inspect --pop
 neorepl inspect --def props
 ```
 
-`,stacktrace` shows the last error full-screen the same way: Enter on a
-frame opens its source in your `$EDITOR` at that line, coming back to the
-view after, and `a` brings back the frames `,pst` leaves out, the ones of the REPL's own machinery and the
-repeats of the same function. With cider-nrepl, `i` inspects the cause the
-frame's in and `d` its ex-data, and `q` brings you back. After a `,test`
-with errors it shows those, each under the test it's from, until an
-evaluation fails.
+`,stacktrace` shows the last error full-screen the same way: Enter on a frame
+opens its source in your `$EDITOR` at that line, coming back to the view
+after, and `a` brings back the frames `,pst` leaves out, the ones of the
+REPL's own machinery and the repeats of the same function. With cider-nrepl,
+`i` inspects the cause the frame's in and `d` its ex-data, and `q` brings you
+back. After a `,test` with errors it shows those, each under the test it's
+from, until an evaluation fails.
 
 `,trace` traces functions, or every function in a namespace, so each call
 shows its arguments and what it returns, nested in the calls it's in.
@@ -323,32 +322,32 @@ neorepl untrace
 CIDER's, which babashka has too since 1.13.230: it evaluates the function's
 source again with `#dbg` in front, the file's as it is now, which `#dbg` or
 `#break` typed in front of a form does too. When an evaluation gets there,
-the REPL shows the form it stopped at, marked on its line, and its value,
-and the keys act at once: `n` for the next step, `i` and `o` to step in and
-out, `c` to go on to the next breakpoint, `l` for the locals, `e` or `(` for
-an expression evaluated with them, `j` for one to return in place of the
-form, `p` to inspect the value, `q` to stop, and `?` for the rest. Enter
-repeats the last step. Without a terminal they're lines.
+the REPL shows the form it stopped at, marked on its line, and its value, and
+the keys act at once: `n` for the next step, `i` and `o` to step in and out,
+`c` to go on to the next breakpoint, `l` for the locals, `e` or `(` for an
+expression evaluated with them, `j` for one to return in place of the form,
+`p` to inspect the value, `q` to stop, and `?` for the rest. Enter repeats
+the last step. Without a terminal they're lines.
+
 `,break-at FILE LINE` has what starts at a line of a file stop at each step,
 evaluating the top-level form it's in again, as the file has it now, with
-`#dbg` in front of the forms on that line, so a method, a function in a
-`def` or a line in the middle of a long function can stop too, and a
-definition's first line has all of it stop, as `,break` does. The methods of
-a `defrecord` or a `deftype` can't, as cider-nrepl's debugger leaves them
-alone, and neither can ClojureScript. `,breaks` lists the functions and the
-lines that stop, `,unbreak` evaluates the source again without `#dbg`, and
-`,unbreak-at FILE LINE` takes one line out. After an error, `,debug` runs
-the input again, stopping where it throws: the first of the project's
-functions in the stack trace gets `#dbg!` for that evaluation, which stops
-only at the form that throws, with its locals, where `j` returns a value in
-its place. When the REPL exits, what it instrumented runs as it is again. A
-server's debugger has one client, the last to start it, so CIDER's stops
-getting the breakpoints once the REPL starts it, and a breakpoint on a
-thread of its own, like an HTTP handler's, waits, with a note above the
-prompt, until `,stop` goes to it, and to the ones that come after it, or the
-REPL exits. `q` takes JDK 19 or older, or `-Djdk.attach.allowAttachSelf`,
-which the servers `neorepl server` starts have, for nREPL to stop the
-evaluation.
+`#dbg` in front of the forms on that line, so a method, a function in a `def`
+or a line in the middle of a long function can stop too, and a definition's
+first line has all of it stop, as `,break` does. The methods of a `defrecord`
+or a `deftype` can't, as cider-nrepl's debugger leaves them alone, and
+neither can ClojureScript. `,breaks` lists the functions and the lines that
+stop, `,unbreak` evaluates the source again without `#dbg`, and `,unbreak-at
+FILE LINE` takes one line out. After an error, `,debug` runs the input again,
+stopping where it throws: the first of the project's functions in the stack
+trace gets `#dbg!` for that evaluation, which stops only at the form that
+throws, with its locals, where `j` returns a value in its place. When the
+REPL exits, what it instrumented runs as it is again. A server's debugger has
+one client, the last to start it, so CIDER's stops getting the breakpoints
+once the REPL starts it, and a breakpoint on a thread of its own, like an
+HTTP handler's, waits, with a note above the prompt, until `,stop` goes to
+it, and to the ones that come after it, or the REPL exits. `q` takes JDK 19
+or older, or `-Djdk.attach.allowAttachSelf`, which the servers `neorepl
+server` starts have, for nREPL to stop the evaluation.
 
 ```
 user=> ,break demo.cart/line-total
@@ -432,19 +431,18 @@ claude mcp add neorepl -- neorepl mcp
 
 Its tools are `eval`, `load`, `doc`, `source`, `where`, `refs`, `apropos`,
 `macroexpand`, `reload`, `test`, `retest`, `pst`, `interrupt`, `check` and
-`ports`, with `check` taking a `fix` argument for `--fix` and `refs` a
-`deps` one for `--deps`, and they share the CLI's sessions, the one called
-`agent` unless a call names another, so `neorepl eval --session agent` and
-the `eval` tool see the same state. That's fewer tools
-than the CLI has commands on purpose: an agent pays for every tool's
-description in its context on every turn, whether it uses it or not, while a
-command costs nothing until it runs. So completion, which is for people
-typing, and the inspector, which pages through a value a round trip at a
-time, are left out, as is managing sessions and servers, which is the job of
-whatever starts `neorepl mcp`. Evaluations get cut at 10,000 characters and
-interrupted after 60 seconds, unless `--max-output` and `--timeout` say
-otherwise, so a stray `(range)` or an endless loop can't take over the
-agent's context or the session.
+`ports`, with `check` taking a `fix` argument for `--fix` and `refs` a `deps`
+one for `--deps`, and they share the CLI's sessions, the one called `agent`
+unless a call names another, so `neorepl eval --session agent` and the `eval`
+tool see the same state. That's fewer tools than the CLI has commands on
+purpose: an agent pays for every tool's description in its context on every
+turn, whether it uses it or not, while a command costs nothing until it runs.
+So completion, which is for people typing, and the inspector, which pages
+through a value a round trip at a time, are left out, as is managing sessions
+and servers, which is the job of whatever starts `neorepl mcp`. Evaluations
+get cut at 10,000 characters and interrupted after 60 seconds, unless
+`--max-output` and `--timeout` say otherwise, so a stray `(range)` or an
+endless loop can't take over the agent's context or the session.
 
 ## What works where
 
