@@ -1,9 +1,9 @@
 # neorepl
 
 A terminal REPL for Clojure (and friends) built on nREPL. It's meant as a
-spiritual successor to [REPLy](https://github.com/trptcolin/reply), with a
-proper line editor, the core of CIDER's tooling and a CLI that works just as
-well for scripts and coding agents as it does for people. [Its
+successor to [REPLy](https://github.com/trptcolin/reply), with a proper line
+editor, the core of CIDER's tooling and a CLI that works just as well for
+scripts and coding agents as it does for people. [Its
 site](https://nrepl.github.io/neorepl/) shows it in action.
 
 It's not at 1.0 yet, but most of what's planned for it is already there: the
@@ -84,7 +84,8 @@ vars whose names have it in them. C-x C-e opens what you've typed in your
 `$EDITOR`, as it does in bash, and brings back what you save, and C-x Enter
 evaluates only the form at the cursor, or the one right before it, then
 brings back what you'd typed. After an evaluation, the prompt shows at its
-right whether it worked, ✓ or ✗, and how long it took, until you press Enter.
+right whether it worked, `✓` or `✗`, and how long it took, until you press
+Enter.
 
 Commands start with a comma, the CIDER way: `,doc`, `,source`, `,apropos`,
 `,macroexpand`, `,pst` for the last error's stack trace, `,stacktrace` to
@@ -271,8 +272,8 @@ call to the next. `--session NAME` keeps separate ones apart, `neorepl
 sessions` lists them and `neorepl sessions close NAME` starts one over. In
 the REPL, `,sessions NAME` steps into one, say to see what an agent left in
 `*1` and `*e`, and `,sessions -` steps back out. Servers whose sessions end
-with the connection, like Basilisp's and jank's, start each call afresh.
-`neorepl eval --help` has the rest.
+with the connection, like Basilisp's and jank's, start each call from
+scratch. `neorepl eval --help` has the rest.
 
 `neorepl interrupt` stops the evaluation running in a session. It's for
 evaluations nobody's waiting for anymore, like the one a killed `neorepl
@@ -288,7 +289,7 @@ neorepl load src/my/app.clj
 ### Looking things up
 
 `neorepl doc`, `neorepl source`, `neorepl apropos` and `neorepl pst` do what
-their `clojure.repl` namesakes do, `neorepl macroexpand` expands macros,
+their `clojure.repl` counterparts do, `neorepl macroexpand` expands macros,
 `neorepl complete` lists completions, `neorepl where` says where something's
 defined, `neorepl refs` which functions use it, or with `--deps`, which it
 uses, and `neorepl reload` reloads code, all using cider-nrepl when the
@@ -326,9 +327,9 @@ cider-nrepl, 0.64 or later on shadow-cljs.
 
 ### Checking delimiters
 
-`neorepl check` finds unbalanced parens, brackets and braces, the most common
-way for an edit (or a coding agent) to break a Clojure file. It doesn't need
-a server:
+`neorepl check` finds parens, brackets and braces that don't match, the most
+common way for an edit (or a coding agent) to break a Clojure file. It
+doesn't need a server:
 
 ```shell
 $ neorepl check src/my/app.clj
@@ -352,14 +353,14 @@ src/my/app.clj:12:1: Unclosed (, repaired from the indentation
 
 `,inspect` shows a value, or the last one without code, in cider-nrepl's
 inspector, full-screen: the arrow keys (or `j` and `k`) move between the
-values in it, Enter or → digs into one, Backspace or ← goes back, `[` and `]`
-page through big collections, a screenful at a time, `v` shows the object's
-fields, `P` turns pretty printing on and off, `g` shows the value again, for
-one that changes, like an atom's, `d` defines what's being inspected as a var
-in the REPL's namespace, under the name you type, and `q` takes you back to
-the REPL. `neorepl inspect` pushes, pops, pages and defines the same way for
-scripts and agents, one step at a time, since the inspector stays in the
-session. Both take cider-nrepl or babashka on the server:
+values in it, Enter or the right arrow digs into one, Backspace or the left
+arrow goes back, `[` and `]` page through big collections, `v` shows the
+object's fields, `P` turns pretty printing on and off, `g` shows the value
+again, for one that changes, like an atom's, `d` defines what's being
+inspected as a var in the REPL's namespace, under the name you type, and `q`
+takes you back to the REPL. `neorepl inspect` pushes, pops, pages and defines
+the same way for scripts and agents, one step at a time, since the inspector
+stays in the session. Both take cider-nrepl or babashka on the server:
 
 ```shell
 neorepl inspect '(System/getProperties)'
@@ -570,7 +571,7 @@ with any nREPL server out there. Here's how the three stack up in practice
 
 In short, clojure-cli.repl is the one to try if you live in deps.edn and want
 the fanciest line editing, and `bb repl --connect` is a lightweight way to
-poke at a running server. neorepl follows CIDER: it sends the ops CIDER
+play with a running server. neorepl follows CIDER: it sends the ops CIDER
 sends, so it gets the most out of a server with cider-nrepl (or babashka's
 take on it) and falls back to nREPL's built-in ops and plain evaluation
 without one. It doesn't add middleware of its own.
