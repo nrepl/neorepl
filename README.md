@@ -3,13 +3,15 @@
 A terminal REPL for Clojure (and friends) built on nREPL. It's meant as a
 spiritual successor to [REPLy](https://github.com/trptcolin/reply), with a
 proper line editor, the core of CIDER's tooling and a CLI that works just as
-well for scripts and coding agents as it does for people.
-[Its site](https://nrepl.github.io/neorepl/) shows it in action.
+well for scripts and coding agents as it does for people. [Its
+site](https://nrepl.github.io/neorepl/) shows it in action.
 
-It's early days: there's a REPL, jack-in and a handful of command line
-tools. [PLAN.md](PLAN.md) has the details on where this is going.
+It's not at 1.0 yet, but most of what's planned for it is already there: the
+REPL, jack-in, CIDER's inspector, test runner and debugger, and a command
+line for scripts and agents. [PLAN.md](PLAN.md) has the details on where this
+is going.
 
-## Usage
+## Installation
 
 [bbin](https://github.com/babashka/bbin) installs the latest release as a
 `neorepl` command, which runs on [babashka](https://babashka.org) 1.13.227
@@ -60,6 +62,8 @@ Either way it takes about a second to start on the JVM, against a fraction
 of that on babashka, which a coding agent running one command after another
 notices.
 
+## The REPL
+
 `neorepl` connects to the nREPL server whose `.nrepl-port` file is in the
 current directory or one of its parents (`neorepl ports` lists the ones it
 can see) and starts a REPL. Enter evaluates the input once its forms are
@@ -96,6 +100,8 @@ form names, `,sessions` to step into another session, like an agent's, and
 Without a terminal, say in a pipe or Emacs' `M-x shell`, it works like
 `clojure.main`'s REPL instead.
 
+### Errors and fixes
+
 When code names something that isn't there, the REPL marks the name in what
 you typed and lists what could fix it, each with the `,fix` that tries it:
 the requires and imports cider-nrepl 0.64 or babashka 1.13.230 finds for it,
@@ -119,6 +125,8 @@ nil
 "a, b"
 ```
 
+### The line editor
+
 The line editor, JLine, takes the readline settings it knows from
 `~/.inputrc`, or the file `$INPUTRC` names, so `set editing-mode vi` there
 gets you vi's keys, and what's for neorepl alone goes under `$if neorepl`.
@@ -131,6 +139,8 @@ $if neorepl
   set features-max-buffer-size 10000
 $endif
 ```
+
+### Settings
 
 `,set` lists the REPL's settings and turns them on or off: `eldoc`, the
 arglists under the input, `color`, `pretty`, for values pretty printed as
@@ -162,6 +172,22 @@ nbb and Basilisp print values their own way, not pretty and without the
 limits. babashka before 1.13.230 takes the limits only when it pretty
 prints, and ignores the session's own `*print-length*` and `*print-level*`.
 
+## Servers
+
+Every command that talks to a server finds it the way the REPL does. It
+looks for the nearest port file (`.nrepl-port`, or shadow-cljs's
+`.shadow-cljs/nrepl.port`) in the current directory and its parents. You can
+also point it at a server yourself with `--port` (plus `--host`, if it's on
+another machine) or `--url`, which takes `nrepl://HOST:PORT` or
+`nrepl+unix:PATH` for a Unix socket:
+
+```shell
+neorepl --port 7888
+neorepl eval --url nrepl+unix:/tmp/nrepl.sock '(+ 1 2)'
+```
+
+### Starting a server
+
 With no server to connect to, `neorepl` starts one for the project, the way
 CIDER's jack-in does, and stops it when the REPL ends. The project's build
 tool runs it, with cider-nrepl: Leiningen for a `project.clj`, the Clojure
@@ -179,6 +205,8 @@ one that stays up until you stop it, for editors, coding agents and
 neorepl --aliases :dev:test
 neorepl server --port 7888
 ```
+
+### ClojureScript
 
 ClojureScript REPLs run inside a Clojure session on the server, through
 shadow-cljs or piggieback, which jack-in adds to deps.edn and Leiningen
@@ -202,7 +230,18 @@ still running. With shadow-cljs a second Ctrl-C stops waiting for it, and
 piggieback stops waiting on the first Ctrl-C, though the code keeps the
 runtime busy.
 
-`neorepl eval` evaluates code on the same server:
+## The command line
+
+Most of what the REPL does is a `neorepl` command too, for scripts, editors
+and agents. The commands print text by default, and edn or JSON with
+`--format`. They exit with 0 when they worked and 1 when they didn't (e.g. an
+evaluation that throws, or a lookup that finds nothing), 2 on usage errors
+and 3 when there's no server to talk to. `neorepl COMMAND --help` has each
+command's options.
+
+### Evaluating code
+
+`neorepl eval` evaluates code on the server:
 
 ```shell
 neorepl eval '(+ 1 2)'
@@ -235,12 +274,18 @@ the REPL, `,sessions NAME` steps into one, say to see what an agent left in
 with the connection, like Basilisp's and jank's, start each call afresh.
 `neorepl eval --help` has the rest.
 
+`neorepl interrupt` stops the evaluation running in a session. It's for
+evaluations nobody's waiting for anymore, like the one a killed `neorepl
+eval` left behind.
+
 `neorepl load` loads a file the way `load-file` does, which is how you get
 your changes into the running program after editing it:
 
 ```shell
 neorepl load src/my/app.clj
 ```
+
+### Looking things up
 
 `neorepl doc`, `neorepl source`, `neorepl apropos` and `neorepl pst` do what
 their `clojure.repl` namesakes do, `neorepl macroexpand` expands macros,
@@ -260,6 +305,8 @@ neorepl source --ns my.app my.app/start
 neorepl pst --format json
 ```
 
+### Running tests
+
 `neorepl test` runs tests, in the namespaces you name, the tests you name or,
 without either, the whole project's, and prints what didn't pass and where,
 with the stack trace of each error down to the test that hit it. With
@@ -276,6 +323,32 @@ neorepl test --format json my.app-test/start-test
 
 In a session in ClojureScript they run the ClojureScript tests, which takes
 cider-nrepl, 0.64 or later on shadow-cljs.
+
+### Checking delimiters
+
+`neorepl check` finds unbalanced parens, brackets and braces, the most common
+way for an edit (or a coding agent) to break a Clojure file. It doesn't need
+a server:
+
+```shell
+$ neorepl check src/my/app.clj
+src/my/app.clj:12:1: Unclosed (
+```
+
+`--fix` repairs them the way parinfer's indent mode would, trusting the
+indentation over the delimiters: a line closes the forms opened at its
+column or right of it. It only touches the top-level forms that don't
+balance, writes the files back, and leaves alone the ones it can't tell how
+to repair, like a string that never ends:
+
+```shell
+$ neorepl check --fix src/my/app.clj
+src/my/app.clj:12:1: Unclosed (, repaired from the indentation
+```
+
+## Inspecting and debugging
+
+### The inspector
 
 `,inspect` shows a value, or the last one without code, in cider-nrepl's
 inspector, full-screen: the arrow keys (or `j` and `k`) move between the
@@ -295,6 +368,8 @@ neorepl inspect --pop
 neorepl inspect --def props
 ```
 
+### Stack traces
+
 `,stacktrace` shows the last error full-screen the same way: Enter on a frame
 opens its source in your `$EDITOR` at that line, coming back to the view
 after, and `a` brings back the frames `,pst` leaves out, the ones of the
@@ -302,6 +377,8 @@ REPL's own machinery and the repeats of the same function. With cider-nrepl,
 `i` inspects the cause the frame's in and `d` its ex-data, and `q` brings you
 back. After a `,test` with errors it shows those, each under the test it's
 from, until an evaluation fails.
+
+### Tracing
 
 `,trace` traces functions, or every function in a namespace, so each call
 shows its arguments and what it returns, nested in the calls it's in.
@@ -317,6 +394,8 @@ neorepl trace my.app/handler my.app.db
 neorepl eval '(my.app/handler {:uri "/"})'
 neorepl untrace
 ```
+
+### The debugger
 
 `,break` has a function stop at each step, through cider-nrepl's debugger,
 CIDER's, which babashka has too since 1.13.230: it evaluates the function's
@@ -365,6 +444,8 @@ debug> continue
 12
 ```
 
+### The profiler
+
 `,profile` times every call of a function, or of every function in a
 namespace, and without a name shows what it measured: how many calls each
 function had, and how long they took, on average, in all, at the shortest
@@ -378,27 +459,7 @@ neorepl eval '(my.app/import "data.csv")'
 neorepl profile
 ```
 
-`neorepl check` finds unbalanced parens, brackets and braces, the most
-common way for an edit (or a coding agent) to break a Clojure file. It
-doesn't need a server:
-
-```shell
-$ neorepl check src/my/app.clj
-src/my/app.clj:12:1: Unclosed (
-```
-
-`--fix` repairs them the way parinfer's indent mode would, trusting the
-indentation over the delimiters: a line closes the forms opened at its
-column or right of it. It only touches the top-level forms that don't
-balance, writes the files back, and leaves alone the ones it can't tell how
-to repair, like a string that never ends:
-
-```shell
-$ neorepl check --fix src/my/app.clj
-src/my/app.clj:12:1: Unclosed (, repaired from the indentation
-```
-
-### Coding agents
+## Coding agents
 
 Agents can drive the CLI like anyone else: every command takes `--format
 json`, and named sessions keep `*ns*`, `*1` and `*e` from one call to the
@@ -420,6 +481,8 @@ editing a Clojure file, run `neorepl check --fix FILE`, then
 with `neorepl eval -s agent 'CODE'` and read errors with
 `neorepl pst -s agent`. `neorepl COMMAND --help` has the details.
 ```
+
+### The MCP server
 
 For agents that speak MCP, `neorepl mcp` serves the same features as
 MCP tools over standard input and output, through the server it finds the
@@ -521,7 +584,14 @@ neorepl runs from the same source on the JVM (Java 17+, Clojure 1.10+) and on
 bb test             # on babashka
 bb test:jvm         # on the JVM, with the default Clojure version
 bb test:jvm :1.10   # ... or with an older one (:1.10, :1.11)
+bb test:integration # against real servers, on babashka
 ```
+
+The integration tests start real servers (nREPL, babashka, shadow-cljs,
+piggieback, nbb and Basilisp), so they need the Clojure CLI, Leiningen, Node,
+npm and Python 3. [AGENTS.md](AGENTS.md) covers where things are in the
+source and the rules the code keeps to. It's useful for people as well, not
+only for agents.
 
 ## License
 
