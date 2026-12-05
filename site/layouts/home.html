@@ -28,7 +28,7 @@
       <section class="feature" id="{{ .title | anchorize }}" data-pane>
         <h3>{{ .title }}</h3>
         <p>{{ .blurb | markdownify }}</p>
-        <p class="more"><a href="{{ .docs }}">More in the README</a></p>
+        <p class="more"><a href="{{ .docs | relURL }}">More in the docs</a></p>
         {{ partial "cast.html" . }}
       </section>
       {{- end }}
@@ -38,7 +38,7 @@
         <h3 id="the-rest">And the rest</h3>
         <ul class="links">
           {{- range . }}
-          <li>{{ if .docs }}<a href="{{ .docs }}">{{ .name | markdownify }}</a>{{ else }}{{ .name | markdownify }}{{ end }}</li>
+          <li>{{ if .docs }}<a href="{{ .docs | relURL }}">{{ .name | markdownify }}</a>{{ else }}{{ .name | markdownify }}{{ end }}</li>
           {{- end }}
         </ul>
       </section>

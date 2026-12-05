@@ -1,0 +1,53 @@
+{{- /* The docs: content/docs, a page for each part of neorepl, in the order
+       their weights give, with the pages down the side and, under the one
+       being read, its sections. */ -}}
+{{ define "main" }}
+{{- $gh := partialCached "github.html" . }}
+{{- $p := site.Params }}
+{{- $docs := site.GetPage "/docs" }}
+{{- $pages := $docs.RegularPages.ByWeight }}
+<a class="skip" href="#main">Skip to the content</a>
+{{ partial "topbar.html" (dict "stars" $gh.stars) }}
+
+<div class="docs">
+  <nav class="docs-nav" aria-label="Docs">
+    <ul>
+      <li><a href="{{ $docs.RelPermalink }}"{{ if eq . $docs }} aria-current="page"{{ end }}>Overview</a></li>
+      {{- range $pages }}
+      <li><a href="{{ .RelPermalink }}"{{ if eq . $ }} aria-current="page"{{ end }}>{{ .LinkTitle }}</a>
+        {{- if eq . $ }}{{ .TableOfContents }}{{ end }}</li>
+      {{- end }}
+    </ul>
+  </nav>
+
+  <main id="main" class="doc">
+    <h1>{{ .Title }}</h1>
+    {{ .Content }}
+    {{- if eq . $docs }}
+    <dl class="doc-pages">
+      {{- range $pages }}
+      <dt><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></dt>
+      <dd>{{ .Description }}</dd>
+      {{- end }}
+    </dl>
+    {{- else }}
+    <nav class="doc-turn" aria-label="Pages">
+      {{- /* Lower weights come first, which is what Next means here. */}}
+      {{- with $pages.Next . }}<a class="prev" href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ end }}
+      {{- with $pages.Prev . }}<a class="next" href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ end }}
+    </nav>
+    {{- end }}
+    <footer class="colophon">
+      <p>&copy; {{ $p.since }}{{ if gt now.Year $p.since }}-{{ now.Year }}{{ end }} {{ $p.copyright }}
+        <a href="{{ $p.sourceRepo }}/content/{{ with .File }}{{ .Path }}{{ end }}">This page's source</a>.</p>
+    </footer>
+  </main>
+</div>
+{{ end }}
+
+{{ define "scripts" }}
+{{- if .HasShortcode "cast" }}
+{{- $player := partialCached "player.html" "js" "js" | fingerprint }}
+<script src="{{ $player.RelPermalink }}" integrity="{{ $player.Data.Integrity }}" defer></script>
+{{- end }}
+{{- end }}

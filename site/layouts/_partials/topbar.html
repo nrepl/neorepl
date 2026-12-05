@@ -5,7 +5,7 @@
     <img src="{{ "icon.svg" | relURL }}" alt="" width="26" height="26"><span>neorepl</span>
   </a>
   <nav class="topnav" aria-label="Site">
-    <a href="{{ $p.readme }}">Docs</a>
+    <a href="{{ "docs/" | relURL }}">Docs</a>
     <a href="{{ $p.changelog }}" class="changelog-link">Changelog</a>
     {{- if .home }}
     <a href="#news" class="news-link">News</a>

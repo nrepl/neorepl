@@ -1,23 +1,23 @@
 # The "and the rest" list, under the feature sections.
 - name: ClojureScript REPLs, through shadow-cljs, piggieback and figwheel-main
-  docs: https://github.com/nrepl/neorepl#clojurescript
+  docs: docs/servers/#clojurescript
 - name: Starting a server for Leiningen, deps.edn, bb and shadow-cljs projects
-  docs: https://github.com/nrepl/neorepl#starting-a-server
+  docs: docs/servers/#starting-a-server
 - name: Browsing namespaces with `,ns`, and specs with `,spec`
-  docs: https://github.com/nrepl/neorepl#the-repl
+  docs: docs/repl/#commands
 - name: Cross-references with `,refs` and `,deps`
-  docs: https://github.com/nrepl/neorepl#looking-things-up
+  docs: docs/command-line/#looking-things-up
 - name: Taps, and what the server's threads print, above the prompt
-  docs: https://github.com/nrepl/neorepl#the-repl
+  docs: docs/repl/
 - name: Evaluating the form at the cursor
-  docs: https://github.com/nrepl/neorepl#the-repl
+  docs: docs/repl/#keys
 - name: Editing the input, or a definition, in your `$EDITOR`
-  docs: https://github.com/nrepl/neorepl#the-repl
+  docs: docs/repl/#keys
 - name: Stepping into another session, like an agent's
-  docs: https://github.com/nrepl/neorepl#evaluating-code
+  docs: docs/command-line/#evaluating-code
 - name: vi keys, and the rest of your `~/.inputrc`
-  docs: https://github.com/nrepl/neorepl#the-line-editor
+  docs: docs/repl/#the-line-editor
 - name: Evaluating from Neovim, Emacs and Helix without a plugin
   docs: https://github.com/nrepl/neorepl/blob/main/doc/editors.md
 - name: An MCP server for coding agents
-  docs: https://github.com/nrepl/neorepl/blob/main/doc/agents.md
+  docs: docs/agents/#the-mcp-server

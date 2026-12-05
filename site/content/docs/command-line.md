@@ -1,0 +1,121 @@
+---
+title: The command line
+weight: 40
+description: Evaluating code, looking things up, running tests and checking delimiters from the shell.
+---
+
+Most of what the REPL does is a `neorepl` command too, for scripts, editors
+and agents. The commands print text by default, and edn or JSON with
+`--format`. They exit with 0 when they worked and 1 when they didn't (e.g. an
+evaluation that throws, or a lookup that finds nothing), 2 on usage errors
+and 3 when there's no server to talk to. `neorepl COMMAND --help` has each
+command's options.
+
+## Evaluating code
+
+`neorepl eval` evaluates code on the server:
+
+```shell
+neorepl eval '(+ 1 2)'
+neorepl eval --format json -f script.clj
+neorepl eval --ns my.app '(start)'
+neorepl eval --reload '(my.app/handler {})'
+echo '(range 3)' | neorepl eval -
+```
+
+`--ns` evaluates in a namespace, loading it first unless it's there, and
+leaves the session in its own. `-f FILE --line N:COL` evaluates only the
+top-level form at that spot of FILE, in the file's namespace, which is how an
+editor without a plugin evaluates the form at the cursor:
+[doc/editors.md](https://github.com/nrepl/neorepl/blob/main/doc/editors.md) has setups for Neovim, Emacs and Helix.
+`--reload` first reloads the namespaces whose files changed, and the ones
+that use them, so code edited anywhere is what runs, keeping what `defonce`
+defined. That takes cider-nrepl, whose clj-reload notes what changes from
+the first reload on, which neorepl does as soon as a server it starts is up.
+
+When the code names something that isn't there, `neorepl eval` follows the
+error with the fixes to try, the REPL's, and `--format edn` and `json` have
+them as `suggestions`, each with the code to evaluate for it, as the MCP
+`eval` tool does.
+
+Evaluations share a session, so `*ns*`, `*1` and `*e` carry over from one
+call to the next. `--session NAME` keeps separate ones apart, `neorepl
+sessions` lists them and `neorepl sessions close NAME` starts one over. In
+the REPL, `,sessions NAME` steps into one, say to see what an agent left in
+`*1` and `*e`, and `,sessions -` steps back out. Servers whose sessions end
+with the connection, like Basilisp's and jank's, start each call from
+scratch. `neorepl eval --help` has the rest.
+
+`neorepl interrupt` stops the evaluation running in a session. It's for
+evaluations nobody's waiting for anymore, like the one a killed `neorepl
+eval` left behind.
+
+`neorepl load` loads a file the way `load-file` does, which is how you get
+your changes into the running program after editing it:
+
+```shell
+neorepl load src/my/app.clj
+```
+
+## Looking things up
+
+`neorepl doc`, `neorepl source`, `neorepl apropos` and `neorepl pst` do what
+their `clojure.repl` counterparts do, `neorepl macroexpand` expands macros,
+`neorepl complete` lists completions, `neorepl where` says where something's
+defined, `neorepl refs` which functions use it, or with `--deps`, which it
+uses, and `neorepl reload` reloads code, all using cider-nrepl when the
+server has it, which `refs` takes. `neorepl apropos` leaves out the vars of
+nREPL, cider-nrepl and its libraries, unless they're the project's or
+`--tooling` keeps them. In the REPL, `refs` and `refs --deps` are `,refs` and
+`,deps`. `--session NAME` looks things up as that session sees them: in its
+language, ClojureScript included, and in its namespace, the Clojure one in
+ClojureScript, which `--ns` can name otherwise:
+
+```shell
+neorepl doc map
+neorepl source --ns my.app my.app/start
+neorepl pst --format json
+```
+
+## Running tests
+
+`neorepl test` runs tests, in the namespaces you name, the tests you name or,
+without either, the whole project's, and prints what didn't pass and where,
+with the stack trace of each error down to the test that hit it. With
+cider-nrepl 0.63 or later it says which namespace it's testing as it goes.
+`neorepl retest` reruns the ones that didn't. They're `,test` and `,retest`
+in the REPL. cider-nrepl or babashka on the server runs them, and so does
+plain `clojure.test`, given the namespaces:
+
+```shell
+neorepl test
+neorepl test my.app-test my.app.db-test
+neorepl test --format json my.app-test/start-test
+```
+
+In a session in ClojureScript they run the ClojureScript tests, which takes
+cider-nrepl, 0.64 or later on shadow-cljs.
+
+{{< cast "tests" >}}
+
+## Checking delimiters
+
+`neorepl check` finds parens, brackets and braces that don't match, the most
+common way for an edit (or a coding agent) to break a Clojure file. It
+doesn't need a server:
+
+```shell
+$ neorepl check src/my/app.clj
+src/my/app.clj:12:1: Unclosed (
+```
+
+`--fix` repairs them the way parinfer's indent mode would, trusting the
+indentation over the delimiters: a line closes the forms opened at its
+column or right of it. It only touches the top-level forms that don't
+balance, writes the files back, and leaves alone the ones it can't tell how
+to repair, like a string that never ends:
+
+```shell
+$ neorepl check --fix src/my/app.clj
+src/my/app.clj:12:1: Unclosed (, repaired from the indentation
+```

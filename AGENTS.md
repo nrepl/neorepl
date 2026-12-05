@@ -39,6 +39,13 @@ issues filed upstream.
 - `tool.cljc`: neorepl as a Clojure CLI tool, a function for each command,
   which `clojure -T` calls with a map.
 
+`site` is [neorepl's site](https://nrepl.github.io/neorepl/), built with
+Hugo. Its `content/docs` is the manual, a page for each part of neorepl, and
+the README only has the essentials and links there. A change to what a
+command, a key or a setting does goes in the manual's page for it.
+`site/casts` has the recordings and the script that makes them, the README's
+GIF included.
+
 ## Running things
 
 ```shell

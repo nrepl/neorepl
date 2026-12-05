@@ -1,0 +1,122 @@
+---
+title: The REPL
+weight: 20
+description: The keys, the commands, what errors show, the line editor and the settings.
+---
+
+`neorepl` connects to the nREPL server whose `.nrepl-port` file is in the
+current directory or one of its parents (`neorepl ports` lists the ones it
+can see) and starts a REPL. Enter evaluates the input once its forms are
+complete, and before that starts a line indented for the form it's in, Ctrl-C
+interrupts an evaluation and Ctrl-D exits. Code gets highlighted, along with
+the delimiter that pairs with the one at the cursor, values get pretty
+printed and the history is kept per project. What gets printed after an
+evaluation's done shows up above the prompt, and that includes what the
+server's own threads print, like a web server's handlers, with nREPL 1.5 or
+later and babashka. So do the values sent to `tap>` in Clojure, with
+cider-nrepl 0.64 or later, and `,tap` opens the last one in the inspector.
+
+{{< cast "overview" >}}
+
+## Keys
+
+TAB completes, and the arglists of the function you're calling show up under
+the input, with the parameter the argument at the cursor goes into in bold,
+and a macro's, like `defn`'s, matched by their shape. C-x C-d shows the
+documentation of what's at the cursor, C-x C-s its source and C-x C-a the
+vars whose names have it in them. C-x C-e opens what you've typed in your
+`$EDITOR`, as it does in bash, and brings back what you save, and C-x Enter
+evaluates only the form at the cursor, or the one right before it, then
+brings back what you'd typed. After an evaluation, the prompt shows at its
+right whether it worked, `✓` or `✗`, and how long it took, until you press
+Enter.
+
+## Commands
+
+Commands start with a comma, the CIDER way: `,doc`, `,source`, `,apropos`,
+`,macroexpand`, `,pst` for the last error's stack trace, `,stacktrace` to
+browse it, `,reload`, `,autoreload` to reload what changed before each
+evaluation, `,test`, `,inspect`, `,trace`, `,profile`, `,edit` to open a
+definition in your `$EDITOR`, a copy of it for one in a jar, or with
+cider-nrepl, the namespace's file without a name, `,ns` to switch namespaces,
+loading the one you name if it isn't yet, or without a name, to browse them,
+their vars and their docs, `,spec` to browse the specs, from one to those its
+form names, `,sessions` to step into another session, like an agent's, and
+`,help` for the rest.
+
+Without a terminal, say in a pipe or Emacs' `M-x shell`, it works like
+`clojure.main`'s REPL instead.
+
+## Errors and fixes
+
+When code names something that isn't there, the REPL marks the name in what
+you typed and lists what could fix it, each with the `,fix` that tries it:
+the requires and imports cider-nrepl 0.64 or babashka 1.13.230 finds for it,
+which `,fix` runs before the form again, and the names it's a typo of, which
+it runs the form with. Other errors get what they say past their message:
+an ex-info's data as fields, the arglists of a function called with the
+wrong number of arguments, a line on what the commonest errors tend to
+mean, like arithmetic getting nil, and the line of the project's code the
+error came from, and the first few get where to see more of them.
+
+```
+user=> (join ", " ["a" "b"])
+Syntax error compiling at (REPL:1:1).
+Unable to resolve symbol: join in this context
+  (join ", " ["a" "b"])
+   ^^^^
+  ,fix 1  (require '[clojure.set :refer [join]])
+  ,fix 2  (require '[clojure.string :refer [join]])
+user=> ,fix 2
+nil
+"a, b"
+```
+
+{{< cast "hints" >}}
+
+## The line editor
+
+The line editor, JLine, takes the readline settings it knows from
+`~/.inputrc`, or the file `$INPUTRC` names, so `set editing-mode vi` there
+gets you vi's keys, and what's for neorepl alone goes under `$if neorepl`.
+Input longer than 1000 characters, like a big pasted form, shows up plain,
+with no arglists, no matching delimiter and no undo, since JLine stops doing
+all that past its `features-max-buffer-size`, which the inputrc can raise:
+
+```
+$if neorepl
+  set features-max-buffer-size 10000
+$endif
+```
+
+## Settings
+
+`,set` lists the REPL's settings and turns them on or off: `eldoc`, the
+arglists under the input, `color`, `pretty`, for values pretty printed as
+wide as the terminal, `server-output`, what the server's System/out and
+System/err get, and `taps`, for what shows up above the prompt, `quiet`,
+which leaves all of that out for a while, `outcome`, for how the last
+evaluation went at the right of the prompt, `hints`, for what could fix an
+error and where to see more of it, `tooling`, for the namespaces of nREPL,
+cider-nrepl and its libraries in `,apropos` and `,ns`, which are left out
+unless they're the project's, and `autoreload`. `print-length` and
+`print-level` take a number, how many items of a collection a value shows and
+how deep it goes, or `off`, which leaves that to the session's
+`*print-length*` and `*print-level*`. Pretty printing counts a map's entries
+as a level, as `clojure.pprint` does, so at level 1 `{:a 1}` is `{#}`. C-x
+C-h toggles eldoc, C-x C-p pretty printing and C-x C-q quiet, and every
+setting that's on or off, but autoreload, has a widget the inputrc can bind a
+key to, named `neorepl-toggle-` and the setting, like `"\C-xt":
+neorepl-toggle-taps`. What they start as goes in
+`~/.config/neorepl/config.edn`, or under `$XDG_CONFIG_HOME` if that's set,
+and `NO_COLOR` turns colors off whatever it says:
+
+```clojure
+{:eldoc false
+ :print-length 100
+ :autoreload true}
+```
+
+nbb and Basilisp print values their own way, not pretty and without the
+limits. babashka before 1.13.230 takes the limits only when it pretty
+prints, and ignores the session's own `*print-length*` and `*print-level*`.

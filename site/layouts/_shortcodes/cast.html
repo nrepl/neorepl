@@ -1,0 +1,8 @@
+{{- /* A recording in a docs page: {{< cast "inspector" >}}, with the poster
+       and the caption the front page gives it, in data/showcase.yaml, or
+       for the one at its top, in its front matter. */ -}}
+{{- $name := .Get 0 }}
+{{- $cast := dict "cast" $name "poster" "end" }}
+{{- with site.Home.Params.hero }}{{ if eq .cast $name }}{{ $cast = . }}{{ end }}{{ end }}
+{{- range hugo.Data.showcase }}{{ if eq .cast $name }}{{ $cast = . }}{{ end }}{{ end }}
+{{- partial "cast.html" $cast -}}
