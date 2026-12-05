@@ -4,13 +4,15 @@
   keys that toggle them."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
-            [neorepl.cli :as cli])
+            [neorepl.cli :as cli]
+            [neorepl.theme :as theme])
   (:import (java.io File)))
 
 (def all
   "The settings, in the order ,set lists them, each with its :name, what it
   starts as, its :default, and its :help. Each is on or off, but for the
-  :limit? ones, a number, or off as false."
+  :limit? ones, a number, or off as false, and :theme, the name of one of
+  theme/themes."
   [{:name :autoreload :default false :toggle? false
     :help "Reload what changed before each evaluation"}
    {:name :color :default true
@@ -32,6 +34,8 @@
     :help "What the server's System/out and System/err get"}
    {:name :taps :default true
     :help "The values sent to tap>"}
+   {:name :theme :default theme/default :toggle? false
+    :help "The colors: terminal, for the terminal's own, or a theme's"}
    {:name :tooling :default false
     :help "nREPL's and cider-nrepl's namespaces in apropos and ,ns"}])
 
@@ -51,20 +55,30 @@
 
 (defn parse-value
   "What text, as typed after ,set and the name, sets the setting called k
-  to: true for on, false for off, or a number for a limit, nil for anything
-  else."
+  to: true for on, false for off, a number for a limit, or a theme's name
+  for the theme, nil for anything else."
   [k text]
   (let [text (str/lower-case text)]
     (cond
+      (= :theme k) (when (contains? theme/themes text) text)
       (#{"off" "false"} text) false
       (limits k) (cli/parse-count text)
       (#{"on" "true"} text) true)))
 
+(defn takes
+  "What the setting called k takes, in words."
+  [k]
+  (cond
+    (limits k) "a number, or false"
+    (= :theme k) (str "one of " (str/join ", " (sort (keys theme/themes))))
+    :else "true or false"))
+
 (defn read-file
   "What the config file sets, as {:settings settings :problems problems}:
   the settings it sets to what they take, and a sentence for each thing it
-  has that isn't, or for the whole file, when it's no map. No file sets
-  nothing."
+  has that isn't, or for the whole file, when it's no map. Its :colors, the
+  styles it changes from the theme's, as theme/styles takes them, come as a
+  setting too, without the ones it has wrong. No file sets nothing."
   [^File file]
   (try
     (let [config (when (some-> file .isFile)
@@ -74,10 +88,18 @@
         (not (map? config)) {:settings {} :problems [(str file " should have a map of settings, like {:eldoc false}")]}
         :else (reduce-kv (fn [read k v]
                            (cond
+                             (= :colors k)
+                             (let [problems (theme/problems v)]
+                               (cond-> (update read :problems into (map #(str file "'s :colors " %)) problems)
+                                 (map? v) (assoc-in [:settings k]
+                                                    (into {} (filter #(empty? (theme/problems (into {} [%])))) v))))
                              (not (contains? defaults k)) (update read :problems conj (str file " sets " (pr-str k) ", which is no setting"))
-                             (if (limits k) (or (false? v) (pos-int? v)) (boolean? v)) (assoc-in read [:settings k] v)
-                             :else (update read :problems conj (str file " sets " k " to " (pr-str v) ", which takes "
-                                                                    (if (limits k) "a number, or false" "true or false")))))
+                             (cond
+                               (limits k) (or (false? v) (pos-int? v))
+                               (= :theme k) (contains? theme/themes v)
+                               :else (boolean? v))
+                             (assoc-in read [:settings k] v)
+                             :else (update read :problems conj (str file " sets " k " to " (pr-str v) ", which takes " (takes k)))))
                          {:settings {} :problems []}
                          config)))
     (catch Exception e

@@ -14,7 +14,7 @@
             [neorepl.test-server :as test-server :refer [*port* call-with-temp-dir lf with-client]])
   (:import (java.io ByteArrayInputStream ByteArrayOutputStream PipedInputStream PipedOutputStream)
            (org.jline.reader CompletingParsedLine Parser Parser$ParseContext)
-           (org.jline.utils AttributedString)
+           (org.jline.utils AttributedString AttributedStyle)
            (java.util.regex Pattern)
            (java.util.zip ZipEntry ZipOutputStream)))
 
@@ -132,7 +132,7 @@
                             (type "\u0003")
                             (screen #"\nuser=> $")))]
       (is (str/includes? out "\u001b[34;1m")))
-    (let [styled #(.toAnsi ^AttributedString (#'editor/command-styled @#'editor/colors #{"doc"} % (AttributedString. ^String %)))]
+    (let [styled #(.toAnsi ^AttributedString (#'editor/command-styled (#'editor/theme-styles "terminal" nil) #{"doc"} % (AttributedString. ^String %)))]
       (is (= "\u001b[34;1m,doc\u001b[0m map" (styled ",doc map")))
       (testing "and one that isn't there as an error"
         (is (= "\u001b[31m,dco\u001b[0m map" (styled ",dco map"))))
@@ -803,7 +803,7 @@
   (call-with-repl {}
     (fn [type screen]
       (type ",set\r")
-      (is (screen #"\nautoreload +off +Reload what changed before each evaluation\n(?s).*\ntaps +on +The values sent to tap>\ntooling +off +nREPL's and cider-nrepl's namespaces in apropos and ,ns\nuser=> $"))
+      (is (screen #"\nautoreload +off +Reload what changed before each evaluation\n(?s).*\ntaps +on +The values sent to tap>\ntheme +terminal +The colors: terminal, for the terminal's own, or a theme's\ntooling +off +nREPL's and cider-nrepl's namespaces in apropos and ,ns\nuser=> $"))
       (is (screen #"(?m)^eldoc +off +The called function's arglists, under the input \(C-x C-h\)$"))
       (testing "turning one on, off, or the other way"
         (type ",set eldoc on\r")
@@ -815,6 +815,38 @@
         (is (screen #"\nUsage: ,set eldoc \[on\|off\]\nuser=> $"))
         (type ",set eldok\r")
         (is (screen #"\nNo setting called eldok, ,set lists them\nuser=> $")))))
+  (testing "a theme's colors, from then on"
+    (let [{:keys [out]} (call-with-repl {:color true}
+                          (fn [type screen]
+                            (type "\"terminal\"\r")
+                            (screen #"\n\"terminal\"\nuser=> $")
+                            (type ",set theme dracula\r")
+                            (is (screen #"\ntheme dracula\nuser=> $"))
+                            (type "\"dracula\"\r")
+                            (screen #"\n\"dracula\"\nuser=> $")
+                            (testing "saying which there are"
+                              (type ",set theme\r")
+                              (is (screen #"\nUsage: ,set theme NAME, one of catppuccin-mocha, dracula, .*, tokyo-night\nuser=> $"))
+                              (type ",set theme on\r")
+                              (is (screen #"(?s)theme on\nUsage: ,set theme NAME, one of .*\nuser=> $")))))]
+      (is (str/includes? out "\u001b[32m\"terminal\""))
+      (is (not (str/includes? out "\u001b[32m\"dracula\"")))
+      ;; A color of the theme's own, as near as the terminal has it.
+      (is (re-find #"\u001b\[38;[0-9;]+m\"dracula\"" out))))
+  (testing "every attribute a style can have"
+    (is (= "\u001b[3;4;7;34;1;2mx\u001b[0m"
+           (.toAnsi (AttributedString. "x" ^AttributedStyle
+                                       (:comment (#'editor/theme-styles "terminal" {:comment "bold faint italic underline inverse blue"})))))))
+  (testing "the theme and the colors the config file has"
+    (call-with-temp-dir
+     (fn [dir]
+       (let [file (test-server/spit-file dir "config.edn" "{:theme \"nord\" :colors {:string \"bold red\"}}")
+             {:keys [out]} (call-with-repl {:color true :settings-file file}
+                             (fn [type screen]
+                               (type "[\"red\" 42]\r")
+                               (screen #"\n\[\"red\" 42\]\nuser=> $")))]
+         (is (str/includes? out "\u001b[31;1m\"red\""))
+         (is (not (str/includes? out "\u001b[35m42")))))))
   (testing "eldoc going, and coming back, with C-x C-h"
     (call-with-repl {:eldoc true}
       (fn [type screen]

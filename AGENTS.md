@@ -36,6 +36,8 @@ issues filed upstream.
   `shutdown.clj`, `cli.clj`, `json.clj`, `xdg.clj`: starting servers,
   finding them, named sessions, the REPL's settings and its config file,
   cleaning up on exit, and the small parts done without libraries.
+- `theme.clj`: the styles there are and the themes, as data. `editor.cljc`
+  turns them into JLine's.
 - `tool.cljc`: neorepl as a Clojure CLI tool, a function for each command,
   which `clojure -T` calls with a map.
 

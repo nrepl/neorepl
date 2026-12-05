@@ -30,6 +30,22 @@
                             (str file " sets :print-level to true, which takes a number, or false")
                             (str file " sets :pretty to 1, which takes true or false")]}
                 (read "{:print-length 0 :print-level true :pretty 1}"))))
+       (testing "the theme, by name"
+         (is (= {:settings {:theme "dracula"} :problems []} (read "{:theme \"dracula\"}")))
+         (is (= {:settings {}
+                 :problems [(str file " sets :theme to \"dracul\", which takes one of catppuccin-mocha, dracula, gruvbox, "
+                                 "nord, solarized-dark, solarized-light, terminal, tokyo-night")]}
+                (read "{:theme \"dracul\"}"))))
+       (testing "the colors, without the ones it has wrong"
+         (is (= {:settings {:colors {:string "bold red"}} :problems []}
+                (read "{:colors {:string \"bold red\"}}")))
+         (let [{:keys [settings problems]} (read "{:colors {:string \"green\" :strings \"green\" :macro \"blueish\"}}")]
+           (is (= {:colors {:string "green"}} settings))
+           (is (= 2 (count problems)))
+           (is (re-find #"config\.edn's :colors has :strings, which is no style" (first problems))))
+         (is (= {:settings {}
+                 :problems [(str file "'s :colors takes a map of styles, like {:string \"green\"}")]}
+                (read "{:colors \"green\"}"))))
        (testing "a file that's no map of settings"
          (is (= {:settings {} :problems [(str file " should have a map of settings, like {:eldoc false}")]}
                 (read "[:eldoc false]")))
@@ -52,7 +68,11 @@
     :print-length "on" nil
     :print-length "0" nil
     :print-length "-1" nil
-    :print-length "99999999999999999999" nil))
+    :print-length "99999999999999999999" nil
+    :theme "dracula" "dracula"
+    :theme "Tokyo-Night" "tokyo-night"
+    :theme "on" nil
+    :theme "nope" nil))
 
 (deftest toggles-test
   (testing "the settings on or off, but for autoreload"

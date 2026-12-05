@@ -3,7 +3,8 @@
   JLine, so when its API moves again, the damage stays here."
   (:refer-clojure :exclude [read-line])
   (:require [clojure.string :as str]
-            [neorepl.lexer :as lexer])
+            [neorepl.lexer :as lexer]
+            [neorepl.theme :as theme])
   (:import (java.lang.reflect Field)
            (java.nio.charset StandardCharsets)
            (java.util List)
@@ -18,44 +19,25 @@
            (org.jline.utils AttributedString AttributedStringBuilder AttributedStyle Display
                             InfoCmp$Capability)))
 
-(defn- fg ^AttributedStyle [color]
-  (.foreground AttributedStyle/DEFAULT (int color)))
+(defn- attributed
+  "style, as theme/parse-style has it, for JLine."
+  ^AttributedStyle [{:keys [fg bold faint italic underline inverse]}]
+  (let [[kind n] fg]
+    (cond-> (case kind
+              :ansi (.foreground AttributedStyle/DEFAULT (int n))
+              :rgb (.foregroundRgb AttributedStyle/DEFAULT (int n))
+              AttributedStyle/DEFAULT)
+      bold .bold
+      faint .faint
+      italic .italic
+      underline .underline
+      inverse .inverse)))
 
-(def ^:private colors
-  "Styles for lexer token types, for :err output and :notice messages, for
-  the delimiter that pairs with the one at the cursor, its :match, for the
-  REPL's :commands, for the :headings of full-screen views, for eldoc's
-  pieces, as render/eldoc-line has them, and for the :success
-  render/outcome shows."
-  (let [faint (.faint AttributedStyle/DEFAULT)
-        green (fg AttributedStyle/GREEN)
-        magenta (fg AttributedStyle/MAGENTA)
-        yellow (fg AttributedStyle/YELLOW)
-        special (.bold (fg AttributedStyle/BLUE))]
-    {:comment faint
-     :discard faint
-     :string green
-     :open-string green
-     :regex green
-     :char green
-     :keyword (fg AttributedStyle/CYAN)
-     :number magenta
-     :constant magenta
-     :special special
-     :reader-macro yellow
-     :macro-char yellow
-     :err (fg AttributedStyle/RED)
-     :match (.inverse AttributedStyle/DEFAULT)
-     ;; The REPL's own special forms, which red stands out from in every
-     ;; theme, as an unknown command is.
-     :command special
-     :notice faint
-     :heading (.bold AttributedStyle/DEFAULT)
-     ;; Eldoc's parameter for the argument at the cursor, and the arglists
-     ;; that can't take it.
-     :eldoc-arg (.bold AttributedStyle/DEFAULT)
-     :eldoc-faint faint
-     :success green}))
+(defn- theme-styles
+  "The styles of the theme called theme, with the ones colors changes, as
+  theme/styles has them, for JLine."
+  [theme colors]
+  (into {} (map (fn [[k style]] [k (attributed style)])) (theme/styles theme colors)))
 
 (def ^:private specials
   "Symbols highlighted as :special: the special forms, the ones macros
@@ -450,7 +432,15 @@
         (let [raw? (atom false)
               ;; The right prompt of the line being read, if any.
               right (atom nil)
-              styles #(if (:color @settings) colors {})
+              ;; The last theme's styles, till the theme or the colors
+              ;; the config file changes are others.
+              themed (atom nil)
+              styles #(let [{:keys [color theme colors]} @settings
+                            k [(or theme theme/default) colors]]
+                        (cond
+                          (not color) {}
+                          (= k (first @themed)) (second @themed)
+                          :else (second (reset! themed [k (apply theme-styles k)]))))
               shown (atom nil)
               under {:shown shown
                      :supplier (reify Supplier

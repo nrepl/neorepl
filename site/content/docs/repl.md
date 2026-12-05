@@ -120,3 +120,42 @@ and `NO_COLOR` turns colors off whatever it says:
 nbb and Basilisp print values their own way, not pretty and without the
 limits. babashka before 1.13.230 takes the limits only when it pretty
 prints, and ignores the session's own `*print-length*` and `*print-level*`.
+
+## Colors
+
+By default neorepl uses the terminal's own sixteen colors, so it follows
+whatever theme your terminal has. The `theme` setting picks other colors:
+`catppuccin-mocha`, `dracula`, `gruvbox`, `nord`, `solarized-dark`,
+`solarized-light` or `tokyo-night`, and `terminal` goes back to the
+terminal's. A theme's colors are its own, so they only look right on the
+background they were made for. `,set theme dracula` changes it while the
+REPL runs. The config file has what it starts as, and under `:colors` the
+styles you'd like to change from the theme's:
+
+```clojure
+{:theme "tokyo-night"
+ :colors {:string "#9ece6a"
+          :special "bold magenta"
+          :comment "faint italic"}}
+```
+
+A style is a color, one of the terminal's by name (e.g. `blue` or
+`bright-blue`) or any as `#rrggbb`, with `bold`, `faint`, `italic`,
+`underline` or `inverse` next to it if you like. A terminal without that
+many colors gets the nearest it has. Here are the styles:
+
+| Style | What gets it |
+|---|---|
+| `comment`, `discard` | comments, and forms after `#_` |
+| `string`, `regex`, `char` | strings, regexes and characters |
+| `keyword` | keywords |
+| `number`, `constant` | numbers, and `nil`, `true` and `false` |
+| `special` | special forms, and the macros that read like them |
+| `reader-macro`, `macro-char` | `#(`, `#'` and the like, and quotes, `@` and `^` |
+| `command` | the REPL's commands |
+| `match` | the delimiter that pairs with the one at the cursor |
+| `err` | errors, and what's printed to stderr |
+| `notice` | the REPL's own messages |
+| `heading` | the headings of full-screen views |
+| `eldoc-arg`, `eldoc-faint` | the arglists under the input |
+| `success` | the check mark after an evaluation |
