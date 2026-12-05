@@ -4,6 +4,7 @@
   (:refer-clojure :exclude [read-line])
   (:require [clojure.string :as str]
             [neorepl.lexer :as lexer]
+            [neorepl.settings :as settings]
             [neorepl.theme :as theme])
   (:import (java.lang.reflect Field)
            (java.nio.charset StandardCharsets)
@@ -55,6 +56,29 @@
 
 (defn- style ^AttributedStyle [styles k]
   (styles k AttributedStyle/DEFAULT))
+
+(defn- semantic-marks
+  "The marks for styled that show what the symbols of the lexed code name,
+  for those of the kinds in wanted, a set: kinds is what the names mean
+  where the code's read, as features/symbol-kinds has it. The names the
+  code binds itself, as lexer/locals finds them, are locals, whatever else
+  they'd name, and the ones specials has stay special."
+  [{:keys [^String text tokens] :as lexed} {:keys [names aliases]} wanted]
+  (let [locals (delay (lexer/locals lexed))]
+    (into {}
+          (keep (fn [{:keys [type start end]}]
+                  (when (= :symbol type)
+                    (let [token (subs text start end)
+                          slash (.indexOf token "/")
+                          kind (when-not (specials token)
+                                 (if (pos? slash)
+                                   (get-in aliases [(subs token 0 slash) (subs token (inc slash))])
+                                   (when-let [kind (get names token)]
+                                     (when-not (@locals token)
+                                       kind))))]
+                      (when (wanted kind)
+                        [start kind])))))
+          tokens)))
 
 (defn- styled
   "The lexed code as an AttributedString, with its tokens styled, and the
@@ -225,8 +249,10 @@
   REPL's commands, a set, show as command-styled has them. under is where
   eldoc's line goes, see show-under. (styles) is the styles to use, and
   eldoc shows something only while (eldoc?), both as they are at each
-  redisplay."
-  [styles raw? eldoc eldoc? commands under right]
+  redisplay. (kinds refresh) is what the names mean, for semantic-marks,
+  or nil while that's not known, calling (refresh) once it is, and
+  (semantic) the kinds of them to show, a set, or nil for none."
+  [styles raw? eldoc eldoc? kinds semantic commands under right]
   (reify Highlighter
     (highlight [_ reader buffer]
       (if @raw?
@@ -243,9 +269,13 @@
                           ;; that fills the last one.
                           (eldoc-string styles pieces (dec (.getWidth (.getTerminal reader)))))))
           (cond-> (command-styled styles commands buffer
-                                  (styled styles lexed (if reading?
-                                                         (delimiter-marks (lexer/delimiter-match lexed cursor))
-                                                         {})))
+                                  (styled styles lexed
+                                          (merge {}
+                                                 (when-let [wanted (and kinds (seq styles) (semantic))]
+                                                   (when-let [found (kinds #(redisplay reader))]
+                                                     (semantic-marks lexed found wanted)))
+                                                 (when reading?
+                                                   (delimiter-marks (lexer/delimiter-match lexed cursor))))))
             (and reading? @right) (with-right-prompt (:right-prompt @right) (:prompt-width @right)
                                     (.getWidth (.getTerminal reader)))))))
     (setErrorPattern [_ _])
@@ -421,7 +451,7 @@
                    would, $if neorepl taking in what's for neorepl alone
     :input, :output, :width and :type
                    a terminal on these streams instead, for tests"
-  [{:keys [history-file settings toggles toggle incomplete? complete eldoc commands edit inputrc input]
+  [{:keys [history-file settings toggles toggle incomplete? complete eldoc kinds commands edit inputrc input]
     :or {incomplete? lexer/incomplete?}
     :as opts}]
   (when (or input (maybe-terminal?))
@@ -450,7 +480,12 @@
                           (.terminal terminal)
                           (.appName "neorepl")
                           (.parser (parser raw? incomplete?))
-                          (.highlighter (highlighter styles raw? (some-> eldoc safely) #(:eldoc @settings) commands under right))
+                          (.highlighter (highlighter styles raw? (some-> eldoc safely) #(:eldoc @settings)
+                                                     (some-> kinds safely)
+                                                     #(let [{:keys [semantic semantic-kinds]} @settings]
+                                                        (when semantic
+                                                          (set (or semantic-kinds settings/default-semantic-kinds))))
+                                                     commands under right))
                           (.variable LineReader/SECONDARY_PROMPT_PATTERN "%P #_=> ")
                           ;; The highlighter shows the pair, rather than JLine
                           ;; moving the cursor to it after a closer is typed.

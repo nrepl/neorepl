@@ -382,6 +382,30 @@
     "a\n\n(" 3 [3 1]
     "\uD83D\uDE00(" 2 [1 2]))
 
+(deftest locals-test
+  (are [code names] (= names (lexer/locals (lexer/lex code)))
+    "(map inc [first second])" #{}
+    "(defn f [name {:keys [type] :as m} & more] (let [ns 1 [a b] x] (name ns)))" #{"name" "type" "m" "more" "ns" "a" "b"}
+    "(defn g \"doc\" {:added 1} [p] p)" #{"p"}
+    "(fn ([x] x) ([x ^String y] y))" #{"x" "y"}
+    "(let [^String s (str 1) #_ignored k (key e)] s)" #{"s" "k"}
+    "(let [^{:tag String} s (str 1)] s)" #{"s"}
+    "(for [x xs :let [y (inc x)] :when (odd? y)] y)" #{"x" "y"}
+    "(doseq [[k v] m] (println k v))" #{"k" "v"}
+    "(loop [i 0 acc []] (recur (inc i) acc))" #{"i" "acc"}
+    "(letfn [(go [n] (inc n))] (go 1))" #{"go" "n"}
+    "(try (f) (catch Exception e (str e)))" #{"e"}
+    "(as-> 1 v (inc v))" #{"v"}
+    "(reify Foo (bar [this x] x))" #{"this" "x"}
+    "(defrecord R [a b] P (m [_ z] z))" #{"a" "b" "_" "z"}
+    "(clojure.core/let [q 1] q)" #{"q"}
+    ;; As it's typed.
+    "(let [x 1" #{"x"}
+    "(let [x" #{"x"}
+    "(defn f [" #{}
+    "]) (let [x 1] x)" #{"x"}
+    "" #{}))
+
 (deftest index-test
   (are [s line column index] (= index (lexer/index s line column))
     "abc" 1 1 0

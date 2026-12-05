@@ -1884,6 +1884,47 @@
     (sort (cond->> names
             (not (:tooling? opts)) (remove (tooling-namespaces client names opts))))))
 
+(def ^:private symbol-kinds-code
+  "What the names mean in the namespace %s names, or nil without one: the
+  ones it maps, its own, the ones it refers and its imports, and after
+  them the public ones of each namespace it has an alias for, by alias,
+  each time as the names by their kind, class, macro, function or var."
+  "(clojure.core/when-let [n (clojure.core/find-ns (clojure.core/symbol %s))]
+     (clojure.core/let [kind (clojure.core/fn [v]
+                               (clojure.core/cond
+                                 (clojure.core/class? v) \"class\"
+                                 (clojure.core/not (clojure.core/var? v)) nil
+                                 (:macro (clojure.core/meta v)) \"macro\"
+                                 (clojure.core/fn? (clojure.core/deref v)) \"function\"
+                                 :else \"var\"))
+                        kinds (clojure.core/fn [m]
+                                (clojure.core/reduce-kv
+                                 (clojure.core/fn [found s v]
+                                   (clojure.core/if-let [k (kind v)]
+                                     (clojure.core/update found k (clojure.core/fnil clojure.core/conj []) (clojure.core/name s))
+                                     found))
+                                 {} m))]
+       [(kinds (clojure.core/ns-map n))
+        (clojure.core/reduce-kv
+         (clojure.core/fn [found a aliased]
+           (clojure.core/assoc found (clojure.core/name a) (kinds (clojure.core/ns-publics aliased))))
+         {} (clojure.core/ns-aliases n))]))")
+
+(defn symbol-kinds
+  "What the names mean in the Clojure namespace called ns, for highlighting
+  them: {:names kinds :aliases {alias kinds}}, kinds being the names the
+  namespace maps, or the public ones of the namespace an alias is for, each
+  with its kind, :class, :macro, :function or :var. It's nil when there's
+  no such namespace, as in a ClojureScript session, whose namespaces
+  aren't Clojure's. No op says all this, so it's evaluated, outside the
+  sessions."
+  [client ns opts]
+  (when-let [[names aliases] (eval-data client {} symbol-kinds-code [ns] opts)]
+    (let [by-name (fn [kinds]
+                    (into {} (for [[kind names] kinds, name names] [name (keyword kind)])))]
+      {:names (by-name names)
+       :aliases (into {} (map (fn [[alias kinds]] [alias (by-name kinds)])) aliases)})))
+
 (def ^:private ns-vars-code
   "The public vars of the namespace %s names, each as its name, its
   arglists, printed, and its doc."

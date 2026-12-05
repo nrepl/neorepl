@@ -310,7 +310,12 @@
        (is (= [{:name "boom" :arglists "([x])"}
                {:name "greet" :arglists "([who])" :doc "Says hi."}
                {:name "welcome" :arglists "([who])"}]
-              (features/ns-vars client "demo.core" {} {})))))))
+              (features/ns-vars client "demo.core" {} {})))
+       (testing "what the names mean there, for highlighting them"
+         (let [{:keys [names aliases]} (features/symbol-kinds client "demo.core" {})]
+           (is (= {"greet" :function "boom" :function "when" :macro "map" :function "String" :class "*ns*" :var}
+                  (select-keys names ["greet" "boom" "when" "map" "String" "*ns*" "nope"])))
+           (is (map? aliases))))))))
 
 (deftest specs-test
   ;; What the spec browser shows: the list from cider-nrepl's spec-list,

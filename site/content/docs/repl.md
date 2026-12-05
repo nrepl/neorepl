@@ -92,7 +92,8 @@ $endif
 ## Settings
 
 `,set` lists the REPL's settings and turns them on or off: `eldoc`, the
-arglists under the input, `color`, `pretty`, for values pretty printed as
+arglists under the input, `color`, `semantic`, for symbols colored by what
+they name, `theme`, for whose colors they are, `pretty`, for values pretty printed as
 wide as the terminal, `server-output`, what the server's System/out and
 System/err get, and `taps`, for what shows up above the prompt, `quiet`,
 which leaves all of that out for a while, `outcome`, for how the last
@@ -123,6 +124,26 @@ prints, and ignores the session's own `*print-length*` and `*print-level*`.
 
 ## Colors
 
+Code gets its colors from what it's made of: strings, keywords, numbers,
+comments and so on. With the `semantic` setting, which is on by default,
+symbols get theirs from what they name where the REPL is, the way CIDER's
+dynamic font-locking does it. Out of the box that's macros and classes. The
+config file's `:semantic-kinds` says which kinds get a color, out of
+`:macro`, `:function`, `:var` and `:class`:
+
+```clojure
+{:semantic-kinds [:macro :function :var :class]}
+```
+
+Functions and vars are off by default, since together they're about a third
+of the symbols in most code. A name you bind yourself in what you're typing
+(e.g. a parameter called `name`, or `type` in a `let`) is a local and stays
+plain, and so does a qualified name without an alias, like
+`clojure.string/join`. neorepl asks the server what the names mean after
+each evaluation, so something you've just defined gets its color at the
+next prompt. This works on Clojure, babashka and Basilisp. In ClojureScript
+and on nbb symbols stay plain.
+
 By default neorepl uses the terminal's own sixteen colors, so it follows
 whatever theme your terminal has. The `theme` setting picks other colors:
 `catppuccin-mocha`, `dracula`, `gruvbox`, `nord`, `solarized-dark`,
@@ -151,6 +172,7 @@ many colors gets the nearest it has. Here are the styles:
 | `keyword` | keywords |
 | `number`, `constant` | numbers, and `nil`, `true` and `false` |
 | `special` | special forms, and the macros that read like them |
+| `macro`, `function`, `var`, `class` | symbols, by what they name |
 | `reader-macro`, `macro-char` | `#(`, `#'` and the like, and quotes, `@` and `^` |
 | `command` | the REPL's commands |
 | `match` | the delimiter that pairs with the one at the cursor |

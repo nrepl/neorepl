@@ -1398,6 +1398,9 @@
         ;; so a slow first lookup gets another go.
         found (atom {})
         looking (atom #{})
+        ;; What the names mean where the REPL is, as features/symbol-kinds
+        ;; has it, in a delay once it's been asked for.
+        kinds (atom nil)
         ;; Short timeouts, since these happen as the user types.
         info (fn [sym]
                (let [place @ctx
@@ -1448,9 +1451,22 @@
                   (some-> (features/apropos client (Pattern/quote sym) (assoc asked :tooling? (:tooling @settings)))
                           not-empty
                           (render/apropos-text width))))
+     ;; What's there of it, with the rest on its way, as with eldoc.
+     :kinds (fn [refresh]
+              (when-let [place @ctx]
+                (let [ask #(let [found (try
+                                         (features/symbol-kinds client (:ns place) {:timeout-ms 2000})
+                                         (catch Exception _ nil))]
+                             (when found
+                               (refresh))
+                             found)
+                      asking (force (swap! kinds #(or % (delay (future (ask))))))]
+                  (when (realized? asking)
+                    @asking))))
      :in-ns (fn [place]
               (reset! ctx place)
-              (reset! found {}))}))
+              (reset! found {})
+              (reset! kinds nil))}))
 
 (defn- interactive
   "The REPL with a line editor. in-ns gets called with where the REPL is, as
@@ -1518,7 +1534,7 @@
         {:keys [in-ns] :as lookups} (lookups client settings)
         opts (assoc opts :settings settings :autoreload? autoreload)]
     (if-let [editor (some-> terminal
-                            (merge (select-keys lookups [:complete :eldoc :doc :source :apropos])
+                            (merge (select-keys lookups [:complete :eldoc :kinds :doc :source :apropos])
                                    {:incomplete? incomplete?
                                     :settings settings
                                     :toggles settings/toggles

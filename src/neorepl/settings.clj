@@ -30,6 +30,8 @@
     :help "How deep into collections a value shows, or all the way"}
    {:name :quiet :default false :key \Q
     :help "Leave out server output, taps and trace events"}
+   {:name :semantic :default true
+    :help "Symbols colored by what they name, as the config's :semantic-kinds says"}
    {:name :server-output :default true
     :help "What the server's System/out and System/err get"}
    {:name :taps :default true
@@ -41,6 +43,15 @@
 
 (def defaults
   (into {} (map (juxt :name :default)) all))
+
+(def semantic-kinds
+  "The kinds of thing a symbol can name that get a color of their own."
+  [:macro :function :var :class])
+
+(def default-semantic-kinds
+  "The ones that get it unless the config file's :semantic-kinds says
+  otherwise: functions and vars are most of the symbols there are."
+  [:macro :class])
 
 (def limits
   "The names of the settings that are a number, or off."
@@ -78,7 +89,9 @@
   the settings it sets to what they take, and a sentence for each thing it
   has that isn't, or for the whole file, when it's no map. Its :colors, the
   styles it changes from the theme's, as theme/styles takes them, come as a
-  setting too, without the ones it has wrong. No file sets nothing."
+  setting too, without the ones it has wrong, and so do its
+  :semantic-kinds, the kinds of symbol the semantic setting colors. No file
+  sets nothing."
   [^File file]
   (try
     (let [config (when (some-> file .isFile)
@@ -93,6 +106,11 @@
                                (cond-> (update read :problems into (map #(str file "'s :colors " %)) problems)
                                  (map? v) (assoc-in [:settings k]
                                                     (into {} (filter #(empty? (theme/problems (into {} [%])))) v))))
+                             (= :semantic-kinds k)
+                             (if (and (sequential? v) (every? (set semantic-kinds) v))
+                               (assoc-in read [:settings k] (vec v))
+                               (update read :problems conj (str file " sets " k " to " (pr-str v) ", which takes some of "
+                                                                (pr-str semantic-kinds))))
                              (not (contains? defaults k)) (update read :problems conj (str file " sets " (pr-str k) ", which is no setting"))
                              (cond
                                (limits k) (or (false? v) (pos-int? v))

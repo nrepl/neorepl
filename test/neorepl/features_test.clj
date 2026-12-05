@@ -470,7 +470,18 @@
         (is (= "([coll] [separator coll])" arglists))
         (is (str/starts-with? doc "Returns a string"))
         (testing "and no namespace"
-          (is (thrown? clojure.lang.ExceptionInfo (features/ns-vars client "no.such.ns" user {}))))))))
+          (is (thrown? clojure.lang.ExceptionInfo (features/ns-vars client "no.such.ns" user {}))))))
+    (testing "what a namespace's names mean, its aliases' too"
+      (nrepl/request client {:op "eval" :code (str "(ns neorepl.kinds (:require [clojure.string :as str]) (:import (java.util UUID)))"
+                                                   "(def limit 3) (defn twice [x] (* 2 x)) (defmacro unless [& body] `(when-not ~@body))")})
+      (let [{:keys [names aliases]} (features/symbol-kinds client "neorepl.kinds" {})]
+        (is (= {"map" :function "when" :macro "String" :class "UUID" :class "*ns*" :var
+                "limit" :var "twice" :function "unless" :macro}
+               (select-keys names ["map" "when" "String" "UUID" "*ns*" "limit" "twice" "unless" "nope"])))
+        (is (= ["str"] (keys aliases)))
+        (is (= {"join" :function} (select-keys (aliases "str") ["join" "nope"]))))
+      (testing "none without the namespace"
+        (is (nil? (features/symbol-kinds client "no.such.ns" {})))))))
 
 (deftest specs-test
   (with-client [client {:port *port*}]

@@ -5,6 +5,7 @@
 ### Features
 
 - [#109](https://github.com/nrepl/neorepl/pull/109): The REPL's colors are themable: the `theme` setting picks one of `catppuccin-mocha`, `dracula`, `gruvbox`, `nord`, `solarized-dark`, `solarized-light` and `tokyo-night` instead of the terminal's own colors, and `:colors` in the config file changes single styles.
+- [#110](https://github.com/nrepl/neorepl/pull/110): The REPL colors symbols by what they name where it is, macros and classes unless the config file's `:semantic-kinds` says otherwise, with `:function` and `:var` there to add, and the `semantic` setting turns that off.
 
 ## 0.6.0 (2026-11-28)
 
