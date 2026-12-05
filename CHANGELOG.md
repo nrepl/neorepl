@@ -2,6 +2,10 @@
 
 ## main (unreleased)
 
+### Features
+
+- [#109](https://github.com/nrepl/neorepl/pull/109): The REPL's colors are themable: the `theme` setting picks one of `catppuccin-mocha`, `dracula`, `gruvbox`, `nord`, `solarized-dark`, `solarized-light` and `tokyo-night` instead of the terminal's own colors, and `:colors` in the config file changes single styles.
+
 ## 0.6.0 (2026-11-28)
 
 Errors made easy (to fix).
