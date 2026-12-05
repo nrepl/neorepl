@@ -144,6 +144,11 @@ each evaluation, so something you've just defined gets its color at the
 next prompt. This works on Clojure, babashka and Basilisp. In ClojureScript
 and on nbb symbols stay plain.
 
+What your code prints to stdout has a color of its own (cyan with the
+terminal's colors), so it doesn't run into the values, which are
+highlighted as code, or into stderr's red. `,doc` shows the name in bold
+and the arglists as code.
+
 By default neorepl uses the terminal's own sixteen colors, so it follows
 whatever theme your terminal has. The `theme` setting picks other colors:
 `catppuccin-mocha`, `dracula`, `gruvbox`, `nord`, `solarized-dark`,
@@ -176,7 +181,9 @@ many colors gets the nearest it has. Here are the styles:
 | `reader-macro`, `macro-char` | `#(`, `#'` and the like, and quotes, `@` and `^` |
 | `command` | the REPL's commands |
 | `match` | the delimiter that pairs with the one at the cursor |
+| `out` | what an evaluation prints to stdout |
 | `err` | errors, and what's printed to stderr |
+| `doc` | docstrings, in `,doc` |
 | `notice` | the REPL's own messages |
 | `heading` | the headings of full-screen views |
 | `eldoc-arg`, `eldoc-faint` | the arglists under the input |

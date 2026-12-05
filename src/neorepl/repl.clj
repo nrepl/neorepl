@@ -858,6 +858,7 @@
                   (cond
                     none (out none)
                     code? {:value text}
+                    (:pieces command) (assoc (out text) :pieces (conj ((:pieces command) found) ["\n"]))
                     :else (out text))))
               (catch InterruptedException _
                 (out "Interrupted"))
@@ -1366,10 +1367,15 @@
         ;; stdout and stderr share the terminal, so each gets lines of its own.
         switch-to #(when-not (= % (first (reset-vals! stream %)))
                      (editor/fresh-line editor))]
-    (fn [{:keys [out err value]}]
+    (fn [{:keys [out err value id pieces]}]
       (when out
         (switch-to :out)
-        (editor/print-text editor nil out))
+        (cond
+          ;; What a command has to say, styled when it comes in pieces.
+          pieces (editor/print-pieces editor pieces)
+          ;; What an evaluation prints, which has its id.
+          id (editor/print-text editor :out out)
+          :else (editor/print-text editor nil out)))
       (when err
         (switch-to :err)
         (editor/print-text editor :err err))

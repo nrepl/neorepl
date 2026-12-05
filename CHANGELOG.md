@@ -6,6 +6,7 @@
 
 - [#109](https://github.com/nrepl/neorepl/pull/109): The REPL's colors are themable: the `theme` setting picks one of `catppuccin-mocha`, `dracula`, `gruvbox`, `nord`, `solarized-dark`, `solarized-light` and `tokyo-night` instead of the terminal's own colors, and `:colors` in the config file changes single styles.
 - [#110](https://github.com/nrepl/neorepl/pull/110): The REPL colors symbols by what they name where it is, macros and classes unless the config file's `:semantic-kinds` says otherwise, with `:function` and `:var` there to add, and the `semantic` setting turns that off.
+- [#111](https://github.com/nrepl/neorepl/pull/111): What an evaluation prints to stdout has a style of its own in the REPL, `out`, cyan by default, and `,doc` shows the name in bold and the arglists highlighted.
 
 ## 0.6.0 (2026-11-28)
 

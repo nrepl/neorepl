@@ -5,17 +5,27 @@
             [neorepl.lexer :as lexer]
             [neorepl.settings :as settings]))
 
+(defn doc-pieces
+  "info as pieces of text, each [text] or [text style], the way
+  clojure.repl/doc prints it, minus the dashes: the name a :heading, the
+  arglists :code, what kind of thing it is a :notice and the docstring a
+  :doc."
+  [{:keys [ns name arglists forms macro special-form doc]}]
+  (->> (concat [[(str (some-> ns (str "/")) name) :heading]]
+               (if forms
+                 (map #(vector (str "  " %) :code) forms)
+                 (some->> arglists (str/join " ") (format "(%s)") (#(vector [% :code]))))
+               (cond
+                 special-form [["Special Form" :notice]]
+                 macro [["Macro" :notice]])
+               (some->> doc (str "  ") (#(vector [% :doc]))))
+       (interpose ["\n"])
+       vec))
+
 (defn doc-text
   "info as text, the way clojure.repl/doc prints it, minus the dashes."
-  [{:keys [ns name arglists forms macro special-form doc]}]
-  (str/join "\n" (concat [(str (some-> ns (str "/")) name)]
-                         (if forms
-                           (map #(str "  " %) forms)
-                           (some->> arglists (str/join " ") (format "(%s)") vector))
-                         (cond
-                           special-form ["Special Form"]
-                           macro ["Macro"])
-                         (some->> doc (str "  ") vector))))
+  [info]
+  (str/join (map first (doc-pieces info))))
 
 (defn- parameters
   "The parameters of an arglist, or of a shape, like (if test then else?),

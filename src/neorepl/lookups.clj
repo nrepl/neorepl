@@ -21,6 +21,7 @@
   neorepl.features has it, how long to wait for a reload, its :timeout-ms,
   and :tooling? true for apropos to keep the REPL tooling's vars, and the
   argument. :text turns what it finds into text, code when :code? says so,
+  and :pieces into text in pieces with their styles, for a terminal,
   fitted to as many columns as the context's :columns function says, the
   terminal's, when :width? says it takes them and there's a terminal, and
   :none says what finding nothing means.
@@ -28,6 +29,7 @@
   [{:name "doc" :arg "SYM" :help "Show the documentation of SYM"
     :find (fn [client ctx sym] (features/info client sym ctx))
     :text render/doc-text
+    :pieces render/doc-pieces
     :none (fn [{:keys [ns]} sym] (str "Nothing called " sym " in " ns))}
    {:name "source" :arg "SYM" :help "Show the source of SYM"
     :find (fn [client ctx sym]
