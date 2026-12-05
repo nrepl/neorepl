@@ -5,7 +5,10 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
-            [neorepl.servers :as servers :refer [project-dir run run-with]]))
+            [neorepl.discovery :as discovery]
+            [neorepl.features :as features]
+            [neorepl.servers :as servers :refer [project-dir run run-with]]
+            [neorepl.test-server :refer [with-client]]))
 
 (def ^:private servers
   "The servers the tests run against, by name, with what each expands
@@ -65,6 +68,16 @@
                                (str/split-lines (:out (run server "complete" "gr" "--ns" "demo.core"))))))
      (is (str/includes? (:out (run server "apropos" "greet")) "demo.core/greet\n"))
      (is (= {:status 0 :out (get-in servers [server :expansion]) :err ""} (run server "macroexpand" "(when 1 2)"))))))
+
+(deftest symbol-kinds-test
+  ;; What the REPL colors symbols by. Basilisp has Clojure's namespace
+  ;; functions, and nbb gives no value for the code that calls them, so its
+  ;; symbols stay as the lexer has them.
+  (let [kinds #(with-client [client {:port (discovery/read-port (io/file (project-dir %) ".nrepl-port"))}]
+                 (features/symbol-kinds client "demo.core" {:timeout-ms 5000}))]
+    (is (nil? (kinds :nbb)))
+    (is (= {"greet" :function "when" :macro "map" :function}
+           (select-keys (:names (kinds :basilisp)) ["greet" "when" "map"])))))
 
 (deftest repl-test
   (on-each-server

@@ -46,6 +46,13 @@
          (is (= {:settings {}
                  :problems [(str file "'s :colors takes a map of styles, like {:string \"green\"}")]}
                 (read "{:colors \"green\"}"))))
+       (testing "the kinds of symbol that get a color"
+         (is (= {:settings {:semantic false :semantic-kinds [:macro :function]} :problems []}
+                (read "{:semantic false :semantic-kinds (:macro :function)}")))
+         (is (= {:settings {}
+                 :problems [(str file " sets :semantic-kinds to [:macros], which takes some of [:macro :function :var :class]")]}
+                (read "{:semantic-kinds [:macros]}")))
+         (is (= 1 (count (:problems (read "{:semantic-kinds :macro}"))))))
        (testing "a file that's no map of settings"
          (is (= {:settings {} :problems [(str file " should have a map of settings, like {:eldoc false}")]}
                 (read "[:eldoc false]")))
@@ -76,4 +83,4 @@
 
 (deftest toggles-test
   (testing "the settings on or off, but for autoreload"
-    (is (= [:color :eldoc :hints :outcome :pretty :quiet :server-output :taps :tooling] (map :name settings/toggles)))))
+    (is (= [:color :eldoc :hints :outcome :pretty :quiet :semantic :server-output :taps :tooling] (map :name settings/toggles)))))

@@ -847,6 +847,33 @@
                                (screen #"\n\[\"red\" 42\]\nuser=> $")))]
          (is (str/includes? out "\u001b[31;1m\"red\""))
          (is (not (str/includes? out "\u001b[35m42")))))))
+  (testing "symbols by what they name, once the server's said"
+    (let [typed (fn [opts code]
+                  (:out (call-with-repl (assoc opts :color true)
+                          (fn [type screen]
+                            (type code)
+                            (screen #"user=> \S.*$")
+                            ;; For the server's answer, which shows the line again.
+                            (Thread/sleep 500)
+                            (type "\u0003")
+                            (screen #"\nuser=> $")))))]
+      (testing "macros and classes"
+        (let [out (typed {} "(and (str 1) String)")]
+          (is (str/includes? out "\u001b[34;1mand"))
+          (is (re-find #"\u001b\[33[;0-9]*mString" out))
+          (testing "functions only when the config says"
+            (is (not (re-find #"\u001b\[34[;0-9]*mstr" out))))))
+      (testing "the kinds the config file has, locals aside"
+        (call-with-temp-dir
+         (fn [dir]
+           (let [file (test-server/spit-file dir "config.edn" "{:semantic-kinds [:function :var]}")
+                 out (typed {:settings-file file} "(let [name 1] (and (str name) *ns* clojure.string/join))")]
+             (is (re-find #"\u001b\[34[;0-9]*mstr" out))
+             (is (re-find #"\u001b\[95[;0-9]*m\*ns\*" out))
+             (is (not (re-find #"\u001b\[34[;0-9]*mname" out)))
+             (is (not (str/includes? out "\u001b[34;1mand")))))))
+      (testing "not with the setting off"
+        (is (not (str/includes? (typed {:semantic false} "(and 1 String)") "\u001b[34;1mand"))))))
   (testing "eldoc going, and coming back, with C-x C-h"
     (call-with-repl {:eldoc true}
       (fn [type screen]
