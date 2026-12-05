@@ -14,7 +14,14 @@
     (is (= "if\n  (if test then else?)\nSpecial Form"
            (render/doc-text {:name "if" :forms ["(if test then else?)"] :special-form true})))
     (is (= "let\n  (let [bindings*] exprs*)\nSpecial Form"
-           (render/doc-text {:name "let" :forms ["(let [bindings*] exprs*)"] :special-form true :macro true})))))
+           (render/doc-text {:name "let" :forms ["(let [bindings*] exprs*)"] :special-form true :macro true}))))
+  (testing "in pieces, with their styles"
+    (is (= [["clojure.core/when" :heading] ["\n"] ["([test & body])" :code] ["\n"] ["Macro" :notice] ["\n"]
+            ["  Evaluates test." :doc]]
+           (render/doc-pieces {:ns "clojure.core" :name "when" :arglists ["[test & body]"] :macro true
+                               :doc "Evaluates test."})))
+    (is (= [["if" :heading] ["\n"] ["  (if test then else?)" :code] ["\n"] ["Special Form" :notice]]
+           (render/doc-pieces {:name "if" :forms ["(if test then else?)"] :special-form true})))))
 
 (deftest failure-heading-test
   (let [dir (str (io/file "/work/app"))]

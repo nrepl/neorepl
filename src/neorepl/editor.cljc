@@ -659,6 +659,18 @@
   [{:keys [styles] :as editor} k text]
   (emit editor (AttributedString. ^CharSequence text (style (styles) k))))
 
+(defn print-pieces
+  "Prints pieces of text, each [text] or [text style], with the style
+  :code for code to highlight."
+  [{:keys [styles] :as editor} pieces]
+  (let [styles (styles)
+        b (AttributedStringBuilder.)]
+    (doseq [[text k] pieces]
+      (if (= :code k)
+        (.append b (highlight styles text))
+        (.styled b (style styles k) ^CharSequence text)))
+    (emit editor (.toAttributedString b))))
+
 (defn print-code
   "Prints code highlighted."
   [{:keys [styles] :as editor} code]

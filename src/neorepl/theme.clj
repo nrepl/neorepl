@@ -36,7 +36,7 @@
   "The styles of the theme that's the terminal's own: its sixteen colors,
   which follow whatever theme the terminal has. It has every style there
   is: the lexer's token types, the kinds of thing a symbol names, :err and
-  :out for output, :notice for messages, the delimiter that pairs with the
+  :out for output, :doc for docstrings, :notice for messages, the delimiter that pairs with the
   one at the cursor, its :match, the REPL's :commands, the :headings of
   full-screen views, eldoc's pieces, as render/eldoc-line has them, and the
   :success render/outcome shows."
@@ -58,6 +58,7 @@
    :macro-char "yellow"
    :out "cyan"
    :err "red"
+   :doc "default"
    :match "inverse"
    ;; The REPL's own special forms, which red stands out from in every
    ;; theme, as an unknown command is.

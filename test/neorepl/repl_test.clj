@@ -303,6 +303,20 @@
       (is (= "(+\t1 2)" (right-prompt "(+\t1 2)" 80))))))
 
 (deftest output-test
+  (testing "what an evaluation prints in a style of its own, and a command's docs in theirs"
+    (let [{:keys [out]} (call-with-repl {:color true}
+                          (fn [type screen]
+                            (type "(println \"printed\")\r")
+                            (screen #"\nprinted\nnil\nuser=> $")
+                            (type ",doc when\r")
+                            (is (screen #"\nclojure\.core/when\n\(\[test & body\]\)\nMacro\n  Evaluates test\.(?s).*\nuser=> $"))
+                            (type ",set eldoc\r")
+                            (screen #"\neldoc on\nuser=> $")))]
+      (is (str/includes? out "\u001b[36mprinted"))
+      (is (str/includes? out "\u001b[1mclojure.core/when"))
+      (is (re-find #"\u001b\[2mMacro" out))
+      (testing "but not what a command says"
+        (is (not (re-find #"\u001b\[36[;0-9]*meldoc on" out))))))
   (testing "stdout and stderr get lines of their own"
     (call-with-repl {}
       (fn [type screen]
