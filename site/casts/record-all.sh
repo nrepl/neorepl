@@ -86,3 +86,17 @@ for name in "${tapes[@]}"; do
     python3 -I "$here/record.py" "$here/$name.tape" "$work/$name.cast"
   cp "$work/$name.cast" "$out/$name.cast"
 done
+
+# The README's screencast is the overview as a GIF, which GitHub shows, in
+# the colors the site gives the recordings (main.css). It takes agg.
+case " ${tapes[*]} " in
+  *" overview "*)
+    if command -v agg > /dev/null; then
+      agg --theme 0b1016,d8dfe7,1e2934,ff8f8f,6be6a6,e9c47f,3cb2ff,f2a66b,84c9ff,d8dfe7,74828f,ffb3b3,96fd9a,f5d9a3,6cc6ff,f7bf8f,b3dcff,eef2f6 \
+        --font-size 16 --rows 20 --last-frame-duration 4 \
+        "$out/overview.cast" "$repo/doc/images/overview.gif" > /dev/null
+    else
+      echo "There's no agg on the PATH, so doc/images/overview.gif stays as it was" >&2
+    fi
+    ;;
+esac
