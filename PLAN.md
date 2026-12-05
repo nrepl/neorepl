@@ -373,7 +373,7 @@ Upstream, alongside 0.4. The 0.1 announcement promised the first three.
   - Upstream, an op instrumenting a var by name, as cider-nrepl's `instrument-var-for-step-in` does for stepping in, which would read the source on the server, remote ones included, and put the function back as it was, rather than evaluating the file again.
 - Clojars, as `org.nrepl/neorepl`, for Leiningen projects, in-process mode included, since Leiningen can't take a git dependency. The Clojure CLI takes neorepl from git, as a dependency or as a tool: `clojure -Ttools install io.github.nrepl/neorepl '{:git/tag "vX.Y.Z"}' :as neorepl`. An uberjar with `Enable-Native-Access: ALL-UNNAMED` in its manifest, and Homebrew. Native-image only if bb turns out not to be enough.
 - Windows: CIDER's quoting lessons in jack-in, and keeping Ctrl-C away from a server neorepl starts, which `sh -c 'trap "" INT; exec "$@"'` does elsewhere.
-- The docs site.
+- The docs site. Done: `site/content/docs`, a page for each part of neorepl, from what the README had, which keeps the essentials and links there, with the site's recordings next to what they show. `doc/editors.md` and `doc/agents.md` stay in the repo for now, as a test runs the commands the second one shows.
 
 1.0
 - A CLI contract we promise to keep stable: the exit codes, the `--format edn` and `json` shapes, and the MCP tools and their schemas.

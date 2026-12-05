@@ -1,4 +1,4 @@
-# The servers neorepl gets tested against. Keep it in sync with the README
+# The servers neorepl gets tested against. Keep it in sync with the docs
 # and integration/, which has a test for each.
 intro: >-
   neorepl sends the ops CIDER sends, so it gets the most out of a server

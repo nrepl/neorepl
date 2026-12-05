@@ -2,9 +2,8 @@
   a: >-
     They're nREPL clients too, after different things. neorepl's goals are a
     CIDER-like REPL in the terminal, a command line that serves coding agents
-    as well as people, and working with any nREPL server out there. The
-    README has
-    [a side by side comparison](https://github.com/nrepl/neorepl#how-does-it-compare).
+    as well as people, and working with any nREPL server out there. The docs
+    have [a side by side comparison](docs/compatibility/#how-does-it-compare).
 
 - q: Do I need cider-nrepl?
   a: >-

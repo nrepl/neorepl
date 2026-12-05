@@ -1,7 +1,7 @@
 baseURL = "https://nrepl.github.io/neorepl/"
 locale = "en-US"
 title = "neorepl - a terminal REPL for Clojure, and friends"
-disableKinds = ["taxonomy", "term", "section", "RSS", "sitemap"]
+disableKinds = ["taxonomy", "term", "RSS", "sitemap"]
 
 # A GitHub API or feed hiccup shouldn't fail the deploy (CI builds with
 # --panicOnWarning); the fallback version and data/news.yaml cover it.
@@ -9,7 +9,6 @@ ignoreLogs = ["github-fetch", "news-feed"]
 
 [params]
   description = "neorepl is a terminal REPL for Clojure built on nREPL: a line editor that knows Clojure, CIDER's tooling in the terminal, and a command line for scripts and coding agents."
-  readme = "https://github.com/nrepl/neorepl#readme"
   changelog = "https://github.com/nrepl/neorepl/blob/main/CHANGELOG.md"
   github = "https://github.com/nrepl/neorepl"
   repo = "nrepl/neorepl"
@@ -31,3 +30,12 @@ ignoreLogs = ["github-fetch", "news-feed"]
 [caches.getresource]
   # the release and star count are fetched from GitHub; don't keep them forever
   maxAge = "1h"
+
+[markup.highlight]
+  # Code in the docs is plain, in a window like the recordings'.
+  codeFences = false
+
+[markup.tableOfContents]
+  # Under a page's name in the docs' sidebar: its sections, not theirs.
+  startLevel = 2
+  endLevel = 2

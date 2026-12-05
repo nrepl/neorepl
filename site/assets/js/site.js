@@ -69,7 +69,7 @@
 
     // The ones in the text wait for a click, on the frame their poster
     // names.
-    var inline = document.querySelectorAll(".text .cast");
+    var inline = document.querySelectorAll(".text .cast, .doc .cast");
     var seen = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
@@ -83,6 +83,8 @@
     // data-pane, which CSS shows, hiding the ones in the text, on wide
     // screens. wide has to say what main.css says.
     var wire = document.querySelector(".wire");
+    // The docs have no second window: their recordings stay in the text.
+    if (!wire) return;
     var wide = matchMedia("(min-width: 1100px)");
     var sections = [];
     document.querySelectorAll("[data-pane]").forEach(function (section) {
