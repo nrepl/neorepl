@@ -859,6 +859,10 @@
   (testing "the forms #_ discards as it is, whatever's in them"
     (let [highlighted #(.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil) %))]
       (is (= "\u001b[2m#_(\u001b[0m \u001b[2m\"a\"\u001b[0m \u001b[2m:b)\u001b[0m \u001b[36m:c\u001b[0m" (highlighted "#_( \"a\" :b) :c")))))
+  (testing "the names code defines, unless it's discarded"
+    (let [highlighted #(.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" {:definition "underline"}) %))]
+      (is (= "(\u001b[34;1mdefn\u001b[0m \u001b[4mfoo\u001b[0m [x])" (highlighted "(defn foo [x])")))
+      (is (not (str/includes? (highlighted "#_(defn foo [x])") "\u001b[4m")))))
   (testing "the theme and the colors the config file has"
     (call-with-temp-dir
      (fn [dir]

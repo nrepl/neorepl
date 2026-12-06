@@ -8,6 +8,7 @@
 - [#110](https://github.com/nrepl/neorepl/pull/110): The REPL colors symbols by what they name where it is, macros and classes unless the config file's `:semantic-kinds` says otherwise, with `:function` and `:var` there to add, and the `semantic` setting turns that off.
 - [#111](https://github.com/nrepl/neorepl/pull/111): What an evaluation prints to stdout has a style of its own in the REPL, `out`, cyan by default, and `,doc` shows the name in bold and the arglists highlighted.
 - [#112](https://github.com/nrepl/neorepl/pull/112): Parentheses, brackets and braces have a style of their own, `delimiter`, for the config file's `:colors` to change, as in `{:delimiter "faint"}`.
+- [#114](https://github.com/nrepl/neorepl/pull/114): The name a `def`, a `defn` or anything named like them defines has a style of its own in the REPL, `definition`, the color of functions in each theme.
 
 ### Bug fixes
 

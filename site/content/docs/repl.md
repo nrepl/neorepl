@@ -180,6 +180,7 @@ from the code. Here are the styles:
 | `number`, `constant` | numbers, and `nil`, `true` and `false` |
 | `special` | special forms, and the macros that read like them |
 | `macro`, `function`, `var`, `class` | symbols, by what they name |
+| `definition` | the name after `def`, `defn` and the like |
 | `reader-macro`, `macro-char` | `#(`, `#'` and the like, and quotes, `@` and `^` |
 | `delimiter` | parentheses, brackets and braces |
 | `command` | the REPL's commands |
