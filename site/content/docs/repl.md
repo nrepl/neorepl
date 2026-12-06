@@ -153,7 +153,7 @@ By default neorepl uses the terminal's own sixteen colors, so it follows
 whatever theme your terminal has. The `theme` setting picks other colors:
 `catppuccin-mocha`, `dracula`, `gruvbox`, `nord`, `solarized-dark`,
 `solarized-light` or `tokyo-night`, and `terminal` goes back to the
-terminal's. A theme's colors are its own, so they only look right on the
+terminal's. [Themes]({{< relref "themes" >}}) has a recording of each. A theme's colors are its own, so they only look right on the
 background they were made for. `,set theme dracula` changes it while the
 REPL runs. The config file has what it starts as, and under `:colors` the
 styles you'd like to change from the theme's:
