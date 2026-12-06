@@ -165,12 +165,17 @@ styles you'd like to change from the theme's:
           :comment "faint italic"}}
 ```
 
+Parentheses, brackets and braces are half of what Clojure code is made of,
+and the `delimiters` setting says how they look. `plain`, the default, leaves
+them in the terminal's color. `dim` makes them stand back from the code, and
+`rainbow` gives each level of nesting a color of its own, six of them before
+they start over, with a closer that closes nothing in red. You can try them
+out with `,set delimiters rainbow`.
+
 A style is a color, one of the terminal's by name (e.g. `blue` or
 `bright-blue`) or any as `#rrggbb`, with `bold`, `faint`, `italic`,
 `underline` or `inverse` next to it if you like. A terminal without that
-many colors gets the nearest it has. Delimiters keep the terminal's color
-in every theme, and `:colors {:delimiter "faint"}` makes them stand back
-from the code. Here are the styles:
+many colors gets the nearest it has. Here are the styles:
 
 | Style | What gets it |
 |---|---|
@@ -182,7 +187,8 @@ from the code. Here are the styles:
 | `macro`, `function`, `var`, `class` | symbols, by what they name |
 | `definition` | the name after `def`, `defn` and the like |
 | `reader-macro`, `macro-char` | `#(`, `#'` and the like, and quotes, `@` and `^` |
-| `delimiter` | parentheses, brackets and braces |
+| `delimiter`, `delimiter-dim` | parentheses, brackets and braces, and how they look dimmed |
+| `rainbow-1` to `rainbow-6` | delimiters in a rainbow, the outermost first |
 | `command` | the REPL's commands |
 | `match` | the delimiter that pairs with the one at the cursor |
 | `out` | what an evaluation prints to stdout |

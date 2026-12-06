@@ -856,6 +856,24 @@
       (is (= "(f [\u001b[35m1\u001b[0m] #{\u001b[35m2\u001b[0m})" (highlighted nil)))
       (is (= "\u001b[2m(\u001b[0mf \u001b[2m[\u001b[35;22m1\u001b[39;2m]\u001b[0m \u001b[2m#{\u001b[35;22m2\u001b[39;2m})\u001b[0m"
              (highlighted {:delimiter "faint"})))))
+  (testing "delimiters as the setting says"
+    (let [highlighted (fn [delimiters code]
+                        (.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil delimiters) code)))]
+      (is (= "(f [x])" (highlighted "plain" "(f [x])")))
+      (testing "dim"
+        (is (= "\u001b[2m(\u001b[0mf \u001b[2m[\u001b[0mx\u001b[2m])\u001b[0m" (highlighted "dim" "(f [x])"))))
+      (testing "a rainbow, by how deep they are, around again past the last"
+        (is (= "\u001b[34m(\u001b[0mf \u001b[35m[\u001b[0mx\u001b[35m]\u001b[34m)\u001b[0m" (highlighted "rainbow" "(f [x])")))
+        (is (str/starts-with? (highlighted "rainbow" "(((((((") "\u001b[34m(\u001b[35m(\u001b[36m(\u001b[33m(\u001b[32m(\u001b[95m(\u001b[34m(")))
+      (testing "with a closer that closes nothing as an error"
+        (is (= "\u001b[34m()\u001b[31m)\u001b[0m \u001b[34m()\u001b[0m" (highlighted "rainbow" "()) ()"))))))
+  (testing "changing them while the REPL runs"
+    (call-with-repl {}
+      (fn [type screen]
+        (type ",set delimiters rainbow\r")
+        (is (screen #"\ndelimiters rainbow\nuser=> $"))
+        (type ",set delimiters\r")
+        (is (screen #"\nUsage: ,set delimiters NAME, one of dim, plain, rainbow\nuser=> $")))))
   (testing "the forms #_ discards as it is, whatever's in them"
     (let [highlighted #(.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil) %))]
       (is (= "\u001b[2m#_(\u001b[0m \u001b[2m\"a\"\u001b[0m \u001b[2m:b)\u001b[0m \u001b[36m:c\u001b[0m" (highlighted "#_( \"a\" :b) :c")))))

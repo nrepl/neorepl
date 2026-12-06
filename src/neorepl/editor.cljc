@@ -36,9 +36,17 @@
 
 (defn- theme-styles
   "The styles of the theme called theme, with the ones colors changes, as
-  theme/styles has them, for JLine."
-  [theme colors]
-  (into {} (map (fn [[k style]] [k (attributed style)])) (theme/styles theme colors)))
+  theme/styles has them, for JLine. delimiters is how the ones that open
+  and close show, as the setting has it: dim makes :delimiter the dim one,
+  and rainbow adds the styles of each level of nesting as :rainbow, which
+  styled goes by."
+  ([theme colors] (theme-styles theme colors nil))
+  ([theme colors delimiters]
+   (let [styles (into {} (map (fn [[k style]] [k (attributed style)])) (theme/styles theme colors))]
+     (case delimiters
+       "dim" (assoc styles :delimiter (:delimiter-dim styles))
+       "rainbow" (assoc styles :rainbow (mapv styles theme/rainbow))
+       styles))))
 
 (def ^:private specials
   "Symbols highlighted as :special: the special forms, the ones macros
@@ -82,21 +90,32 @@
 
 (defn- styled
   "The lexed code as an AttributedString, with its tokens styled, and the
-  ones marks has, by where they start, in the style it says."
+  ones marks has, by where they start, in the style it says. With a
+  :rainbow in styles, a delimiter is in the style of how deep it is, the
+  first for the outermost, around again past the last, and a closer with
+  nothing to close an :err."
   ^AttributedString [styles {:keys [^String text tokens]} marks]
   (let [sb (AttributedStringBuilder.)
-        end (reduce (fn [pos {:keys [type start end]}]
-                      (let [token (subs text start end)]
-                        (.append sb (subs text pos start))
-                        (.styled sb (style styles (or (marks start)
-                                                      (case type
-                                                        (:open :close) :delimiter
-                                                        :symbol (if (specials token) :special type)
-                                                        type)))
-                                 token)
-                        end))
-                    0
-                    tokens)]
+        rainbow (:rainbow styles)
+        [end] (reduce (fn [[pos depth] {:keys [type start end]}]
+                        (let [token (subs text start end)
+                              level (if (= :close type) (dec depth) depth)
+                              mark (marks start)]
+                          (.append sb (subs text pos start))
+                          (.styled sb
+                                   ^AttributedStyle
+                                   (cond
+                                     mark (style styles mark)
+                                     (and rainbow (neg? level)) (style styles :err)
+                                     (and rainbow (#{:open :close} type)) (nth rainbow (mod level (count rainbow)))
+                                     :else (style styles (case type
+                                                           (:open :close) :delimiter
+                                                           :symbol (if (specials token) :special type)
+                                                           type)))
+                                   token)
+                          [end (case type :open (inc depth) :close (max 0 level) depth)]))
+                      [0 0]
+                      tokens)]
     (.append sb (subs text end))
     (.toAttributedString sb)))
 
@@ -478,8 +497,8 @@
               ;; The last theme's styles, till the theme or the colors
               ;; the config file changes are others.
               themed (atom nil)
-              styles #(let [{:keys [color theme colors]} @settings
-                            k [(or theme theme/default) colors]]
+              styles #(let [{:keys [color theme colors delimiters]} @settings
+                            k [(or theme theme/default) colors delimiters]]
                         (cond
                           (not color) {}
                           (= k (first @themed)) (second @themed)
