@@ -246,6 +246,23 @@
              (type "\r")
              (is (screen #"(?m)^2\nuser=> $")))))))))
 
+(deftest moving-by-forms-test
+  ;; Escape and a control key, as a terminal sends Emacs' C-M- keys.
+  (call-with-repl {}
+    (fn [type screen]
+      (testing "backward over a form, down into it, and forward over what's there"
+        (type "[1 (inc 2)]\u001b\u0002\u001b\u0004")
+        (type "0 ")
+        (type "\u001b\u0006\u001b\u0006 9\r")
+        (is (screen #"\n\[0 1 3 9\]\nuser=> $")))
+      (testing "up out of a form, killing it, and yanking it after the one it was in"
+        (type "(str 1 [2 3])\u0002\u0002\u0002\u001b\u0015\u001b\u000b")
+        (type ":a\u001b\u0015\u001b\u0006 \u0019\r")
+        (is (screen #"\n\"1:a\"\n\[2 3\]\nuser=> $")))
+      (testing "with the emoji before the cursor counted as JLine counts them"
+        (type "[\"😀\" (inc 1)]\u001b\u0002\u001b\u0004\u001b\u0006 7\r")
+        (is (screen #"\n\[\"😀\" 7 2\]\nuser=> $"))))))
+
 (deftest eval-form-test
   (testing "C-x Enter evaluates the form at the cursor, and brings back the input"
     (let [{:keys [history]}

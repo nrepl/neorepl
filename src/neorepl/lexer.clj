@@ -639,6 +639,80 @@
     (when-let [[from to] (first (filter around? (map with-prefixes (concat closed literals))))]
       [(:start (tokens from)) (:end (tokens to))])))
 
+(def ^:private prefix-types #{:macro-char :reader-macro :discard})
+
+(defn forward
+  "Where moving forward by a form from the cursor in the lexed text gets
+  to: the end of the form that starts at or after it, prefixes and all, or
+  of the token it's in, or past the closer in the way, out of the form
+  it's in. Nil with nothing ahead."
+  [{s :text :keys [tokens]} cursor]
+  (let [tokens (vec (remove #(= :comment (:type %)) tokens))
+        i (first (keep-indexed (fn [i {:keys [end]}] (when (< cursor end) i)) tokens))
+        {:keys [type start end]} (get tokens i)]
+    (when i
+      (cond
+        (= :close type) end
+        (and (< start cursor) (not= :open type)) end
+        :else (let [past (if (= :discard type)
+                           (form-end s tokens (inc i))
+                           (form-end s tokens i))]
+                (:end (get tokens (dec (max past (inc i))))))))))
+
+(defn backward
+  "Where moving backward by a form from the cursor in the lexed text gets
+  to: the start of the form that ends at or before it, with its prefixes,
+  or of the token it's in, or before the opener in the way, out of the
+  form it's in. Nil with nothing behind."
+  [{:keys [tokens]} cursor]
+  (let [tokens (vec (remove #(= :comment (:type %)) tokens))
+        i (last (keep-indexed (fn [i {:keys [start]}] (when (< start cursor) i)) tokens))
+        with-prefixes (fn [i]
+                        (loop [i i]
+                          (let [{:keys [type end]} (get tokens (dec i))]
+                            (if (and (prefix-types type) (= end (:start (tokens i))))
+                              (recur (dec i))
+                              i))))]
+    (when i
+      (:start (tokens (case (:type (tokens i))
+                        :open i
+                        :close (with-prefixes
+                                 (loop [j (dec i)
+                                        depth 1]
+                                   (case (:type (get tokens j))
+                                     nil 0
+                                     :close (recur (dec j) (inc depth))
+                                     :open (if (= 1 depth) j (recur (dec j) (dec depth)))
+                                     (recur (dec j) depth))))
+                        (with-prefixes i)))))))
+
+(defn up
+  "Where the form the cursor's in starts in the lexed text, the innermost
+  one, at its opener, whether it's closed yet or not. Nil outside of any."
+  [{:keys [tokens]} cursor]
+  (:start (first (reduce (fn [opens {:keys [type start] :as token}]
+                           (cond
+                             (<= cursor start) (reduced opens)
+                             (= :open type) (conj opens token)
+                             (= :close type) (rest opens)
+                             :else opens))
+                         ()
+                         tokens))))
+
+(defn down
+  "Where the next form to go into starts in the lexed text, past its
+  opener: the first one at or after the cursor, before the form the
+  cursor's in ends. Nil when there's none."
+  [{:keys [tokens]} cursor]
+  (reduce (fn [_ {:keys [type start end]}]
+            (when (<= cursor start)
+              (case type
+                :open (reduced end)
+                :close (reduced nil)
+                nil)))
+          nil
+          tokens))
+
 (defn delimiter-error
   "The first delimiter in the lexed text that doesn't balance, or nil when
   they all do. A map with the kind of :error and the tokens involved:
