@@ -13,6 +13,7 @@
 - [#116](https://github.com/nrepl/neorepl/pull/116): What the REPL highlights past the tokens themselves comes as features to turn on and off, with `,highlight` and under `:highlight` in the config file, `function` and `var` among those that start off.
 - [#116](https://github.com/nrepl/neorepl/pull/116): The REPL highlights Java's methods and classes, type hints, docstrings, `*earmuffed*` names and the escapes in strings, and with the `local` feature on, the names the input binds.
 - [#116](https://github.com/nrepl/neorepl/pull/116): Deprecated vars show struck through in the REPL, and the functions that are traced or that the debugger stops in underlined.
+- [#116](https://github.com/nrepl/neorepl/pull/116): The code `,source`, `,macroexpand` and `,macroexpand-all` print has its symbols colored by what they name, as the input does.
 
 ### Bug fixes
 

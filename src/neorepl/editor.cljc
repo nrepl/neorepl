@@ -137,41 +137,67 @@
     (.append sb (subs text end))
     (.toAttributedString sb)))
 
-(defn- form-marks
-  "The marks for styled that go by the shape of the lexed code alone, for
-  the highlight features in features, a set: escapes in strings, Java's
-  methods and classes, *earmuffed* names, type hints, the names the code
-  binds, docstrings and the names it defines, the later ones winning, and,
-  whatever the features, the forms #_ discards, which aren't code."
+(defn- named-marks
+  "semantic-marks for the lexed code, for the features of styles that go by
+  what a symbol names, with what (kinds refresh) says the names mean where
+  the REPL is: nothing while that's not known, or without such features."
+  [styles lexed kinds refresh]
+  (when-let [wanted (and kinds (seq (filter semantic-features (:features styles))))]
+    (when-let [found (kinds refresh)]
+      (semantic-marks lexed found (set wanted)))))
+
+(defn- shape-marks
+  "The marks for styled that go by the shape of a token alone in the lexed
+  code, for the highlight features in features, a set: escapes in strings,
+  Java's methods and classes, *earmuffed* names and type hints, the later
+  ones winning. What a symbol names, where that's known, says more."
   [{:keys [^String text tokens] :as lexed} features]
   (let [features (or features #{})
-        marked (fn [starts k] (zipmap starts (repeat k)))
-        symbols (when (some features [:dynamic :local])
-                  (for [{:keys [type start end]} tokens
-                        :when (= :symbol type)]
-                    [start (subs text start end)]))]
+        marked (fn [starts k] (zipmap starts (repeat k)))]
     (merge (when (:escape features)
              (into {} (map (fn [[start found]] [start (mapv #(conj % :escape) found)])) (lexer/escapes lexed)))
            (when (:interop features)
              (into {} (map (fn [[start what]] [start (if (vector? what) [[0 (first what) :class]] what)])) (lexer/members lexed)))
            (when (:dynamic features)
-             (marked (for [[start token] symbols :when (re-matches #"\*[^*/]+\*" token)] start) :var))
+             (marked (for [{:keys [type start end]} tokens
+                           :when (and (= :symbol type) (re-matches #"\*[^*/]+\*" (subs text start end)))]
+                       start)
+                     :var))
            (when (:type-hint features)
-             (marked (lexer/type-hints lexed) :class))
-           (when (:local features)
+             (marked (lexer/type-hints lexed) :class)))))
+
+(defn- form-marks
+  "The marks for styled that go by where a token is in the lexed code, for
+  the highlight features in features, a set: the names the code binds,
+  docstrings and the names it defines, the later ones winning, and,
+  whatever the features, the forms #_ discards, which aren't code."
+  [{:keys [^String text tokens] :as lexed} features]
+  (let [features (or features #{})
+        marked (fn [starts k] (zipmap starts (repeat k)))]
+    (merge (when (:local features)
              (let [locals (lexer/locals lexed)]
-               (marked (for [[start token] symbols :when (locals token)] start) :local)))
+               (marked (for [{:keys [type start end]} tokens
+                             :when (and (= :symbol type) (locals (subs text start end)))]
+                         start)
+                       :local)))
            (when (:docstring features)
              (marked (lexer/docstrings lexed) :docstring))
            (when (:definition features)
              (marked (lexer/definitions lexed) :definition))
            (marked (lexer/discarded lexed) :discard))))
 
+(defn- marks
+  "Every mark for styled the lexed code gets but the delimiter's at the
+  cursor: what its tokens' shapes say, then named, what its symbols name,
+  when that's known, then what goes by where they are."
+  [styles lexed named]
+  (merge (shape-marks lexed (:features styles)) named (form-marks lexed (:features styles))))
+
 (defn- highlight
   "code as an AttributedString, with its tokens styled."
   ^AttributedString [styles code]
   (let [lexed (lexer/lex code)]
-    (styled styles lexed (form-marks lexed (:features styles)))))
+    (styled styles lexed (marks styles lexed nil))))
 
 (defn- delimiter-marks
   "The marks for styled that show what the delimiter at the cursor pairs
@@ -341,11 +367,7 @@
                           (eldoc-string styles pieces (dec (.getWidth (.getTerminal reader)))))))
           (cond-> (command-styled styles commands buffer
                                   (styled styles lexed
-                                          (merge {}
-                                                 (when-let [wanted (and kinds (seq (filter semantic-features (:features styles))))]
-                                                   (when-let [found (kinds #(redisplay reader))]
-                                                     (semantic-marks lexed found (set wanted))))
-                                                 (form-marks lexed (:features styles))
+                                          (merge (marks styles lexed (named-marks styles lexed kinds #(redisplay reader)))
                                                  (when reading?
                                                    (delimiter-marks (lexer/delimiter-match lexed cursor))))))
             (and reading? @right) (with-right-prompt (:right-prompt @right) (:prompt-width @right)
@@ -574,6 +596,7 @@
                         :raw? raw?
                         :settings settings
                         :styles styles
+                        :kinds (some-> kinds safely)
                         :lock (Object.)
                         :suspended? (atom false)
                         ;; What's been printed of the line the cursor's on.
@@ -742,9 +765,17 @@
     (emit editor (.toAttributedString b))))
 
 (defn print-code
-  "Prints code highlighted."
-  [{:keys [styles] :as editor} code]
-  (emit editor (highlight (styles) code)))
+  "Prints code highlighted. With named?, its symbols show what they name
+  too, as the input's do, waiting a moment for that when it's not known
+  yet: that's for code, like a function's source, where a value is data.
+  It goes by what the names mean where the REPL is, which is where the
+  code's from more often than not."
+  ([editor code] (print-code editor code false))
+  ([{:keys [styles kinds] :as editor} code named?]
+   (let [styles (styles)
+         lexed (lexer/lex code)]
+     (emit editor (styled styles lexed (marks styles lexed (when named?
+                                                            (named-marks styles lexed (when kinds #(kinds % 300)) (constantly nil)))))))))
 
 (defn fresh-line
   "Ends the line output left unfinished, if any."

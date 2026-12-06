@@ -166,7 +166,8 @@ of the symbols in most code. A name you bind yourself in what you're typing
 plain, and so does a qualified name without an alias, like
 `clojure.string/join`. neorepl asks the server what the names mean after
 each evaluation, so something you've just defined gets its color at the
-next prompt. This works on Clojure, babashka and Basilisp. In ClojureScript
+next prompt. The code `,source` and `,macroexpand` print gets the same
+colors, where values stay data. This works on Clojure, babashka and Basilisp. In ClojureScript
 and on nbb the features that ask the server show nothing, and the rest work everywhere, as they only
 go by the code's shape.
 
