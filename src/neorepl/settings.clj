@@ -11,12 +11,14 @@
 (def all
   "The settings, in the order ,set lists them, each with its :name, what it
   starts as, its :default, and its :help. Each is on or off, but for the
-  :limit? ones, a number, or off as false, and :theme, the name of one of
-  theme/themes."
+  :limit? ones, a number, or off as false, and the ones with :choices, one
+  of those, as :theme is the name of one of theme/themes."
   [{:name :autoreload :default false :toggle? false
     :help "Reload what changed before each evaluation"}
    {:name :color :default true
     :help "Colors, unless NO_COLOR is set"}
+   {:name :delimiters :default "plain" :choices ["dim" "plain" "rainbow"]
+    :help "Parentheses and the like: plain, dim, or a rainbow by depth"}
    {:name :eldoc :default true :key \H
     :help "The called function's arglists, under the input"}
    {:name :hints :default true
@@ -31,12 +33,12 @@
    {:name :quiet :default false :key \Q
     :help "Leave out server output, taps and trace events"}
    {:name :semantic :default true
-    :help "Symbols colored by what they name, as the config's :semantic-kinds says"}
+    :help "Symbols colored by what they name, the ,highlight features that ask the server"}
    {:name :server-output :default true
     :help "What the server's System/out and System/err get"}
    {:name :taps :default true
     :help "The values sent to tap>"}
-   {:name :theme :default theme/default :toggle? false
+   {:name :theme :default theme/default :choices (sort (keys theme/themes))
     :help "The colors: terminal, for the terminal's own, or a theme's"}
    {:name :tooling :default false
     :help "nREPL's and cider-nrepl's namespaces in apropos and ,ns"}])
@@ -44,34 +46,80 @@
 (def defaults
   (into {} (map (juxt :name :default)) all))
 
-(def semantic-kinds
-  "The kinds of thing a symbol can name that get a color of their own."
-  [:macro :function :var :class])
+(def highlight-features
+  "What the highlighter shows past the kinds of token there are, each on or
+  off, in the order ,highlight lists them: its :name, what it starts as,
+  its :default, and its :help. The :semantic? ones go by what a symbol
+  names where the REPL is, which takes asking the server, so they're off
+  with the semantic setting. Functions and vars start off, being most of
+  the symbols there are."
+  [{:name :breakpoint :default true :semantic? true
+    :help "Functions the debugger stops in"}
+   {:name :class :default true :semantic? true
+    :help "Symbols that name classes"}
+   {:name :definition :default true
+    :help "The names def, defn and the like define"}
+   {:name :deprecated :default true :semantic? true
+    :help "Deprecated vars, struck through"}
+   {:name :docstring :default true
+    :help "Docstrings, apart from other strings"}
+   {:name :dynamic :default true
+    :help "*earmuffed* names, as vars"}
+   {:name :escape :default true
+    :help "Escapes like \\n in strings and regexes"}
+   {:name :function :default false :semantic? true
+    :help "Symbols that name functions"}
+   {:name :interop :default true
+    :help "Java's methods and classes, as in .trim, Foo. and Math/PI"}
+   {:name :local :default false
+    :help "The names the input binds, like parameters"}
+   {:name :macro :default true :semantic? true
+    :help "Symbols that name macros"}
+   {:name :traced :default true :semantic? true
+    :help "Functions that are traced"}
+   {:name :type-hint :default true
+    :help "Type hints, as classes"}
+   {:name :var :default false :semantic? true
+    :help "Symbols that name other vars"}])
 
-(def default-semantic-kinds
-  "The ones that get it unless the config file's :semantic-kinds says
-  otherwise: functions and vars are most of the symbols there are."
-  [:macro :class])
+(def highlight-defaults
+  (into {} (map (juxt :name :default)) highlight-features))
+
+(defn highlighted
+  "The names of the highlight features that are on with settings, a set:
+  the ones its :highlight says, a map of their names to true or false, or
+  else as they start, without the semantic ones when semantic is off."
+  [{:keys [highlight semantic]}]
+  (into #{}
+        (comp (filter (fn [{:keys [name semantic?]}]
+                        (and (get highlight name (highlight-defaults name))
+                             (or semantic (not semantic?)))))
+              (map :name))
+        highlight-features))
 
 (def limits
   "The names of the settings that are a number, or off."
   (into #{} (comp (filter :limit?) (map :name)) all))
+
+(def choices
+  "What the settings that take one of some names can be, by setting."
+  (into {} (comp (filter :choices) (map (juxt :name :choices))) all))
 
 (def toggles
   "The settings that have a widget that toggles them, neorepl-toggle- and
   their name, bound to C-x and the Ctrl of their :key when they have one:
   those that are on or off, but for the ones that say :toggle? false, as
   :autoreload does, since turning it on reloads, which takes an evaluation."
-  (remove #(or (:limit? %) (false? (:toggle? %))) all))
+  (remove #(or (:limit? %) (:choices %) (false? (:toggle? %))) all))
 
 (defn parse-value
   "What text, as typed after ,set and the name, sets the setting called k
-  to: true for on, false for off, a number for a limit, or a theme's name
-  for the theme, nil for anything else."
+  to: true for on, false for off, a number for a limit, or one of its
+  choices for a setting that has them, nil for anything else."
   [k text]
   (let [text (str/lower-case text)]
     (cond
-      (= :theme k) (when (contains? theme/themes text) text)
+      (choices k) (some #{text} (choices k))
       (#{"off" "false"} text) false
       (limits k) (cli/parse-count text)
       (#{"on" "true"} text) true)))
@@ -81,7 +129,7 @@
   [k]
   (cond
     (limits k) "a number, or false"
-    (= :theme k) (str "one of " (str/join ", " (sort (keys theme/themes))))
+    (choices k) (str "one of " (str/join ", " (choices k)))
     :else "true or false"))
 
 (defn read-file
@@ -89,9 +137,8 @@
   the settings it sets to what they take, and a sentence for each thing it
   has that isn't, or for the whole file, when it's no map. Its :colors, the
   styles it changes from the theme's, as theme/styles takes them, come as a
-  setting too, without the ones it has wrong, and so do its
-  :semantic-kinds, the kinds of symbol the semantic setting colors. No file
-  sets nothing."
+  setting too, without the ones it has wrong, and so does its :highlight,
+  the highlight features it turns on or off. No file sets nothing."
   [^File file]
   (try
     (let [config (when (some-> file .isFile)
@@ -106,15 +153,15 @@
                                (cond-> (update read :problems into (map #(str file "'s :colors " %)) problems)
                                  (map? v) (assoc-in [:settings k]
                                                     (into {} (filter #(empty? (theme/problems (into {} [%])))) v))))
-                             (= :semantic-kinds k)
-                             (if (and (sequential? v) (every? (set semantic-kinds) v))
-                               (assoc-in read [:settings k] (vec v))
-                               (update read :problems conj (str file " sets " k " to " (pr-str v) ", which takes some of "
-                                                                (pr-str semantic-kinds))))
+                             (= :highlight k)
+                             (if (and (map? v) (every? (fn [[feature on?]] (and (contains? highlight-defaults feature) (boolean? on?))) v))
+                               (assoc-in read [:settings k] v)
+                               (update read :problems conj (str file " sets " k " to " (pr-str v) ", which takes a map of features to true or false, like {:function true}, the features being "
+                                                                (str/join ", " (map (comp name :name) highlight-features)))))
                              (not (contains? defaults k)) (update read :problems conj (str file " sets " (pr-str k) ", which is no setting"))
                              (cond
                                (limits k) (or (false? v) (pos-int? v))
-                               (= :theme k) (contains? theme/themes v)
+                               (choices k) (some #{v} (choices k))
                                :else (boolean? v))
                              (assoc-in read [:settings k] v)
                              :else (update read :problems conj (str file " sets " k " to " (pr-str v) ", which takes " (takes k)))))

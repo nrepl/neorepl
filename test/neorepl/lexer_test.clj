@@ -416,6 +416,45 @@
       (is (= [] (definitions "(s/def ::k int?) (defn \"s\") (def) (def")))
       (is (= [] (definitions "(default-value x) (deref x) [def x] (f def x)"))))))
 
+(deftest docstrings-test
+  (let [docstrings (fn [code]
+                     (let [{:keys [tokens] :as lexed} (lexer/lex code)
+                           starts (lexer/docstrings lexed)]
+                       (mapv #(lexer/text code %) (filter (comp starts :start) tokens))))]
+    (is (= ["\"doc\""] (docstrings "(defn f \"doc\" [x] \"s\")")))
+    (is (= ["\"d\""] (docstrings "(my/defthing a \"d\" 1) (defn h [] \"no\")")))
+    (testing "while it's typed, past metadata"
+      (is (= ["\"d\""] (docstrings "(defn ^:private g \"d\""))))
+    (testing "a namespace's"
+      (is (= ["\"Doc.\""] (docstrings "(ns foo.bar \"Doc.\" (:require [a \"b\"]))"))))
+    (testing "a def's, when a value follows, and not the value"
+      (is (= ["\"doc\""] (docstrings "(def x \"doc\" 1)")))
+      (is (= [] (docstrings "(def x \"value\")")))
+      (is (= [] (docstrings "(def ^:private x \"value\") (defonce ^{:a 1} y \"v\" 2)")))
+      (is (= ["\"doc\""] (docstrings "(def ^:private x \"doc\" 1)"))))
+    (testing "not what takes no docstring there"
+      (is (= [] (docstrings "(defmethod m \"k\" []) (deftest t \"s\") (f x \"s\")"))))))
+
+(deftest members-test
+  (let [code "(.trim s) (.-x p) (Foo. 1) (String/valueOf 1) java.util.UUID/randomUUID"
+        members (fn [code]
+                  (into {} (map (fn [[start what]] [(re-find #"^[^\s()]+" (subs code start)) what]))
+                        (lexer/members (lexer/lex code))))]
+    (is (= {".trim" :method ".-x" :method "Foo." :class "String/valueOf" [6] "java.util.UUID/randomUUID" [14]}
+           (members code)))
+    (testing "not Clojure's own"
+      (is (= {} (members "str/join a.b/c (. x y) (.. x y) x/Y :Foo/bar"))))))
+
+(deftest type-hints-test
+  (let [code "^String x ^:k y ^{:a 1} z ^ long ^long n"
+        starts (lexer/type-hints (lexer/lex code))]
+    (is (= ["String" "long"] (mapv #(re-find #"^\S+" (subs code %)) (sort starts))))))
+
+(deftest escapes-test
+  (is (= {0 [[2 4] [4 10] [10 12] [13 15]], 18 [[2 4] [5 7]], 35 [[5 7]]}
+         (lexer/escapes (lexer/lex "\"a\\n\\u00e9\\\\ \\\"q\" #\"\\d+\\.\" \"plain\" \"open\\t"))))
+  (is (= {} (lexer/escapes (lexer/lex "\\n \\a (f \"plain\")")))))
+
 (deftest locals-test
   (are [code names] (= names (lexer/locals (lexer/lex code)))
     "(map inc [first second])" #{}

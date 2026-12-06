@@ -73,7 +73,7 @@
                      (.interrupt thread)
                      thread))}))
 
-(declare edit enter-ns switch-session inspect inspect-tapped run-tests browse-error autoreload change-setting
+(declare edit enter-ns switch-session inspect inspect-tapped run-tests browse-error autoreload change-setting change-highlighting
          browse-specs fix break break-at breaks unbreak unbreak-at debug)
 
 (def ^:private parked-wait
@@ -135,6 +135,9 @@
            {:name "set" :arg "NAME [on|off|N]" :optional? true
             :help "List the settings, or set NAME, or toggle it"
             :run #(change-setting %1 %2)}
+           {:name "highlight" :arg "NAME [on|off]" :optional? true
+            :help "List what gets highlighted, or turn NAME on or off"
+            :run #(change-highlighting %1 %2)}
            {:name "help" :help "List the commands"}
            {:name "quit" :help "Leave the REPL"}]))
 
@@ -709,23 +712,39 @@
 
 (defn- change-setting
   "Lists the REPL's :settings without arg, or sets the one arg names as the
-  rest of arg says, on or off, to a number for a limit, or to a theme's
-  name for the theme, or the other way from how it is without it, as
+  rest of arg says, on or off, to a number for a limit, or to one of its
+  choices, as a theme's name, or the other way from how it is without it, as
   autoreload does for :autoreload. Returns what to print, as command-output
   does."
   [{:keys [settings] :as state} arg]
   (if-let [[name value] (some-> arg (str/split #"\s+" 2))]
     (let [k (keyword name)
           limit? (contains? settings/limits k)
-          theme? (= :theme k)
+          choice? (contains? settings/choices k)
           v (some->> value (settings/parse-value k))]
       (cond
         (not (contains? settings/defaults k)) (out (str "No setting called " name ", ,set lists them"))
-        (and theme? (nil? v)) (out (str "Usage: ,set theme NAME, " (settings/takes k)))
+        (and choice? (nil? v)) (out (str "Usage: ,set " name " NAME, " (settings/takes k)))
         (and (or value limit?) (nil? v)) (out (str "Usage: ,set " name (if limit? " N|off" " [on|off]")))
         (= :autoreload k) (autoreload state value)
         :else (out (set-setting settings k v))))
     (out (render/settings-text @settings))))
+
+(defn- change-highlighting
+  "Lists the highlight features without arg, with whether each is on in the
+  REPL's :settings, or turns the one arg names on or off, as the rest of
+  arg says, or the other way from how it is without it. Returns what to
+  print, as command-output does."
+  [{:keys [settings]} arg]
+  (if-let [[name value] (some-> arg (str/split #"\s+" 2))]
+    (let [k (keyword name)
+          v (some->> value (settings/parse-value :highlight))
+          on? #(get (:highlight %) k (settings/highlight-defaults k))]
+      (cond
+        (not (contains? settings/highlight-defaults k)) (out (str "No highlight feature called " name ", ,highlight lists them"))
+        (and value (nil? v)) (out (str "Usage: ,highlight " name " [on|off]"))
+        :else (out (render/setting-text k (on? (swap! settings #(assoc-in % [:highlight k] (if (nil? v) (not (on? %)) v))))))))
+    (out (render/features-text (settings/highlighted (assoc @settings :semantic true))))))
 
 (defn- browse-namespaces
   "Lets the user :browse the namespaces called names, the project's, or all
@@ -857,7 +876,7 @@
                   (some-> (follow-ups name) (apply [state found]))
                   (cond
                     none (out none)
-                    code? {:value text}
+                    code? {:value text :code? true}
                     (:pieces command) (assoc (out text) :pieces (conj ((:pieces command) found) ["\n"]))
                     :else (out text))))
               (catch InterruptedException _
@@ -1367,7 +1386,7 @@
         ;; stdout and stderr share the terminal, so each gets lines of its own.
         switch-to #(when-not (= % (first (reset-vals! stream %)))
                      (editor/fresh-line editor))]
-    (fn [{:keys [out err value id pieces]}]
+    (fn [{:keys [out err value id pieces code?]}]
       (when out
         (switch-to :out)
         (cond
@@ -1381,7 +1400,9 @@
         (editor/print-text editor :err err))
       (when value
         (editor/fresh-line editor)
-        (editor/print-code editor (str value "\n"))))))
+        ;; A command's code, like a function's source, with its symbols
+        ;; as what they name, which a value's aren't.
+        (editor/print-code editor (str value "\n") (boolean code?))))))
 
 (defn- banner [{:keys [address versions]}]
   (let [{:keys [babashka clojure]} versions]
@@ -1458,17 +1479,20 @@
                           not-empty
                           (render/apropos-text width))))
      ;; What's there of it, with the rest on its way, as with eldoc.
-     :kinds (fn [refresh]
-              (when-let [place @ctx]
-                (let [ask #(let [found (try
-                                         (features/symbol-kinds client (:ns place) {:timeout-ms 2000})
-                                         (catch Exception _ nil))]
-                             (when found
-                               (refresh))
-                             found)
-                      asking (force (swap! kinds #(or % (delay (future (ask))))))]
-                  (when (realized? asking)
-                    @asking))))
+     ;; Or waiting for it, for so many milliseconds, for what's printed
+     ;; once and can't be shown again.
+     :kinds (fn kinds-now
+              ([refresh] (kinds-now refresh 0))
+              ([refresh wait-ms]
+               (when-let [place @ctx]
+                 (let [ask #(let [found (try
+                                          (features/symbol-kinds client (:ns place) {:timeout-ms 2000})
+                                          (catch Exception _ nil))]
+                              (when found
+                                (refresh))
+                              found)
+                       asking (force (swap! kinds #(or % (delay (future (ask))))))]
+                   (deref asking wait-ms nil)))))
      :in-ns (fn [place]
               (reset! ctx place)
               (reset! found {})

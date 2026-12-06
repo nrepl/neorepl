@@ -41,8 +41,8 @@ definition in your `$EDITOR`, a copy of it for one in a jar, or with
 cider-nrepl, the namespace's file without a name, `,ns` to switch namespaces,
 loading the one you name if it isn't yet, or without a name, to browse them,
 their vars and their docs, `,spec` to browse the specs, from one to those its
-form names, `,sessions` to step into another session, like an agent's, and
-`,help` for the rest.
+form names, `,sessions` to step into another session, like an agent's, `,highlight` for
+what gets highlighted, and `,help` for the rest.
 
 Without a terminal, say in a pipe or Emacs' `M-x shell`, it works like
 `clojure.main`'s REPL instead.
@@ -79,13 +79,14 @@ nil
 The line editor, JLine, takes the readline settings it knows from
 `~/.inputrc`, or the file `$INPUTRC` names, so `set editing-mode vi` there
 gets you vi's keys, and what's for neorepl alone goes under `$if neorepl`.
-Input longer than 1000 characters, like a big pasted form, shows up plain,
-with no arglists, no matching delimiter and no undo, since JLine stops doing
-all that past its `features-max-buffer-size`, which the inputrc can raise:
+Input longer than 10000 characters, like a whole pasted file, shows up
+plain, with no arglists, no matching delimiter and no undo, since JLine stops
+doing all that past its `features-max-buffer-size`, which the inputrc can
+change:
 
 ```
 $if neorepl
-  set features-max-buffer-size 10000
+  set features-max-buffer-size 50000
 $endif
 ```
 
@@ -93,7 +94,8 @@ $endif
 
 `,set` lists the REPL's settings and turns them on or off: `eldoc`, the
 arglists under the input, `color`, `semantic`, for symbols colored by what
-they name, `theme`, for whose colors they are, `pretty`, for values pretty printed as
+they name, `theme`, for whose colors they are, `delimiters`, for how
+parentheses and the like look, `pretty`, for values pretty printed as
 wide as the terminal, `server-output`, what the server's System/out and
 System/err get, and `taps`, for what shows up above the prompt, `quiet`,
 which leaves all of that out for a while, `outcome`, for how the last
@@ -125,24 +127,50 @@ prints, and ignores the session's own `*print-length*` and `*print-level*`.
 ## Colors
 
 Code gets its colors from what it's made of: strings, keywords, numbers,
-comments and so on. With the `semantic` setting, which is on by default,
-symbols get theirs from what they name where the REPL is, the way CIDER's
-dynamic font-locking does it. Out of the box that's macros and classes. The
-config file's `:semantic-kinds` says which kinds get a color, out of
-`:macro`, `:function`, `:var` and `:class`:
+comments and so on. On top of that come the highlight features, each of
+which you can turn on or off. `,highlight` lists them, and `,highlight
+function on` (or `off`) changes one while the REPL runs:
+
+| Feature | What it colors | Starts |
+|---|---|---|
+| `breakpoint` | functions the debugger stops in | on |
+| `class` | symbols that name classes | on |
+| `definition` | the name after `def`, `defn` and the like | on |
+| `deprecated` | deprecated vars, struck through | on |
+| `docstring` | docstrings, apart from other strings | on |
+| `dynamic` | `*earmuffed*` names, as vars | on |
+| `escape` | escapes like `\n` in strings and regexes | on |
+| `function` | symbols that name functions | off |
+| `interop` | Java's methods and classes, as in `.trim`, `Foo.` and `Math/PI` | on |
+| `local` | the names the input binds, like parameters | off |
+| `macro` | symbols that name macros | on |
+| `traced` | functions that are traced | on |
+| `type-hint` | type hints, as classes | on |
+| `var` | symbols that name other vars | off |
+
+The config file has what they start as under `:highlight`, which only needs
+the ones you'd like to change:
 
 ```clojure
-{:semantic-kinds [:macro :function :var :class]}
+{:highlight {:function true :var true :definition false}}
 ```
 
+`class`, `function`, `macro` and `var` go by what a symbol names where the
+REPL is, the way CIDER's dynamic font-locking does it, which takes asking
+the server. So do `breakpoint`, `traced` and `deprecated`, which show what's
+up with a var instead of its kind: underlined after `,trace` or `,break`,
+and struck through when its metadata says it's deprecated. The `semantic`
+setting turns all of those off at once.
 Functions and vars are off by default, since together they're about a third
 of the symbols in most code. A name you bind yourself in what you're typing
 (e.g. a parameter called `name`, or `type` in a `let`) is a local and stays
 plain, and so does a qualified name without an alias, like
 `clojure.string/join`. neorepl asks the server what the names mean after
 each evaluation, so something you've just defined gets its color at the
-next prompt. This works on Clojure, babashka and Basilisp. In ClojureScript
-and on nbb symbols stay plain.
+next prompt. The code `,source` and `,macroexpand` print gets the same
+colors, where values stay data. This works on Clojure, babashka and Basilisp. In ClojureScript
+and on nbb the features that ask the server show nothing, and the rest work everywhere, as they only
+go by the code's shape.
 
 What your code prints to stdout has a color of its own (cyan with the
 terminal's colors), so it doesn't run into the values, which are
@@ -165,12 +193,17 @@ styles you'd like to change from the theme's:
           :comment "faint italic"}}
 ```
 
+Parentheses, brackets and braces are half of what Clojure code is made of,
+and the `delimiters` setting says how they look. `plain`, the default, leaves
+them in the terminal's color. `dim` makes them stand back from the code, and
+`rainbow` gives each level of nesting a color of its own, six of them before
+they start over, with a closer that closes nothing in red. You can try them
+out with `,set delimiters rainbow`.
+
 A style is a color, one of the terminal's by name (e.g. `blue` or
 `bright-blue`) or any as `#rrggbb`, with `bold`, `faint`, `italic`,
-`underline` or `inverse` next to it if you like. A terminal without that
-many colors gets the nearest it has. Delimiters keep the terminal's color
-in every theme, and `:colors {:delimiter "faint"}` makes them stand back
-from the code. Here are the styles:
+`underline`, `inverse` or `strikethrough` next to it if you like. A terminal without that
+many colors gets the nearest it has. Here are the styles:
 
 | Style | What gets it |
 |---|---|
@@ -180,9 +213,13 @@ from the code. Here are the styles:
 | `number`, `constant` | numbers, and `nil`, `true` and `false` |
 | `special` | special forms, and the macros that read like them |
 | `macro`, `function`, `var`, `class` | symbols, by what they name |
+| `breakpoint`, `traced`, `deprecated` | symbols, by what's up with what they name |
 | `definition` | the name after `def`, `defn` and the like |
+| `docstring`, `escape` | docstrings, and escapes in strings and regexes |
+| `method`, `local` | Java's methods, and the names the input binds |
 | `reader-macro`, `macro-char` | `#(`, `#'` and the like, and quotes, `@` and `^` |
-| `delimiter` | parentheses, brackets and braces |
+| `delimiter`, `delimiter-dim` | parentheses, brackets and braces, and how they look when dim |
+| `rainbow-1` to `rainbow-6` | delimiters in a rainbow, from the outside in |
 | `command` | the REPL's commands |
 | `match` | the delimiter that pairs with the one at the cursor |
 | `out` | what an evaluation prints to stdout |

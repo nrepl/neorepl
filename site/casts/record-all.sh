@@ -107,7 +107,7 @@ for name in "${tapes[@]}"; do
       height=20
       terminal=$(theme_terminal "${name#theme-}")
       mkdir -p "$(dirname "$config")"
-      echo "{:theme \"${name#theme-}\" :semantic-kinds [:macro :function :var :class]}" > "$config"
+      echo "{:theme \"${name#theme-}\" :highlight {:function true :var true}}" > "$config"
       neorepl eval "(ns-unmap 'user 'brew)" > /dev/null
       ;;
   esac

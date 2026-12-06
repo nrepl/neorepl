@@ -8,11 +8,12 @@
   {"black" 0 "red" 1 "green" 2 "yellow" 3 "blue" 4 "magenta" 5 "cyan" 6 "white" 7})
 
 (def ^:private attributes
-  {"bold" :bold "faint" :faint "italic" :italic "underline" :underline "inverse" :inverse})
+  {"bold" :bold "faint" :faint "italic" :italic "underline" :underline "inverse" :inverse
+   "strikethrough" :strikethrough})
 
 (defn parse-style
   "The style text describes, words with spaces between them: attributes,
-  bold, faint, italic, underline and inverse, and a color, one of the
+  bold, faint, italic, underline, inverse and strikethrough, and a color, one of the
   terminal's own by name, like blue or bright-blue, or any as #rrggbb.
   default is the terminal's color, which no color is too. It's a map of
   the attributes it has, and its color as :fg, [:ansi n] or [:rgb n], or nil
@@ -36,7 +37,8 @@
   "The styles of the theme that's the terminal's own: its sixteen colors,
   which follow whatever theme the terminal has. It has every style there
   is: the lexer's token types, with :delimiter for the ones that open and
-  close, and :definition for the names code defines, the kinds of thing a
+  close, what the highlight features show, like :definition for the names
+  code defines and :escape for the escapes in strings, the kinds of thing a
   symbol names, :err and :out for output, :doc for docstrings, :notice for
   messages, the delimiter that pairs with the one at the cursor, its :match, the REPL's :commands, the :headings of
   full-screen views, eldoc's pieces, as render/eldoc-line has them, and the
@@ -55,13 +57,31 @@
    :function "blue"
    :var "bright-magenta"
    :class "yellow"
+   ;; What's up with a var, which shows rather than what kind it is.
+   :deprecated "strikethrough"
+   :traced "underline"
+   :breakpoint "underline red"
    ;; The name a def of some sort gives what it defines.
    :definition "blue"
+   :docstring "italic green"
+   :escape "magenta"
+   ;; Java's, as .trim and .-x.
+   :method "bright-blue"
+   ;; A name the code binds, like a parameter.
+   :local "italic"
    :reader-macro "yellow"
    :macro-char "yellow"
-   ;; Half of what code's made of, and the terminal's color in every theme,
-   ;; for the config's :colors to make faint.
+   ;; Half of what code's made of, and the terminal's color in every theme.
+   ;; The delimiters setting picks the dim one instead, or the rainbow's,
+   ;; one for each level of nesting, around again past the last.
    :delimiter "default"
+   :delimiter-dim "faint"
+   :rainbow-1 "blue"
+   :rainbow-2 "magenta"
+   :rainbow-3 "cyan"
+   :rainbow-4 "yellow"
+   :rainbow-5 "green"
+   :rainbow-6 "bright-magenta"
    :out "cyan"
    :err "red"
    :doc "default"
@@ -87,8 +107,13 @@
    :number number :constant number
    :special (str "bold " special) :command (str "bold " special)
    :macro macro :function function :var var :class class :definition function
+   :docstring (str "italic " string) :escape number :method function
+   :breakpoint (str "underline " err)
    :reader-macro reader :macro-char reader
-   :out out :err err :success success})
+   :out out :err err :success success
+   :delimiter-dim comment
+   :rainbow-1 function :rainbow-2 special :rainbow-3 keyword
+   :rainbow-4 class :rainbow-5 string :rainbow-6 number})
 
 (def themes
   "The themes by name, each the styles it changes from terminal's. But for
@@ -125,6 +150,10 @@
                     :success "#a3be8c"})})
 
 (def default "terminal")
+
+(def rainbow
+  "The styles of the rainbow's delimiters, outermost first."
+  [:rainbow-1 :rainbow-2 :rainbow-3 :rainbow-4 :rainbow-5 :rainbow-6])
 
 (defn styles
   "The styles of the theme called theme, parsed as parse-style does, with

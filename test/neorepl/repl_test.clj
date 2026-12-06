@@ -6,6 +6,7 @@
             [clojure.test :refer [deftest is testing use-fixtures]]
             [neorepl.editor :as editor]
             [neorepl.features :as features]
+            [neorepl.lexer :as lexer]
             [neorepl.main :as main]
             [neorepl.nrepl :as nrepl]
             [neorepl.repl :as repl]
@@ -202,16 +203,18 @@
            ;; Escape, then x deleting the character under the cursor.
            (type "12\u001bx\r")
            (is (screen #"(?m)^1\nuser=> $")))))
-     (testing "and so do neorepl's own, like highlighting input past 1000 characters"
+     (testing "and so do neorepl's own, like how long the input can get before it's no longer highlighted"
        (let [line (str "(str \"" (apply str (repeat 1100 "a")) "\")")
-             {:keys [out]} (call-with-repl {:inputrc (test-server/spit-file dir "long" "$if neorepl\n  set features-max-buffer-size 10000\n$endif\n")
-                                            :color true}
+             typed (fn [inputrc]
+                     (:out (call-with-repl {:inputrc (test-server/spit-file dir "long" inputrc) :color true}
                              (fn [type screen]
                                (type line)
                                (screen #"\)$")
                                (type "\r")
-                               (screen #"\nuser=> $")))]
-         (is (str/includes? out "\u001b[7m("))))
+                               (screen #"\nuser=> $")))))]
+         (testing "which is well past JLine's 1000 characters"
+           (is (str/includes? (typed "") "\u001b[7m(")))
+         (is (not (str/includes? (typed "$if neorepl\n  set features-max-buffer-size 500\n$endif\n") "\u001b[7m(")))))
      (testing "with keys for neorepl's widgets, toggling settings among them"
        (call-with-repl {:inputrc (test-server/spit-file dir "taps" "$if neorepl\n  \"\\C-xt\": neorepl-toggle-taps\n$endif\n")}
          (fn [type screen]
@@ -856,6 +859,81 @@
       (is (= "(f [\u001b[35m1\u001b[0m] #{\u001b[35m2\u001b[0m})" (highlighted nil)))
       (is (= "\u001b[2m(\u001b[0mf \u001b[2m[\u001b[35;22m1\u001b[39;2m]\u001b[0m \u001b[2m#{\u001b[35;22m2\u001b[39;2m})\u001b[0m"
              (highlighted {:delimiter "faint"})))))
+  (testing "delimiters as the setting says"
+    (let [highlighted (fn [delimiters code]
+                        (.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil {:delimiters delimiters}) code)))]
+      (is (= "(f [x])" (highlighted "plain" "(f [x])")))
+      (testing "dim"
+        (is (= "\u001b[2m(\u001b[0mf \u001b[2m[\u001b[0mx\u001b[2m])\u001b[0m" (highlighted "dim" "(f [x])"))))
+      (testing "a rainbow, by how deep they are, around again past the last"
+        (is (= "\u001b[34m(\u001b[0mf \u001b[35m[\u001b[0mx\u001b[35m]\u001b[34m)\u001b[0m" (highlighted "rainbow" "(f [x])")))
+        (is (str/starts-with? (highlighted "rainbow" "(((((((") "\u001b[34m(\u001b[35m(\u001b[36m(\u001b[33m(\u001b[32m(\u001b[95m(\u001b[34m(")))
+      (testing "with a closer that closes nothing as an error"
+        (is (= "\u001b[34m()\u001b[31m)\u001b[0m \u001b[34m()\u001b[0m" (highlighted "rainbow" "()) ()"))))))
+  (testing "changing them while the REPL runs"
+    (call-with-repl {}
+      (fn [type screen]
+        (type ",set delimiters rainbow\r")
+        (is (screen #"\ndelimiters rainbow\nuser=> $"))
+        (type ",set delimiters\r")
+        (is (screen #"\nUsage: ,set delimiters NAME, one of dim, plain, rainbow\nuser=> $")))))
+  (testing "the highlight features, listed, and turned on and off"
+    (call-with-repl {}
+      (fn [type screen]
+        (type ",highlight\r")
+        (is (screen #"\nclass +on +Symbols that name classes\ndefinition +on +(?s).*\nfunction +off +Symbols that name functions\n.*\nuser=> $"))
+        (type ",highlight function\r")
+        (is (screen #"\nfunction on\nuser=> $"))
+        (type ",highlight definition off\r")
+        (is (screen #"\ndefinition off\nuser=> $"))
+        (type ",highlight\r")
+        (is (screen #"\ndefinition +off +(?s).*\nfunction +on +[^\n]*\n.*\nuser=> $"))
+        (testing "saying how it goes"
+          (type ",highlight function maybe\r")
+          (is (screen #"\nUsage: ,highlight function \[on\|off\]\nuser=> $"))
+          (type ",highlight functions\r")
+          (is (screen #"\nNo highlight feature called functions, ,highlight lists them\nuser=> $"))))))
+  (testing "a feature that's off"
+    (let [highlighted #(.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil {:features #{}}) %))]
+      (is (= "(\u001b[34;1mdefn\u001b[0m foo [x])" (highlighted "(defn foo [x])")))))
+  (testing "what's up with what a symbol names, rather than its kind, for the features that are on"
+    (let [kinds {:names {"old" :function "seen" :function "f" :function}
+                 :aliases {"k" {"twice" :function}}
+                 :states {:names {"old" :deprecated "seen" :traced} :aliases {"k" {"twice" :breakpoint}}}}
+          marks (fn [wanted code]
+                  (let [lexed (lexer/lex code)]
+                    (into {} (map (fn [[start k]] [(re-find #"^[^\s()]+" (subs code start)) k]))
+                          (#'editor/semantic-marks lexed kinds wanted))))]
+      (is (= {"old" :deprecated "seen" :traced "k/twice" :breakpoint "f" :function}
+             (marks #{:function :deprecated :traced :breakpoint} "(old (seen (k/twice (f))))")))
+      (is (= {"old" :function "seen" :traced} (marks #{:function :traced} "(old (seen))")))
+      (is (= {"old" :deprecated} (marks #{:deprecated} "(old (f))")))
+      (testing "but not a local's"
+        (is (= {} (marks #{:deprecated} "(fn [old] old)"))))
+      (testing "winning over what a token's shape says, as with an alias that looks like a class"
+        (let [styles (#'editor/theme-styles "terminal" nil {:features #{:interop :dynamic :function :traced}})
+              named {0 :function 7 :traced}
+              lexed (lexer/lex "S/join *seen* Math/PI")]
+          (is (= {0 :function 7 :traced 14 [[0 4 :class]]} (#'editor/marks styles lexed named)))))
+      (is (= "\u001b[9mx\u001b[0m"
+             (.toAnsi (AttributedString. "x" ^AttributedStyle (:deprecated (#'editor/theme-styles "terminal" nil))))))))
+  (testing "what the code's shape says"
+    (let [highlighted (fn [features code]
+                        (.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil {:features features}) code)))]
+      (testing "Java's methods and classes"
+        (is (= "(\u001b[94m.trim\u001b[0m s) (\u001b[33mFoo.\u001b[0m) \u001b[33mMath\u001b[0m/PI" (highlighted #{:interop} "(.trim s) (Foo.) Math/PI"))))
+      (testing "type hints"
+        (is (= "\u001b[33m^String\u001b[0m x" (highlighted #{:type-hint} "^String x"))))
+      (testing "*earmuffed* names"
+        (is (= "\u001b[95m*out*\u001b[0m * a*b" (highlighted #{:dynamic} "*out* * a*b"))))
+      (testing "docstrings"
+        (is (= "(\u001b[34;1mdefn\u001b[0m f \u001b[3;32m\"d\"\u001b[0m [] \u001b[32m\"s\"\u001b[0m)" (highlighted #{:docstring} "(defn f \"d\" [] \"s\")"))))
+      (testing "escapes, in strings and regexes"
+        (is (= "\u001b[32m\"a\u001b[35m\\n\u001b[32mb\"\u001b[0m \u001b[32m#\"\u001b[35m\\d\u001b[32m+\"\u001b[0m" (highlighted #{:escape} "\"a\\nb\" #\"\\d+\""))))
+      (testing "the names it binds"
+        (is (= "(\u001b[34;1mfn\u001b[0m [\u001b[3mx\u001b[0m] (f \u001b[3mx\u001b[0m))" (highlighted #{:local} "(fn [x] (f x))"))))
+      (testing "none of it with the features off"
+        (is (= "(.trim *out* \u001b[33m^\u001b[0mString \u001b[32m\"\\n\"\u001b[0m)" (highlighted #{} "(.trim *out* ^String \"\\n\")"))))))
   (testing "the forms #_ discards as it is, whatever's in them"
     (let [highlighted #(.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil) %))]
       (is (= "\u001b[2m#_(\u001b[0m \u001b[2m\"a\"\u001b[0m \u001b[2m:b)\u001b[0m \u001b[36m:c\u001b[0m" (highlighted "#_( \"a\" :b) :c")))))
@@ -892,12 +970,24 @@
       (testing "the kinds the config file has, locals aside"
         (call-with-temp-dir
          (fn [dir]
-           (let [file (test-server/spit-file dir "config.edn" "{:semantic-kinds [:function :var]}")
+           (let [file (test-server/spit-file dir "config.edn" "{:highlight {:function true :var true :macro false}}")
                  out (typed {:settings-file file} "(let [name 1] (and (str name) *ns* clojure.string/join))")]
              (is (re-find #"\u001b\[34[;0-9]*mstr" out))
              (is (re-find #"\u001b\[95[;0-9]*m\*ns\*" out))
              (is (not (re-find #"\u001b\[34[;0-9]*mname" out)))
              (is (not (str/includes? out "\u001b[34;1mand")))))))
+      (testing "in the code a command prints too, but not in a value, which is data"
+        (let [out (:out (call-with-repl {:color true}
+                          (fn [type screen]
+                            (type "(quote String)")
+                            ;; For the server's answer on what the names mean.
+                            (Thread/sleep 500)
+                            (type "\r")
+                            (screen #"\nString\nuser=> $")
+                            (type ",macroexpand (when true String)\r")
+                            (screen #"\(do String\)\)\nuser=> $"))))]
+          (is (re-find #"do\u001b\[[0-9;]*m \u001b\[33[;0-9]*mString" out))
+          (is (not (re-find #"\n\u001b\[33[;0-9]*mString" out)))))
       (testing "not with the setting off"
         (is (not (str/includes? (typed {:semantic false} "(and 1 String)") "\u001b[34;1mand"))))))
   (testing "eldoc going, and coming back, with C-x C-h"

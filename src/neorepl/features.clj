@@ -1888,7 +1888,10 @@
   "What the names mean in the namespace %s names, or nil without one: the
   ones it maps, its own, the ones it refers and its imports, and after
   them the public ones of each namespace it has an alias for, by alias,
-  each time as the names by their kind, class, macro, function or var."
+  each time as the names by their kind, class, macro, function or var, and
+  again by what's up with them, if anything: the debugger stopping in them,
+  as cider-nrepl marks them, their being traced, as orchard does, or
+  deprecated."
   "(clojure.core/when-let [n (clojure.core/find-ns (clojure.core/symbol %s))]
      (clojure.core/let [kind (clojure.core/fn [v]
                                (clojure.core/cond
@@ -1897,12 +1900,21 @@
                                  (:macro (clojure.core/meta v)) \"macro\"
                                  (clojure.core/fn? (clojure.core/deref v)) \"function\"
                                  :else \"var\"))
+                        state (clojure.core/fn [v]
+                                (clojure.core/when (clojure.core/var? v)
+                                  (clojure.core/let [m (clojure.core/meta v)]
+                                    (clojure.core/cond
+                                      (:cider/instrumented m) \"breakpoint\"
+                                      (:orchard.trace/traced m) \"traced\"
+                                      (:deprecated m) \"deprecated\"))))
                         kinds (clojure.core/fn [m]
                                 (clojure.core/reduce-kv
                                  (clojure.core/fn [found s v]
-                                   (clojure.core/if-let [k (kind v)]
-                                     (clojure.core/update found k (clojure.core/fnil clojure.core/conj []) (clojure.core/name s))
-                                     found))
+                                   (clojure.core/reduce
+                                    (clojure.core/fn [found k]
+                                      (clojure.core/update found k (clojure.core/fnil clojure.core/conj []) (clojure.core/name s)))
+                                    found
+                                    (clojure.core/remove clojure.core/nil? [(kind v) (state v)])))
                                  {} m))]
        [(kinds (clojure.core/ns-map n))
         (clojure.core/reduce-kv
@@ -1910,20 +1922,32 @@
            (clojure.core/assoc found (clojure.core/name a) (kinds (clojure.core/ns-publics aliased))))
          {} (clojure.core/ns-aliases n))]))")
 
+(def ^:private symbol-states
+  "What can be up with a var that the highlighter shows."
+  #{"breakpoint" "traced" "deprecated"})
+
 (defn symbol-kinds
   "What the names mean in the Clojure namespace called ns, for highlighting
   them: {:names kinds :aliases {alias kinds}}, kinds being the names the
   namespace maps, or the public ones of the namespace an alias is for, each
-  with its kind, :class, :macro, :function or :var. It's nil when there's
-  no such namespace, as in a ClojureScript session, whose namespaces
-  aren't Clojure's. No op says all this, so it's evaluated, outside the
-  sessions."
+  with its kind, :class, :macro, :function or :var. :states has the same
+  two, with what's up with the names something is: :breakpoint for the
+  ones the debugger stops in, :traced, or :deprecated. It's nil when
+  there's no such namespace, as in a ClojureScript session, whose
+  namespaces aren't Clojure's. No op says all this, so it's evaluated,
+  outside the sessions."
   [client ns opts]
   (when-let [[names aliases] (eval-data client {} symbol-kinds-code [ns] opts)]
-    (let [by-name (fn [kinds]
-                    (into {} (for [[kind names] kinds, name names] [name (keyword kind)])))]
-      {:names (by-name names)
-       :aliases (into {} (map (fn [[alias kinds]] [alias (by-name kinds)])) aliases)})))
+    (let [by-name (fn [state?]
+                    (fn [kinds]
+                      (into {} (for [[kind names] kinds
+                                     :when (= state? (contains? symbol-states kind))
+                                     name names]
+                                 [name (keyword kind)]))))
+          split (fn [state?]
+                  {:names ((by-name state?) names)
+                   :aliases (into {} (map (fn [[alias kinds]] [alias ((by-name state?) kinds)])) aliases)})]
+      (assoc (split false) :states (split true)))))
 
 (def ^:private ns-vars-code
   "The public vars of the namespace %s names, each as its name, its

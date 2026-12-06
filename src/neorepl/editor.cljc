@@ -22,7 +22,7 @@
 
 (defn- attributed
   "style, as theme/parse-style has it, for JLine."
-  ^AttributedStyle [{:keys [fg bold faint italic underline inverse]}]
+  ^AttributedStyle [{:keys [fg bold faint italic underline inverse strikethrough]}]
   (let [[kind n] fg]
     (cond-> (case kind
               :ansi (.foreground AttributedStyle/DEFAULT (int n))
@@ -32,13 +32,24 @@
       faint .faint
       italic .italic
       underline .underline
-      inverse .inverse)))
+      inverse .inverse
+      strikethrough .crossedOut)))
 
 (defn- theme-styles
   "The styles of the theme called theme, with the ones colors changes, as
-  theme/styles has them, for JLine."
-  [theme colors]
-  (into {} (map (fn [[k style]] [k (attributed style)])) (theme/styles theme colors)))
+  theme/styles has them, for JLine, and with them what else says how code
+  looks: its :features, the highlight features that are on, a set, as
+  settings/highlighted has them, and how the delimiters show, as the
+  setting has it: dim makes :delimiter the dim one, and rainbow adds the
+  styles of each level of nesting as :rainbow, which styled goes by."
+  ([theme colors] (theme-styles theme colors {}))
+  ([theme colors {:keys [delimiters features]}]
+   (let [styles (-> (into {} (map (fn [[k style]] [k (attributed style)])) (theme/styles theme colors))
+                    (assoc :features (or features (settings/highlighted {:semantic true}))))]
+     (case delimiters
+       "dim" (assoc styles :delimiter (:delimiter-dim styles))
+       "rainbow" (assoc styles :rainbow (mapv styles theme/rainbow))
+       styles))))
 
 (def ^:private specials
   "Symbols highlighted as :special: the special forms, the ones macros
@@ -57,62 +68,136 @@
 (defn- style ^AttributedStyle [styles k]
   (styles k AttributedStyle/DEFAULT))
 
+(def ^:private semantic-features
+  "The highlight features that go by what a symbol names: the kinds of
+  thing it can be, and what can be up with it."
+  #{:class :macro :function :var :breakpoint :traced :deprecated})
+
 (defn- semantic-marks
   "The marks for styled that show what the symbols of the lexed code name,
-  for those of the kinds in wanted, a set: kinds is what the names mean
-  where the code's read, as features/symbol-kinds has it. The names the
-  code binds itself, as lexer/locals finds them, are locals, whatever else
+  for the features in wanted, a set: kinds is what the names mean where
+  the code's read, as features/symbol-kinds has it, and what's up with one,
+  like its being traced, shows rather than its kind. The names the code
+  binds itself, as lexer/locals finds them, are locals, whatever else
   they'd name, and the ones specials has stay special."
-  [{:keys [^String text tokens] :as lexed} {:keys [names aliases]} wanted]
-  (let [locals (delay (lexer/locals lexed))]
+  [{:keys [^String text tokens] :as lexed} {:keys [states] :as kinds} wanted]
+  (let [locals (delay (lexer/locals lexed))
+        named (fn [{:keys [names aliases]} ^String token]
+                (let [slash (.indexOf token "/")]
+                  (if (pos? slash)
+                    (get-in aliases [(subs token 0 slash) (subs token (inc slash))])
+                    (when-let [kind (get names token)]
+                      (when-not (@locals token)
+                        kind)))))]
     (into {}
           (keep (fn [{:keys [type start end]}]
                   (when (= :symbol type)
-                    (let [token (subs text start end)
-                          slash (.indexOf token "/")
-                          kind (when-not (specials token)
-                                 (if (pos? slash)
-                                   (get-in aliases [(subs token 0 slash) (subs token (inc slash))])
-                                   (when-let [kind (get names token)]
-                                     (when-not (@locals token)
-                                       kind))))]
-                      (when (wanted kind)
-                        [start kind])))))
+                    (let [token (subs text start end)]
+                      (when-not (specials token)
+                        (when-let [kind (or (wanted (named states token)) (wanted (named kinds token)))]
+                          [start kind]))))))
           tokens)))
 
 (defn- styled
   "The lexed code as an AttributedString, with its tokens styled, and the
-  ones marks has, by where they start, in the style it says."
+  ones marks has, by where they start, in the style it says, or, when it's
+  pieces of the token that are marked, each as [from to style], counted
+  from the token's start and in order, those in theirs and the rest as it
+  would be. With a :rainbow in styles, a delimiter is in the style of how
+  deep it is, the first for the outermost, around again past the last, and
+  a closer with nothing to close an :err."
   ^AttributedString [styles {:keys [^String text tokens]} marks]
   (let [sb (AttributedStringBuilder.)
-        end (reduce (fn [pos {:keys [type start end]}]
-                      (let [token (subs text start end)]
-                        (.append sb (subs text pos start))
-                        (.styled sb (style styles (or (marks start)
-                                                      (case type
-                                                        (:open :close) :delimiter
-                                                        :symbol (if (specials token) :special type)
-                                                        type)))
-                                 token)
-                        end))
-                    0
-                    tokens)]
+        rainbow (:rainbow styles)
+        [end] (reduce (fn [[pos depth] {:keys [type start end]}]
+                        (let [token (subs text start end)
+                              level (if (= :close type) (dec depth) depth)
+                              mark (marks start)
+                              own ^AttributedStyle
+                              (cond
+                                (keyword? mark) (style styles mark)
+                                (and rainbow (neg? level)) (style styles :err)
+                                (and rainbow (#{:open :close} type)) (nth rainbow (mod level (count rainbow)))
+                                :else (style styles (case type
+                                                      (:open :close) :delimiter
+                                                      :symbol (if (specials token) :special type)
+                                                      type)))]
+                          (.append sb (subs text pos start))
+                          (if (vector? mark)
+                            (.styled sb own (subs token (reduce (fn [at [from to k]]
+                                                                  (.styled sb own (subs token at from))
+                                                                  (.styled sb (style styles k) (subs token from to))
+                                                                  to)
+                                                                0
+                                                                mark)))
+                            (.styled sb own token))
+                          [end (case type :open (inc depth) :close (max 0 level) depth)]))
+                      [0 0]
+                      tokens)]
     (.append sb (subs text end))
     (.toAttributedString sb)))
 
+(defn- named-marks
+  "semantic-marks for the lexed code, for the features of styles that go by
+  what a symbol names, with what (kinds refresh) says the names mean where
+  the REPL is: nothing while that's not known, or without such features."
+  [styles lexed kinds refresh]
+  (when-let [wanted (and kinds (seq (filter semantic-features (:features styles))))]
+    (when-let [found (kinds refresh)]
+      (semantic-marks lexed found (set wanted)))))
+
+(defn- shape-marks
+  "The marks for styled that go by the shape of a token alone in the lexed
+  code, for the highlight features in features, a set: escapes in strings,
+  Java's methods and classes, *earmuffed* names and type hints, the later
+  ones winning. What a symbol names, where that's known, says more."
+  [{:keys [^String text tokens] :as lexed} features]
+  (let [features (or features #{})
+        marked (fn [starts k] (zipmap starts (repeat k)))]
+    (merge (when (:escape features)
+             (into {} (map (fn [[start found]] [start (mapv #(conj % :escape) found)])) (lexer/escapes lexed)))
+           (when (:interop features)
+             (into {} (map (fn [[start what]] [start (if (vector? what) [[0 (first what) :class]] what)])) (lexer/members lexed)))
+           (when (:dynamic features)
+             (marked (for [{:keys [type start end]} tokens
+                           :when (and (= :symbol type) (re-matches #"\*[^*/]+\*" (subs text start end)))]
+                       start)
+                     :var))
+           (when (:type-hint features)
+             (marked (lexer/type-hints lexed) :class)))))
+
 (defn- form-marks
-  "The marks for styled that go by where a token is in the lexed code: the
-  names it defines, and the forms #_ discards, which aren't code, whatever
-  they'd define."
-  [lexed]
-  (merge (zipmap (lexer/definitions lexed) (repeat :definition))
-         (zipmap (lexer/discarded lexed) (repeat :discard))))
+  "The marks for styled that go by where a token is in the lexed code, for
+  the highlight features in features, a set: the names the code binds,
+  docstrings and the names it defines, the later ones winning, and,
+  whatever the features, the forms #_ discards, which aren't code."
+  [{:keys [^String text tokens] :as lexed} features]
+  (let [features (or features #{})
+        marked (fn [starts k] (zipmap starts (repeat k)))]
+    (merge (when (:local features)
+             (let [locals (lexer/locals lexed)]
+               (marked (for [{:keys [type start end]} tokens
+                             :when (and (= :symbol type) (locals (subs text start end)))]
+                         start)
+                       :local)))
+           (when (:docstring features)
+             (marked (lexer/docstrings lexed) :docstring))
+           (when (:definition features)
+             (marked (lexer/definitions lexed) :definition))
+           (marked (lexer/discarded lexed) :discard))))
+
+(defn- marks
+  "Every mark for styled the lexed code gets but the delimiter's at the
+  cursor: what its tokens' shapes say, then named, what its symbols name,
+  when that's known, then what goes by where they are."
+  [styles lexed named]
+  (merge (shape-marks lexed (:features styles)) named (form-marks lexed (:features styles))))
 
 (defn- highlight
   "code as an AttributedString, with its tokens styled."
   ^AttributedString [styles code]
   (let [lexed (lexer/lex code)]
-    (styled styles lexed (form-marks lexed))))
+    (styled styles lexed (marks styles lexed nil))))
 
 (defn- delimiter-marks
   "The marks for styled that show what the delimiter at the cursor pairs
@@ -262,9 +347,9 @@
   eldoc's line goes, see show-under. (styles) is the styles to use, and
   eldoc shows something only while (eldoc?), both as they are at each
   redisplay. (kinds refresh) is what the names mean, for semantic-marks,
-  or nil while that's not known, calling (refresh) once it is, and
-  (semantic) the kinds of them to show, a set, or nil for none."
-  [styles raw? eldoc eldoc? kinds semantic commands under right]
+  or nil while that's not known, calling (refresh) once it is, asked only
+  when the styles' :features have a kind of them to show."
+  [styles raw? eldoc eldoc? kinds commands under right]
   (reify Highlighter
     (highlight [_ reader buffer]
       (if @raw?
@@ -282,11 +367,7 @@
                           (eldoc-string styles pieces (dec (.getWidth (.getTerminal reader)))))))
           (cond-> (command-styled styles commands buffer
                                   (styled styles lexed
-                                          (merge {}
-                                                 (when-let [wanted (and kinds (seq styles) (semantic))]
-                                                   (when-let [found (kinds #(redisplay reader))]
-                                                     (semantic-marks lexed found wanted)))
-                                                 (form-marks lexed)
+                                          (merge (marks styles lexed (named-marks styles lexed kinds #(redisplay reader)))
                                                  (when reading?
                                                    (delimiter-marks (lexer/delimiter-match lexed cursor))))))
             (and reading? @right) (with-right-prompt (:right-prompt @right) (:prompt-width @right)
@@ -478,8 +559,9 @@
               ;; The last theme's styles, till the theme or the colors
               ;; the config file changes are others.
               themed (atom nil)
-              styles #(let [{:keys [color theme colors]} @settings
-                            k [(or theme theme/default) colors]]
+              styles #(let [{:keys [color theme colors delimiters] :as settings} @settings
+                            k [(or theme theme/default) colors
+                               {:delimiters delimiters :features (settings/highlighted settings)}]]
                         (cond
                           (not color) {}
                           (= k (first @themed)) (second @themed)
@@ -495,14 +577,18 @@
                           (.parser (parser raw? incomplete?))
                           (.highlighter (highlighter styles raw? (some-> eldoc safely) #(:eldoc @settings)
                                                      (some-> kinds safely)
-                                                     #(let [{:keys [semantic semantic-kinds]} @settings]
-                                                        (when semantic
-                                                          (set (or semantic-kinds settings/default-semantic-kinds))))
                                                      commands under right))
                           (.variable LineReader/SECONDARY_PROMPT_PATTERN "%P #_=> ")
                           ;; The highlighter shows the pair, rather than JLine
                           ;; moving the cursor to it after a closer is typed.
                           (.variable LineReader/BLINK_MATCHING_PAREN 0)
+                          ;; JLine stops highlighting, and saving what
+                          ;; undo goes back to, past 1000 characters, which
+                          ;; a pasted function gets to. Highlighting takes
+                          ;; under a millisecond for each 1000 on bb, with
+                          ;; every feature on, so ten times that still
+                          ;; keeps up with typing. The inputrc's wins.
+                          (.variable "features-max-buffer-size" (int 10000))
                           ;; ! is just a character in Clojure code.
                           (.option LineReader$Option/DISABLE_EVENT_EXPANSION true))]
           (when history-file
@@ -517,6 +603,7 @@
                         :raw? raw?
                         :settings settings
                         :styles styles
+                        :kinds (some-> kinds safely)
                         :lock (Object.)
                         :suspended? (atom false)
                         ;; What's been printed of the line the cursor's on.
@@ -685,9 +772,17 @@
     (emit editor (.toAttributedString b))))
 
 (defn print-code
-  "Prints code highlighted."
-  [{:keys [styles] :as editor} code]
-  (emit editor (highlight (styles) code)))
+  "Prints code highlighted. With named?, its symbols show what they name
+  too, as the input's do, waiting a moment for that when it's not known
+  yet: that's for code, like a function's source, where a value is data.
+  It goes by what the names mean where the REPL is, which is where the
+  code's from more often than not."
+  ([editor code] (print-code editor code false))
+  ([{:keys [styles kinds] :as editor} code named?]
+   (let [styles (styles)
+         lexed (lexer/lex code)]
+     (emit editor (styled styles lexed (marks styles lexed (when named?
+                                                            (named-marks styles lexed (when kinds #(kinds % 300)) (constantly nil)))))))))
 
 (defn fresh-line
   "Ends the line output left unfinished, if any."

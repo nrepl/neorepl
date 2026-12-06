@@ -413,6 +413,13 @@
                                 [(clojure.core/name name) (setting-value-text (get settings name))
                                  (cond-> help key (str " (C-x C-" (str/lower-case (str key)) ")"))]))))
 
+(defn features-text
+  "The highlight features, as ,highlight lists them: a line each, with
+  whether it's on, as (on? name) says, and what it is."
+  [on?]
+  (str/join "\n" (cli/columns (for [{:keys [name help]} settings/highlight-features]
+                                [(clojure.core/name name) (setting-value-text (boolean (on? name))) help]))))
+
 (defn profile-summary-text
   "What profiling measured, the rows of features/profile-summary, in
   columns under their names."
