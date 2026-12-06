@@ -650,6 +650,33 @@
                               (.setVariable reader LineReader/DISABLE_HISTORY true)
                               (.callWidget reader (str "." LineReader/ACCEPT_LINE))
                               true)))
+            ;; Moving by forms, the lexer's, with Emacs' keys for it, which
+            ;; start with the Escape that leaves vi's insert mode, so that
+            ;; keymap leaves them to the inputrc.
+            (let [emacs ^KeyMap (.get (.getKeyMaps reader) LineReader/EMACS)
+                  at #(let [text (str (.getBuffer reader))]
+                        [text (.offsetByCodePoints text 0 (.cursor (.getBuffer reader)))])
+                  go (fn [^String text to]
+                       (.cursor (.getBuffer reader) (.codePointCount text 0 (int to))))]
+              (doseq [[name key move] [["neorepl-forward-sexp" \F lexer/forward]
+                                       ["neorepl-backward-sexp" \B lexer/backward]
+                                       ["neorepl-backward-up-list" \U lexer/up]
+                                       ["neorepl-down-list" \D lexer/down]]]
+                (bind-widget reader name nil
+                             #(let [[text cursor] (at)]
+                                (when-let [to (and (not @raw?) (move (lexer/lex text) cursor))]
+                                  (go text to))
+                                true))
+                (.bind emacs (Reference. name) ^CharSequence (str "\u001b" (KeyMap/ctrl key))))
+              ;; Killing goes through JLine's own widgets, for its kill ring.
+              (bind-widget reader "neorepl-kill-sexp" nil
+                           #(let [[text cursor] (at)]
+                              (when-let [to (and (not @raw?) (lexer/forward (lexer/lex text) cursor))]
+                                (.callWidget reader LineReader/SET_MARK_COMMAND)
+                                (go text to)
+                                (.callWidget reader LineReader/KILL_REGION))
+                              true))
+              (.bind emacs (Reference. "neorepl-kill-sexp") ^CharSequence (str "\u001b" (KeyMap/ctrl \K))))
             (let [styles (into {} (for [style menu-styles] [style (.getVariable reader style)]))]
               (color-menu reader (:color @settings) styles)
               (add-watch settings ::color (fn [_ _ _ new]
