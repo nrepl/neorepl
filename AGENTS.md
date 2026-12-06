@@ -46,7 +46,9 @@ Hugo. Its `content/docs` is the manual, a page for each part of neorepl, and
 the README only has the essentials and links there. A change to what a
 command, a key or a setting does goes in the manual's page for it.
 `site/casts` has the recordings and the script that makes them, the README's
-GIF included.
+GIF included, which takes [agg](https://github.com/asciinema/agg). `hugo
+server` in `site` previews the site. CI builds it with `--panicOnWarning`,
+so a warning there is a failed deploy.
 
 ## Running things
 
@@ -55,6 +57,7 @@ bb test                          # on babashka
 bb test neorepl.repl-test        # just these namespaces
 bb test:jvm                      # on the JVM, Clojure 1.12
 bb test:jvm :1.10                # or :1.11
+clojure -M:test neorepl.repl-test  # just these namespaces, on the JVM
 bb test:integration              # against real servers, on babashka
 bb test:integration:jvm          # and on the JVM
 clj-kondo --lint src test integration
@@ -71,6 +74,22 @@ with the `bb` on the PATH, so putting another build first on the PATH tests
 that one. `skill-test` and `agents-doc-test` run every command the skill and
 doc/agents.md show with `--help`, so renaming a command or option means
 updating them too.
+
+A few things in the tests break in ways that look unrelated to the change:
+
+- A new setting widens the columns of the `,set` listing, which
+  `render_test.clj` and `repl_test.clj` compare exactly.
+- A new style goes in `theme/terminal`, which is also the list of the styles
+  `:colors` takes, in `palette`, so the themes have a color for it, and in
+  the table of styles in `site/content/docs/repl.md`.
+- JLine only writes what changed from the style before, so a color shows up
+  as `33;22m` as often as `33m`. Tests of the line editor's output match
+  colors with a regex like `\u001b\[33[;0-9]*m`.
+
+Some CI jobs fail now and then without anything being wrong: `kill-test`
+timing out on bb 1.13.227 on macOS, the hang watcher in the JVM's
+integration job, and Maven Central answering with a 429. Rerun the failed
+jobs once before believing them.
 
 On bb, `SocketException` traces from `nREPL-session` show up in the test
 output. They're [babashka#2227](https://github.com/babashka/babashka/issues/2227),
@@ -154,7 +173,8 @@ time, grouped by theme, not a batch.
   `main (unreleased)`, starting with a link to the PR:
   `- [#34](https://github.com/nrepl/neorepl/pull/34): The help fits in 80 columns.`
   Open the PR first, then amend the link in.
-- PRs get rebase-merged, for a linear history.
+- PRs get rebase-merged, for a linear history. A change that's only to
+  PLAN.md goes straight to main, without a PR.
 - The help fits in 80 columns, which a test checks. Prose in docs,
   docstrings and comments doesn't use `--` as a dash.
 - `neorepl.main/version` reads `X.Y.Z-snapshot` between releases. A release
