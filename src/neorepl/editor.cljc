@@ -89,7 +89,10 @@
                       (let [token (subs text start end)]
                         (.append sb (subs text pos start))
                         (.styled sb (style styles (or (marks start)
-                                                      (if (and (= :symbol type) (specials token)) :special type)))
+                                                      (case type
+                                                        (:open :close) :delimiter
+                                                        :symbol (if (specials token) :special type)
+                                                        type)))
                                  token)
                         end))
                     0
