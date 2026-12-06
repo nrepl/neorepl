@@ -402,6 +402,20 @@
       (is (= [] (discarded "#_")))
       (is (= [] (discarded "(a #_) x"))))))
 
+(deftest definitions-test
+  (let [definitions (fn [code]
+                      (let [{:keys [tokens] :as lexed} (lexer/lex code)
+                            starts (lexer/definitions lexed)]
+                        (mapv #(lexer/text code %) (filter (comp starts :start) tokens))))]
+    (is (= ["foo"] (definitions "(defn foo [x] x)")))
+    (is (= ["t" "a" "area"] (definitions "(deftest t) (my/defthing a) (defmethod area :circle [c])")))
+    (testing "past metadata, comments and discarded forms"
+      (is (= ["*x*"] (definitions "(def ^:dynamic *x* 1)")))
+      (is (= ["bar"] (definitions "(defn- ^{:a 1} #_no ;c\n bar [])"))))
+    (testing "only a symbol, after a head that's named like def"
+      (is (= [] (definitions "(s/def ::k int?) (defn \"s\") (def) (def")))
+      (is (= [] (definitions "(default-value x) (deref x) [def x] (f def x)"))))))
+
 (deftest locals-test
   (are [code names] (= names (lexer/locals (lexer/lex code)))
     "(map inc [first second])" #{}

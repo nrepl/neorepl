@@ -352,6 +352,30 @@
         (recur (inc i) starts))
       starts)))
 
+(defn definitions
+  "Where the names the lexed text defines start, a set: each the symbol
+  after the head of a list that's def or named like it, as defn-, deftest
+  and s/defschema are, past the metadata, comments and discarded forms
+  between them. It goes by the head's name alone, so (default x) has one
+  too."
+  [{s :text :keys [tokens]}]
+  (into #{}
+        (keep (fn [i]
+                (let [[open head] (subvec tokens i (min (count tokens) (+ i 2)))]
+                  (when (and (= :open (:type open)) (= "(" (text s open))
+                             (= :symbol (:type head))
+                             (re-matches #"(?:.*/)?def[^-/]*-?" (text s head)))
+                    (loop [j (+ i 2)]
+                      (let [{:keys [type start] :as token} (get tokens j)]
+                        (case type
+                          :comment (recur (inc j))
+                          :discard (recur (form-end s tokens (inc j)))
+                          :macro-char (when (= "^" (text s token))
+                                        (recur (form-end s tokens (inc j))))
+                          :symbol start
+                          nil)))))))
+        (range (count tokens))))
+
 (defn call-at
   "The call the cursor's in, that of the innermost list around it, as a map
   with its :op, the text of the symbol in operator position, and its :args
