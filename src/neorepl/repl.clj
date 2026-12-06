@@ -73,7 +73,7 @@
                      (.interrupt thread)
                      thread))}))
 
-(declare edit enter-ns switch-session inspect inspect-tapped run-tests browse-error autoreload change-setting
+(declare edit enter-ns switch-session inspect inspect-tapped run-tests browse-error autoreload change-setting change-highlighting
          browse-specs fix break break-at breaks unbreak unbreak-at debug)
 
 (def ^:private parked-wait
@@ -135,6 +135,9 @@
            {:name "set" :arg "NAME [on|off|N]" :optional? true
             :help "List the settings, or set NAME, or toggle it"
             :run #(change-setting %1 %2)}
+           {:name "highlight" :arg "NAME [on|off]" :optional? true
+            :help "List what gets highlighted, or turn NAME on or off"
+            :run #(change-highlighting %1 %2)}
            {:name "help" :help "List the commands"}
            {:name "quit" :help "Leave the REPL"}]))
 
@@ -726,6 +729,22 @@
         (= :autoreload k) (autoreload state value)
         :else (out (set-setting settings k v))))
     (out (render/settings-text @settings))))
+
+(defn- change-highlighting
+  "Lists the highlight features without arg, with whether each is on in the
+  REPL's :settings, or turns the one arg names on or off, as the rest of
+  arg says, or the other way from how it is without it. Returns what to
+  print, as command-output does."
+  [{:keys [settings]} arg]
+  (if-let [[name value] (some-> arg (str/split #"\s+" 2))]
+    (let [k (keyword name)
+          v (some->> value (settings/parse-value :highlight))
+          on? #(get (:highlight %) k (settings/highlight-defaults k))]
+      (cond
+        (not (contains? settings/highlight-defaults k)) (out (str "No highlight feature called " name ", ,highlight lists them"))
+        (and value (nil? v)) (out (str "Usage: ,highlight " name " [on|off]"))
+        :else (out (render/setting-text k (on? (swap! settings #(assoc-in % [:highlight k] (if (nil? v) (not (on? %)) v))))))))
+    (out (render/features-text (settings/highlighted (assoc @settings :semantic true))))))
 
 (defn- browse-namespaces
   "Lets the user :browse the namespaces called names, the project's, or all

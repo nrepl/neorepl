@@ -858,7 +858,7 @@
              (highlighted {:delimiter "faint"})))))
   (testing "delimiters as the setting says"
     (let [highlighted (fn [delimiters code]
-                        (.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil delimiters) code)))]
+                        (.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil {:delimiters delimiters}) code)))]
       (is (= "(f [x])" (highlighted "plain" "(f [x])")))
       (testing "dim"
         (is (= "\u001b[2m(\u001b[0mf \u001b[2m[\u001b[0mx\u001b[2m])\u001b[0m" (highlighted "dim" "(f [x])"))))
@@ -874,6 +874,25 @@
         (is (screen #"\ndelimiters rainbow\nuser=> $"))
         (type ",set delimiters\r")
         (is (screen #"\nUsage: ,set delimiters NAME, one of dim, plain, rainbow\nuser=> $")))))
+  (testing "the highlight features, listed, and turned on and off"
+    (call-with-repl {}
+      (fn [type screen]
+        (type ",highlight\r")
+        (is (screen #"\nclass +on +Symbols that name classes\ndefinition +on +(?s).*\nfunction +off +Symbols that name functions\n.*\nuser=> $"))
+        (type ",highlight function\r")
+        (is (screen #"\nfunction on\nuser=> $"))
+        (type ",highlight definition off\r")
+        (is (screen #"\ndefinition off\nuser=> $"))
+        (type ",highlight\r")
+        (is (screen #"\ndefinition +off +(?s).*\nfunction +on +[^\n]*\n.*\nuser=> $"))
+        (testing "saying how it goes"
+          (type ",highlight function maybe\r")
+          (is (screen #"\nUsage: ,highlight function \[on\|off\]\nuser=> $"))
+          (type ",highlight functions\r")
+          (is (screen #"\nNo highlight feature called functions, ,highlight lists them\nuser=> $"))))))
+  (testing "a feature that's off"
+    (let [highlighted #(.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil {:features #{}}) %))]
+      (is (= "(\u001b[34;1mdefn\u001b[0m foo [x])" (highlighted "(defn foo [x])")))))
   (testing "the forms #_ discards as it is, whatever's in them"
     (let [highlighted #(.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil) %))]
       (is (= "\u001b[2m#_(\u001b[0m \u001b[2m\"a\"\u001b[0m \u001b[2m:b)\u001b[0m \u001b[36m:c\u001b[0m" (highlighted "#_( \"a\" :b) :c")))))
@@ -910,7 +929,7 @@
       (testing "the kinds the config file has, locals aside"
         (call-with-temp-dir
          (fn [dir]
-           (let [file (test-server/spit-file dir "config.edn" "{:semantic-kinds [:function :var]}")
+           (let [file (test-server/spit-file dir "config.edn" "{:highlight {:function true :var true :macro false}}")
                  out (typed {:settings-file file} "(let [name 1] (and (str name) *ns* clojure.string/join))")]
              (is (re-find #"\u001b\[34[;0-9]*mstr" out))
              (is (re-find #"\u001b\[95[;0-9]*m\*ns\*" out))

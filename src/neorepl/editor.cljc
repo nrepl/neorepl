@@ -36,13 +36,15 @@
 
 (defn- theme-styles
   "The styles of the theme called theme, with the ones colors changes, as
-  theme/styles has them, for JLine. delimiters is how the ones that open
-  and close show, as the setting has it: dim makes :delimiter the dim one,
-  and rainbow adds the styles of each level of nesting as :rainbow, which
-  styled goes by."
-  ([theme colors] (theme-styles theme colors nil))
-  ([theme colors delimiters]
-   (let [styles (into {} (map (fn [[k style]] [k (attributed style)])) (theme/styles theme colors))]
+  theme/styles has them, for JLine, and with them what else says how code
+  looks: its :features, the highlight features that are on, a set, as
+  settings/highlighted has them, and how the delimiters show, as the
+  setting has it: dim makes :delimiter the dim one, and rainbow adds the
+  styles of each level of nesting as :rainbow, which styled goes by."
+  ([theme colors] (theme-styles theme colors {}))
+  ([theme colors {:keys [delimiters features]}]
+   (let [styles (-> (into {} (map (fn [[k style]] [k (attributed style)])) (theme/styles theme colors))
+                    (assoc :features (or features (settings/highlighted {:semantic true}))))]
      (case delimiters
        "dim" (assoc styles :delimiter (:delimiter-dim styles))
        "rainbow" (assoc styles :rainbow (mapv styles theme/rainbow))
@@ -64,6 +66,10 @@
 
 (defn- style ^AttributedStyle [styles k]
   (styles k AttributedStyle/DEFAULT))
+
+(def ^:private semantic-kinds
+  "The highlight features that are kinds of thing a symbol names."
+  #{:class :macro :function :var})
 
 (defn- semantic-marks
   "The marks for styled that show what the symbols of the lexed code name,
@@ -120,18 +126,19 @@
     (.toAttributedString sb)))
 
 (defn- form-marks
-  "The marks for styled that go by where a token is in the lexed code: the
-  names it defines, and the forms #_ discards, which aren't code, whatever
-  they'd define."
-  [lexed]
-  (merge (zipmap (lexer/definitions lexed) (repeat :definition))
+  "The marks for styled that go by where a token is in the lexed code, for
+  the highlight features in features, a set: the names it defines, and,
+  whatever the features, the forms #_ discards, which aren't code."
+  [lexed features]
+  (merge (when (:definition features)
+           (zipmap (lexer/definitions lexed) (repeat :definition)))
          (zipmap (lexer/discarded lexed) (repeat :discard))))
 
 (defn- highlight
   "code as an AttributedString, with its tokens styled."
   ^AttributedString [styles code]
   (let [lexed (lexer/lex code)]
-    (styled styles lexed (form-marks lexed))))
+    (styled styles lexed (form-marks lexed (:features styles)))))
 
 (defn- delimiter-marks
   "The marks for styled that show what the delimiter at the cursor pairs
@@ -281,9 +288,9 @@
   eldoc's line goes, see show-under. (styles) is the styles to use, and
   eldoc shows something only while (eldoc?), both as they are at each
   redisplay. (kinds refresh) is what the names mean, for semantic-marks,
-  or nil while that's not known, calling (refresh) once it is, and
-  (semantic) the kinds of them to show, a set, or nil for none."
-  [styles raw? eldoc eldoc? kinds semantic commands under right]
+  or nil while that's not known, calling (refresh) once it is, asked only
+  when the styles' :features have a kind of them to show."
+  [styles raw? eldoc eldoc? kinds commands under right]
   (reify Highlighter
     (highlight [_ reader buffer]
       (if @raw?
@@ -302,10 +309,10 @@
           (cond-> (command-styled styles commands buffer
                                   (styled styles lexed
                                           (merge {}
-                                                 (when-let [wanted (and kinds (seq styles) (semantic))]
+                                                 (when-let [wanted (and kinds (seq (filter semantic-kinds (:features styles))))]
                                                    (when-let [found (kinds #(redisplay reader))]
-                                                     (semantic-marks lexed found wanted)))
-                                                 (form-marks lexed)
+                                                     (semantic-marks lexed found (set wanted))))
+                                                 (form-marks lexed (:features styles))
                                                  (when reading?
                                                    (delimiter-marks (lexer/delimiter-match lexed cursor))))))
             (and reading? @right) (with-right-prompt (:right-prompt @right) (:prompt-width @right)
@@ -497,8 +504,9 @@
               ;; The last theme's styles, till the theme or the colors
               ;; the config file changes are others.
               themed (atom nil)
-              styles #(let [{:keys [color theme colors delimiters]} @settings
-                            k [(or theme theme/default) colors delimiters]]
+              styles #(let [{:keys [color theme colors delimiters] :as settings} @settings
+                            k [(or theme theme/default) colors
+                               {:delimiters delimiters :features (settings/highlighted settings)}]]
                         (cond
                           (not color) {}
                           (= k (first @themed)) (second @themed)
@@ -514,9 +522,6 @@
                           (.parser (parser raw? incomplete?))
                           (.highlighter (highlighter styles raw? (some-> eldoc safely) #(:eldoc @settings)
                                                      (some-> kinds safely)
-                                                     #(let [{:keys [semantic semantic-kinds]} @settings]
-                                                        (when semantic
-                                                          (set (or semantic-kinds settings/default-semantic-kinds))))
                                                      commands under right))
                           (.variable LineReader/SECONDARY_PROMPT_PATTERN "%P #_=> ")
                           ;; The highlighter shows the pair, rather than JLine

@@ -33,7 +33,7 @@
    {:name :quiet :default false :key \Q
     :help "Leave out server output, taps and trace events"}
    {:name :semantic :default true
-    :help "Symbols colored by what they name, as the config's :semantic-kinds says"}
+    :help "Symbols colored by what they name, the ,highlight features that ask the server"}
    {:name :server-output :default true
     :help "What the server's System/out and System/err get"}
    {:name :taps :default true
@@ -46,14 +46,38 @@
 (def defaults
   (into {} (map (juxt :name :default)) all))
 
-(def semantic-kinds
-  "The kinds of thing a symbol can name that get a color of their own."
-  [:macro :function :var :class])
+(def highlight-features
+  "What the highlighter shows past the kinds of token there are, each on or
+  off, in the order ,highlight lists them: its :name, what it starts as,
+  its :default, and its :help. The :semantic? ones go by what a symbol
+  names where the REPL is, which takes asking the server, so they're off
+  with the semantic setting. Functions and vars start off, being most of
+  the symbols there are."
+  [{:name :class :default true :semantic? true
+    :help "Symbols that name classes"}
+   {:name :definition :default true
+    :help "The names def, defn and the like define"}
+   {:name :function :default false :semantic? true
+    :help "Symbols that name functions"}
+   {:name :macro :default true :semantic? true
+    :help "Symbols that name macros"}
+   {:name :var :default false :semantic? true
+    :help "Symbols that name other vars"}])
 
-(def default-semantic-kinds
-  "The ones that get it unless the config file's :semantic-kinds says
-  otherwise: functions and vars are most of the symbols there are."
-  [:macro :class])
+(def highlight-defaults
+  (into {} (map (juxt :name :default)) highlight-features))
+
+(defn highlighted
+  "The names of the highlight features that are on with settings, a set:
+  the ones its :highlight says, a map of their names to true or false, or
+  else as they start, without the semantic ones when semantic is off."
+  [{:keys [highlight semantic]}]
+  (into #{}
+        (comp (filter (fn [{:keys [name semantic?]}]
+                        (and (get highlight name (highlight-defaults name))
+                             (or semantic (not semantic?)))))
+              (map :name))
+        highlight-features))
 
 (def limits
   "The names of the settings that are a number, or off."
@@ -95,9 +119,8 @@
   the settings it sets to what they take, and a sentence for each thing it
   has that isn't, or for the whole file, when it's no map. Its :colors, the
   styles it changes from the theme's, as theme/styles takes them, come as a
-  setting too, without the ones it has wrong, and so do its
-  :semantic-kinds, the kinds of symbol the semantic setting colors. No file
-  sets nothing."
+  setting too, without the ones it has wrong, and so does its :highlight,
+  the highlight features it turns on or off. No file sets nothing."
   [^File file]
   (try
     (let [config (when (some-> file .isFile)
@@ -112,11 +135,11 @@
                                (cond-> (update read :problems into (map #(str file "'s :colors " %)) problems)
                                  (map? v) (assoc-in [:settings k]
                                                     (into {} (filter #(empty? (theme/problems (into {} [%])))) v))))
-                             (= :semantic-kinds k)
-                             (if (and (sequential? v) (every? (set semantic-kinds) v))
-                               (assoc-in read [:settings k] (vec v))
-                               (update read :problems conj (str file " sets " k " to " (pr-str v) ", which takes some of "
-                                                                (pr-str semantic-kinds))))
+                             (= :highlight k)
+                             (if (and (map? v) (every? (fn [[feature on?]] (and (contains? highlight-defaults feature) (boolean? on?))) v))
+                               (assoc-in read [:settings k] v)
+                               (update read :problems conj (str file " sets " k " to " (pr-str v) ", which takes a map of features to true or false, like {:function true}, the features being "
+                                                                (str/join ", " (map (comp name :name) highlight-features)))))
                              (not (contains? defaults k)) (update read :problems conj (str file " sets " (pr-str k) ", which is no setting"))
                              (cond
                                (limits k) (or (false? v) (pos-int? v))
