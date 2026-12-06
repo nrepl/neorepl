@@ -856,6 +856,9 @@
       (is (= "(f [\u001b[35m1\u001b[0m] #{\u001b[35m2\u001b[0m})" (highlighted nil)))
       (is (= "\u001b[2m(\u001b[0mf \u001b[2m[\u001b[35;22m1\u001b[39;2m]\u001b[0m \u001b[2m#{\u001b[35;22m2\u001b[39;2m})\u001b[0m"
              (highlighted {:delimiter "faint"})))))
+  (testing "the forms #_ discards as it is, whatever's in them"
+    (let [highlighted #(.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil) %))]
+      (is (= "\u001b[2m#_(\u001b[0m \u001b[2m\"a\"\u001b[0m \u001b[2m:b)\u001b[0m \u001b[36m:c\u001b[0m" (highlighted "#_( \"a\" :b) :c")))))
   (testing "the theme and the colors the config file has"
     (call-with-temp-dir
      (fn [dir]

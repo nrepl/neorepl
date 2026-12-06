@@ -314,6 +314,44 @@
     (after-form (without-discarded more))
     tokens))
 
+(defn- form-end
+  "The index in tokens, a vector, past the form that starts at i in s, with
+  the prefixes before it, ^ taking a form of its own, and whatever #_
+  discards on the way. A closer starts none, and an opener nothing closes
+  takes the rest."
+  [s tokens i]
+  (let [{:keys [type] :as token} (get tokens i)]
+    (case type
+      (nil :close) i
+      :comment (recur s tokens (inc i))
+      :discard (recur s tokens (form-end s tokens (inc i)))
+      :macro-char (if (= "^" (text s token))
+                    (recur s tokens (form-end s tokens (inc i)))
+                    (recur s tokens (inc i)))
+      :reader-macro (recur s tokens (inc i))
+      :open (loop [j (inc i)
+                   depth 1]
+              (case (:type (get tokens j))
+                nil j
+                :open (recur (inc j) (inc depth))
+                :close (if (= 1 depth) (inc j) (recur (inc j) (dec depth)))
+                (recur (inc j) depth)))
+      (inc i))))
+
+(defn discarded
+  "Where the tokens of the forms #_ discards in the lexed text start, a
+  set, for showing them as what they are, which isn't code. #_#_ discards
+  two, and a form still being typed is discarded as far as it goes."
+  [{s :text :keys [tokens]}]
+  (loop [i 0
+         starts #{}]
+    (if-let [{:keys [type]} (get tokens i)]
+      (if (= :discard type)
+        (let [end (form-end s tokens (inc i))]
+          (recur end (into starts (map :start) (subvec tokens (inc i) end))))
+        (recur (inc i) starts))
+      starts)))
+
 (defn call-at
   "The call the cursor's in, that of the innermost list around it, as a map
   with its :op, the text of the symbol in operator position, and its :args
