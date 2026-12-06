@@ -53,10 +53,14 @@
   names where the REPL is, which takes asking the server, so they're off
   with the semantic setting. Functions and vars start off, being most of
   the symbols there are."
-  [{:name :class :default true :semantic? true
+  [{:name :breakpoint :default true :semantic? true
+    :help "Functions the debugger stops in"}
+   {:name :class :default true :semantic? true
     :help "Symbols that name classes"}
    {:name :definition :default true
     :help "The names def, defn and the like define"}
+   {:name :deprecated :default true :semantic? true
+    :help "Deprecated vars, struck through"}
    {:name :docstring :default true
     :help "Docstrings, apart from other strings"}
    {:name :dynamic :default true
@@ -71,6 +75,8 @@
     :help "The names the input binds, like parameters"}
    {:name :macro :default true :semantic? true
     :help "Symbols that name macros"}
+   {:name :traced :default true :semantic? true
+    :help "Functions that are traced"}
    {:name :type-hint :default true
     :help "Type hints, as classes"}
    {:name :var :default false :semantic? true

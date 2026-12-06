@@ -6,6 +6,7 @@
             [clojure.test :refer [deftest is testing use-fixtures]]
             [neorepl.editor :as editor]
             [neorepl.features :as features]
+            [neorepl.lexer :as lexer]
             [neorepl.main :as main]
             [neorepl.nrepl :as nrepl]
             [neorepl.repl :as repl]
@@ -893,6 +894,22 @@
   (testing "a feature that's off"
     (let [highlighted #(.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil {:features #{}}) %))]
       (is (= "(\u001b[34;1mdefn\u001b[0m foo [x])" (highlighted "(defn foo [x])")))))
+  (testing "what's up with what a symbol names, rather than its kind, for the features that are on"
+    (let [kinds {:names {"old" :function "seen" :function "f" :function}
+                 :aliases {"k" {"twice" :function}}
+                 :states {:names {"old" :deprecated "seen" :traced} :aliases {"k" {"twice" :breakpoint}}}}
+          marks (fn [wanted code]
+                  (let [lexed (lexer/lex code)]
+                    (into {} (map (fn [[start k]] [(re-find #"^[^\s()]+" (subs code start)) k]))
+                          (#'editor/semantic-marks lexed kinds wanted))))]
+      (is (= {"old" :deprecated "seen" :traced "k/twice" :breakpoint "f" :function}
+             (marks #{:function :deprecated :traced :breakpoint} "(old (seen (k/twice (f))))")))
+      (is (= {"old" :function "seen" :traced} (marks #{:function :traced} "(old (seen))")))
+      (is (= {"old" :deprecated} (marks #{:deprecated} "(old (f))")))
+      (testing "but not a local's"
+        (is (= {} (marks #{:deprecated} "(fn [old] old)"))))
+      (is (= "\u001b[9mx\u001b[0m"
+             (.toAnsi (AttributedString. "x" ^AttributedStyle (:deprecated (#'editor/theme-styles "terminal" nil))))))))
   (testing "what the code's shape says"
     (let [highlighted (fn [features code]
                         (.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil {:features features}) code)))]

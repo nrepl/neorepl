@@ -22,7 +22,7 @@
 
 (defn- attributed
   "style, as theme/parse-style has it, for JLine."
-  ^AttributedStyle [{:keys [fg bold faint italic underline inverse]}]
+  ^AttributedStyle [{:keys [fg bold faint italic underline inverse strikethrough]}]
   (let [[kind n] fg]
     (cond-> (case kind
               :ansi (.foreground AttributedStyle/DEFAULT (int n))
@@ -32,7 +32,8 @@
       faint .faint
       italic .italic
       underline .underline
-      inverse .inverse)))
+      inverse .inverse
+      strikethrough .crossedOut)))
 
 (defn- theme-styles
   "The styles of the theme called theme, with the ones colors changes, as
@@ -67,31 +68,34 @@
 (defn- style ^AttributedStyle [styles k]
   (styles k AttributedStyle/DEFAULT))
 
-(def ^:private semantic-kinds
-  "The highlight features that are kinds of thing a symbol names."
-  #{:class :macro :function :var})
+(def ^:private semantic-features
+  "The highlight features that go by what a symbol names: the kinds of
+  thing it can be, and what can be up with it."
+  #{:class :macro :function :var :breakpoint :traced :deprecated})
 
 (defn- semantic-marks
   "The marks for styled that show what the symbols of the lexed code name,
-  for those of the kinds in wanted, a set: kinds is what the names mean
-  where the code's read, as features/symbol-kinds has it. The names the
-  code binds itself, as lexer/locals finds them, are locals, whatever else
+  for the features in wanted, a set: kinds is what the names mean where
+  the code's read, as features/symbol-kinds has it, and what's up with one,
+  like its being traced, shows rather than its kind. The names the code
+  binds itself, as lexer/locals finds them, are locals, whatever else
   they'd name, and the ones specials has stay special."
-  [{:keys [^String text tokens] :as lexed} {:keys [names aliases]} wanted]
-  (let [locals (delay (lexer/locals lexed))]
+  [{:keys [^String text tokens] :as lexed} {:keys [states] :as kinds} wanted]
+  (let [locals (delay (lexer/locals lexed))
+        named (fn [{:keys [names aliases]} ^String token]
+                (let [slash (.indexOf token "/")]
+                  (if (pos? slash)
+                    (get-in aliases [(subs token 0 slash) (subs token (inc slash))])
+                    (when-let [kind (get names token)]
+                      (when-not (@locals token)
+                        kind)))))]
     (into {}
           (keep (fn [{:keys [type start end]}]
                   (when (= :symbol type)
-                    (let [token (subs text start end)
-                          slash (.indexOf token "/")
-                          kind (when-not (specials token)
-                                 (if (pos? slash)
-                                   (get-in aliases [(subs token 0 slash) (subs token (inc slash))])
-                                   (when-let [kind (get names token)]
-                                     (when-not (@locals token)
-                                       kind))))]
-                      (when (wanted kind)
-                        [start kind])))))
+                    (let [token (subs text start end)]
+                      (when-not (specials token)
+                        (when-let [kind (or (wanted (named states token)) (wanted (named kinds token)))]
+                          [start kind]))))))
           tokens)))
 
 (defn- styled
@@ -338,7 +342,7 @@
           (cond-> (command-styled styles commands buffer
                                   (styled styles lexed
                                           (merge {}
-                                                 (when-let [wanted (and kinds (seq (filter semantic-kinds (:features styles))))]
+                                                 (when-let [wanted (and kinds (seq (filter semantic-features (:features styles))))]
                                                    (when-let [found (kinds #(redisplay reader))]
                                                      (semantic-marks lexed found (set wanted))))
                                                  (form-marks lexed (:features styles))
