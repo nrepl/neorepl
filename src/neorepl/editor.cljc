@@ -96,29 +96,37 @@
 
 (defn- styled
   "The lexed code as an AttributedString, with its tokens styled, and the
-  ones marks has, by where they start, in the style it says. With a
-  :rainbow in styles, a delimiter is in the style of how deep it is, the
-  first for the outermost, around again past the last, and a closer with
-  nothing to close an :err."
+  ones marks has, by where they start, in the style it says, or, when it's
+  pieces of the token that are marked, each as [from to style], counted
+  from the token's start and in order, those in theirs and the rest as it
+  would be. With a :rainbow in styles, a delimiter is in the style of how
+  deep it is, the first for the outermost, around again past the last, and
+  a closer with nothing to close an :err."
   ^AttributedString [styles {:keys [^String text tokens]} marks]
   (let [sb (AttributedStringBuilder.)
         rainbow (:rainbow styles)
         [end] (reduce (fn [[pos depth] {:keys [type start end]}]
                         (let [token (subs text start end)
                               level (if (= :close type) (dec depth) depth)
-                              mark (marks start)]
+                              mark (marks start)
+                              own ^AttributedStyle
+                              (cond
+                                (keyword? mark) (style styles mark)
+                                (and rainbow (neg? level)) (style styles :err)
+                                (and rainbow (#{:open :close} type)) (nth rainbow (mod level (count rainbow)))
+                                :else (style styles (case type
+                                                      (:open :close) :delimiter
+                                                      :symbol (if (specials token) :special type)
+                                                      type)))]
                           (.append sb (subs text pos start))
-                          (.styled sb
-                                   ^AttributedStyle
-                                   (cond
-                                     mark (style styles mark)
-                                     (and rainbow (neg? level)) (style styles :err)
-                                     (and rainbow (#{:open :close} type)) (nth rainbow (mod level (count rainbow)))
-                                     :else (style styles (case type
-                                                           (:open :close) :delimiter
-                                                           :symbol (if (specials token) :special type)
-                                                           type)))
-                                   token)
+                          (if (vector? mark)
+                            (.styled sb own (subs token (reduce (fn [at [from to k]]
+                                                                  (.styled sb own (subs token at from))
+                                                                  (.styled sb (style styles k) (subs token from to))
+                                                                  to)
+                                                                0
+                                                                mark)))
+                            (.styled sb own token))
                           [end (case type :open (inc depth) :close (max 0 level) depth)]))
                       [0 0]
                       tokens)]
@@ -126,13 +134,34 @@
     (.toAttributedString sb)))
 
 (defn- form-marks
-  "The marks for styled that go by where a token is in the lexed code, for
-  the highlight features in features, a set: the names it defines, and,
+  "The marks for styled that go by the shape of the lexed code alone, for
+  the highlight features in features, a set: escapes in strings, Java's
+  methods and classes, *earmuffed* names, type hints, the names the code
+  binds, docstrings and the names it defines, the later ones winning, and,
   whatever the features, the forms #_ discards, which aren't code."
-  [lexed features]
-  (merge (when (:definition features)
-           (zipmap (lexer/definitions lexed) (repeat :definition)))
-         (zipmap (lexer/discarded lexed) (repeat :discard))))
+  [{:keys [^String text tokens] :as lexed} features]
+  (let [features (or features #{})
+        marked (fn [starts k] (zipmap starts (repeat k)))
+        symbols (when (some features [:dynamic :local])
+                  (for [{:keys [type start end]} tokens
+                        :when (= :symbol type)]
+                    [start (subs text start end)]))]
+    (merge (when (:escape features)
+             (into {} (map (fn [[start found]] [start (mapv #(conj % :escape) found)])) (lexer/escapes lexed)))
+           (when (:interop features)
+             (into {} (map (fn [[start what]] [start (if (vector? what) [[0 (first what) :class]] what)])) (lexer/members lexed)))
+           (when (:dynamic features)
+             (marked (for [[start token] symbols :when (re-matches #"\*[^*/]+\*" token)] start) :var))
+           (when (:type-hint features)
+             (marked (lexer/type-hints lexed) :class))
+           (when (:local features)
+             (let [locals (lexer/locals lexed)]
+               (marked (for [[start token] symbols :when (locals token)] start) :local)))
+           (when (:docstring features)
+             (marked (lexer/docstrings lexed) :docstring))
+           (when (:definition features)
+             (marked (lexer/definitions lexed) :definition))
+           (marked (lexer/discarded lexed) :discard))))
 
 (defn- highlight
   "code as an AttributedString, with its tokens styled."

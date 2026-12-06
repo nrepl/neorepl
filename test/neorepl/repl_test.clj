@@ -893,6 +893,23 @@
   (testing "a feature that's off"
     (let [highlighted #(.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil {:features #{}}) %))]
       (is (= "(\u001b[34;1mdefn\u001b[0m foo [x])" (highlighted "(defn foo [x])")))))
+  (testing "what the code's shape says"
+    (let [highlighted (fn [features code]
+                        (.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil {:features features}) code)))]
+      (testing "Java's methods and classes"
+        (is (= "(\u001b[94m.trim\u001b[0m s) (\u001b[33mFoo.\u001b[0m) \u001b[33mMath\u001b[0m/PI" (highlighted #{:interop} "(.trim s) (Foo.) Math/PI"))))
+      (testing "type hints"
+        (is (= "\u001b[33m^String\u001b[0m x" (highlighted #{:type-hint} "^String x"))))
+      (testing "*earmuffed* names"
+        (is (= "\u001b[95m*out*\u001b[0m * a*b" (highlighted #{:dynamic} "*out* * a*b"))))
+      (testing "docstrings"
+        (is (= "(\u001b[34;1mdefn\u001b[0m f \u001b[3;32m\"d\"\u001b[0m [] \u001b[32m\"s\"\u001b[0m)" (highlighted #{:docstring} "(defn f \"d\" [] \"s\")"))))
+      (testing "escapes, in strings and regexes"
+        (is (= "\u001b[32m\"a\u001b[35m\\n\u001b[32mb\"\u001b[0m \u001b[32m#\"\u001b[35m\\d\u001b[32m+\"\u001b[0m" (highlighted #{:escape} "\"a\\nb\" #\"\\d+\""))))
+      (testing "the names it binds"
+        (is (= "(\u001b[34;1mfn\u001b[0m [\u001b[3mx\u001b[0m] (f \u001b[3mx\u001b[0m))" (highlighted #{:local} "(fn [x] (f x))"))))
+      (testing "none of it with the features off"
+        (is (= "(.trim *out* \u001b[33m^\u001b[0mString \u001b[32m\"\\n\"\u001b[0m)" (highlighted #{} "(.trim *out* ^String \"\\n\")"))))))
   (testing "the forms #_ discards as it is, whatever's in them"
     (let [highlighted #(.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil) %))]
       (is (= "\u001b[2m#_(\u001b[0m \u001b[2m\"a\"\u001b[0m \u001b[2m:b)\u001b[0m \u001b[36m:c\u001b[0m" (highlighted "#_( \"a\" :b) :c")))))

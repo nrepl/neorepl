@@ -57,10 +57,22 @@
     :help "Symbols that name classes"}
    {:name :definition :default true
     :help "The names def, defn and the like define"}
+   {:name :docstring :default true
+    :help "Docstrings, apart from other strings"}
+   {:name :dynamic :default true
+    :help "*earmuffed* names, as vars"}
+   {:name :escape :default true
+    :help "Escapes like \\n in strings and regexes"}
    {:name :function :default false :semantic? true
     :help "Symbols that name functions"}
+   {:name :interop :default true
+    :help "Java's methods and classes, as in .trim, Foo. and Math/PI"}
+   {:name :local :default false
+    :help "The names the input binds, like parameters"}
    {:name :macro :default true :semantic? true
     :help "Symbols that name macros"}
+   {:name :type-hint :default true
+    :help "Type hints, as classes"}
    {:name :var :default false :semantic? true
     :help "Symbols that name other vars"}])
 

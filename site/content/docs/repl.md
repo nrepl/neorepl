@@ -134,8 +134,14 @@ function on` (or `off`) changes one while the REPL runs:
 |---|---|---|
 | `class` | symbols that name classes | on |
 | `definition` | the name after `def`, `defn` and the like | on |
+| `docstring` | docstrings, apart from other strings | on |
+| `dynamic` | `*earmuffed*` names, as vars | on |
+| `escape` | escapes like `\n` in strings and regexes | on |
 | `function` | symbols that name functions | off |
+| `interop` | Java's methods and classes, as in `.trim`, `Foo.` and `Math/PI` | on |
+| `local` | the names the input binds, like parameters | off |
 | `macro` | symbols that name macros | on |
+| `type-hint` | type hints, as classes | on |
 | `var` | symbols that name other vars | off |
 
 The config file has what they start as under `:highlight`, which only needs
@@ -200,6 +206,8 @@ many colors gets the nearest it has. Here are the styles:
 | `special` | special forms, and the macros that read like them |
 | `macro`, `function`, `var`, `class` | symbols, by what they name |
 | `definition` | the name after `def`, `defn` and the like |
+| `docstring`, `escape` | docstrings, and escapes in strings and regexes |
+| `method`, `local` | Java's methods, and the names the input binds |
 | `reader-macro`, `macro-char` | `#(`, `#'` and the like, and quotes, `@` and `^` |
 | `delimiter`, `delimiter-dim` | parentheses, brackets and braces, and how they look when dim |
 | `rainbow-1` to `rainbow-6` | delimiters in a rainbow, from the outside in |

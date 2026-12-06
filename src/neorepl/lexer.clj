@@ -352,29 +352,111 @@
         (recur (inc i) starts))
       starts)))
 
+(defn- defined-names
+  "The names the lexed text defines, each as [head name], where the head's
+  token and the name's are in tokens: the symbol after the head of a list
+  that's def or named like it, as defn-, deftest and s/defschema are, past
+  the metadata, comments and discarded forms between them."
+  [s tokens]
+  (keep (fn [i]
+          (let [[open head] (subvec tokens i (min (count tokens) (+ i 2)))]
+            (when (and (= :open (:type open)) (= "(" (text s open))
+                       (= :symbol (:type head))
+                       (re-matches #"(?:.*/)?def[^-/]*-?" (text s head)))
+              (loop [j (+ i 2)]
+                (let [{:keys [type] :as token} (get tokens j)]
+                  (case type
+                    :comment (recur (inc j))
+                    :discard (recur (form-end s tokens (inc j)))
+                    :macro-char (when (= "^" (text s token))
+                                  (recur (form-end s tokens (inc j))))
+                    :symbol [(inc i) j]
+                    nil))))))
+        (range (count tokens))))
+
 (defn definitions
-  "Where the names the lexed text defines start, a set: each the symbol
-  after the head of a list that's def or named like it, as defn-, deftest
-  and s/defschema are, past the metadata, comments and discarded forms
-  between them. It goes by the head's name alone, so (default x) has one
+  "Where the names the lexed text defines start, a set, as defined-names
+  finds them. It goes by the head's name alone, so (default x) has one
   too."
   [{s :text :keys [tokens]}]
+  (into #{} (map (fn [[_ name]] (:start (tokens name)))) (defined-names s tokens)))
+
+(def ^:private undocumented
+  "The heads named like def whose name isn't followed by a docstring."
+  #{"defmethod" "defonce" "defrecord" "deftype" "defstruct" "deftest"})
+
+(defn docstrings
+  "Where the docstrings in the lexed text start, a set: each the string
+  right after a name it defines, or an ns form's, unless it's a plain
+  def's and nothing follows it, which makes it the value."
+  [{s :text :keys [tokens]}]
   (into #{}
-        (keep (fn [i]
-                (let [[open head] (subvec tokens i (min (count tokens) (+ i 2)))]
-                  (when (and (= :open (:type open)) (= "(" (text s open))
-                             (= :symbol (:type head))
-                             (re-matches #"(?:.*/)?def[^-/]*-?" (text s head)))
-                    (loop [j (+ i 2)]
-                      (let [{:keys [type start] :as token} (get tokens j)]
-                        (case type
-                          :comment (recur (inc j))
-                          :discard (recur (form-end s tokens (inc j)))
-                          :macro-char (when (= "^" (text s token))
-                                        (recur (form-end s tokens (inc j))))
-                          :symbol start
-                          nil)))))))
-        (range (count tokens))))
+        (keep (fn [[head name]]
+                (let [head (text s (tokens head))
+                      head (subs head (inc (.lastIndexOf ^String head "/")))
+                      {:keys [type start]} (get tokens (inc name))]
+                  (when (and (= :string type)
+                             (not (undocumented head))
+                             (or (not= "def" head)
+                                 (not (#{nil :close} (:type (get tokens (+ name 2)))))))
+                    start))))
+        (concat (defined-names s tokens)
+                ;; An ns form's name isn't a definition's.
+                (keep-indexed (fn [i [open head name]]
+                                (when (and (= :open (:type open)) (= :symbol (:type head) (:type name))
+                                           (= "ns" (text s head)))
+                                  [(inc i) (+ i 2)]))
+                              (partition 3 1 tokens)))))
+
+(defn members
+  "Where the symbols of the lexed text that are Java's by their shape
+  start, each with what it is: :method for .method and .-field, :class for
+  a constructor, Class., and for Class/member, the length of the class's
+  name, as [n], the member being whatever it is."
+  [{s :text :keys [tokens]}]
+  (into {}
+        (keep (fn [{:keys [type start] :as token}]
+                (when (= :symbol type)
+                  (let [t ^String (text s token)
+                        slash (.indexOf t "/")]
+                    (cond
+                      (re-matches #"\.-?[^.].*" t) [start :method]
+                      (re-matches #"[^.].*\." t) [start :class]
+                      (and (pos? slash) (re-matches #"(?:[a-z_][\w$]*\.)*[A-Z][\w$]*" (subs t 0 slash)))
+                      [start [slash]])))))
+        tokens))
+
+(defn type-hints
+  "Where the symbols of the lexed text that are type hints start, a set:
+  the ones right after a ^."
+  [{s :text :keys [tokens]}]
+  (into #{}
+        (keep (fn [[hat hint]]
+                (when (and (= :macro-char (:type hat)) (= "^" (text s hat))
+                           (= :symbol (:type hint)) (= (:end hat) (:start hint)))
+                  (:start hint))))
+        (partition 2 1 tokens)))
+
+(defn escapes
+  "The escapes in the strings and regexes of the lexed text, by where the
+  token starts, each as [from to], counted from there: a backslash and what
+  it takes, in a string a character, a Unicode one's four digits or an
+  octal one's, and in a regex whatever comes next."
+  [{s :text :keys [tokens]}]
+  (into {}
+        (keep (fn [{:keys [type start] :as token}]
+                (when-let [escape (case type
+                                    (:string :open-string) #"(?s)\\(?:u[0-9a-fA-F]{4}|[0-7]{1,3}|.)"
+                                    :regex #"(?s)\\."
+                                    nil)]
+                  (let [matcher (re-matcher escape (text s token))
+                        found (loop [found []]
+                                (if (.find matcher)
+                                  (recur (conj found [(.start matcher) (.end matcher)]))
+                                  found))]
+                    (when (seq found)
+                      [start found])))))
+        tokens))
 
 (defn call-at
   "The call the cursor's in, that of the innermost list around it, as a map
