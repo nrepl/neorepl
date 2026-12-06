@@ -89,7 +89,7 @@
 
 (deftest toggles-test
   (testing "the settings on or off, but for autoreload"
-    (is (= [:color :eldoc :hints :outcome :pretty :quiet :semantic :server-output :taps :tooling] (map :name settings/toggles)))))
+    (is (= [:autopair :color :eldoc :hints :outcome :pretty :quiet :semantic :server-output :taps :tooling] (map :name settings/toggles)))))
 
 (deftest highlighted-test
   (let [on (settings/highlighted settings/defaults)]

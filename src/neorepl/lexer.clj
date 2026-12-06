@@ -713,6 +713,54 @@
           nil
           tokens))
 
+(defn- inside
+  "What the cursor's inside of in the lexed text, where a delimiter is no
+  delimiter: a :string, closed or not, a :comment, or a :char, the
+  backslash that starts one included. Nil in code."
+  [{:keys [tokens]} cursor]
+  (some (fn [{:keys [type start end]}]
+          (when (< start cursor)
+            (case type
+              (:string :regex) (when (< cursor end) :string)
+              :open-string :string
+              :comment (when (<= cursor end) :comment)
+              :char (when (or (< cursor end) (= 1 (- end start))) :char)
+              nil)))
+        tokens))
+
+(defn pair
+  "What typing the delimiter typed, a one-character string, at the cursor
+  in the lexed text does when pairs close themselves: [:pair closer] to put
+  its closer after it, for an opener or a quote in code, before whitespace,
+  a closer or the end, :skip to step over the same closer or closing quote
+  that's already there, or nil to type it as it is."
+  [{s :text :keys [tokens] :as lexed} cursor typed]
+  (let [where (inside lexed cursor)
+        ahead (when (< cursor (count s)) (subs s cursor (inc cursor)))
+        room? (or (nil? ahead) (str/blank? ahead) (#{")" "]" "}"} ahead))]
+    (case typed
+      ("(" "[" "{") (when (and (nil? where) room?)
+                      [:pair ({"(" ")" "[" "]" "{" "}"} typed)])
+      "\"" (cond
+             (and (= :string where)
+                  (some #(and (#{:string :regex} (:type %)) (= cursor (dec (:end %)))) tokens)) :skip
+             (and (nil? where) room?) [:pair "\""])
+      (")" "]" "}") (when (and (nil? where) (= typed ahead))
+                      :skip)
+      nil)))
+
+(defn empty-pair?
+  "Whether the cursor in the lexed text is between an opener and its
+  closer, or the quotes of an empty string, with nothing else there, so
+  deleting the one takes the other with it."
+  [{s :text :keys [tokens]} cursor]
+  (boolean
+   (some (fn [[{:keys [type end] :as before} after]]
+           (or (and (= :open type) (= cursor end (:start after))
+                    (= :close (:type after)) (= (closer s before) (text s after)))
+               (and (= :string type) (= (:start before) (dec cursor)) (= end (inc cursor)))))
+         (partition 2 1 (concat tokens [nil])))))
+
 (defn delimiter-error
   "The first delimiter in the lexed text that doesn't balance, or nil when
   they all do. A map with the kind of :error and the tokens involved:

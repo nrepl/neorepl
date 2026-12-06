@@ -504,6 +504,54 @@
         "(a |b) (c)" nil
         "(a|" nil))))
 
+(deftest pair-test
+  ;; The cursor is the | in each.
+  (let [at (fn [code]
+             (let [i (str/index-of code "|")]
+               [(lexer/lex (str (subs code 0 i) (subs code (inc i)))) i]))
+        pair (fn [code typed]
+               (let [[lexed cursor] (at code)]
+                 (lexer/pair lexed cursor typed)))]
+    (testing "an opener gets its closer, before whitespace, a closer or the end"
+      (are [code typed closer] (= [:pair closer] (pair code typed))
+        "|" "(" ")"
+        "(a |)" "[" "]"
+        "#|" "{" "}"
+        "(f | x)" "(" ")")
+      (is (nil? (pair "|foo" "("))))
+    (testing "and a quote the one that ends the string"
+      (is (= [:pair "\""] (pair "(f |)" "\"")))
+      (is (nil? (pair "|x" "\""))))
+    (testing "but not in a string, a comment or a character"
+      (are [code typed] (nil? (pair code typed))
+        "\"a |b\"" "("
+        "; c |" "("
+        "\\|" "("
+        "\"a|b\"" "\""
+        "\"a\\|\"" "\""
+        "\"open|" "\""))
+    (testing "a closer that's there already gets stepped over, a string's quote too"
+      (are [code typed] (= :skip (pair code typed))
+        "(a|)" ")"
+        "[1 (a)|]" "]"
+        "\"a|\"" "\""
+        "#\"a|\"" "\"")
+      (testing "but not another kind of closer, or one in a string"
+        (is (nil? (pair "(a|]" ")")))
+        (is (nil? (pair "\"(|)\"" ")")))))
+    (testing "what deleting one of takes the other with it"
+      (are [code empty?] (= empty? (apply lexer/empty-pair? (at code)))
+        "(|)" true
+        "[|]" true
+        "#{|}" true
+        "\"|\"" true
+        "(|]" false
+        "(| )" false
+        "(a|)" false
+        "\"|a\"" false
+        "|()" false
+        "\"a\"|\"\"" false))))
+
 (deftest locals-test
   (are [code names] (= names (lexer/locals (lexer/lex code)))
     "(map inc [first second])" #{}
