@@ -59,9 +59,17 @@
    :definition "blue"
    :reader-macro "yellow"
    :macro-char "yellow"
-   ;; Half of what code's made of, and the terminal's color in every theme,
-   ;; for the config's :colors to make faint.
+   ;; Half of what code's made of, and the terminal's color in every theme.
+   ;; The delimiters setting picks the dim one instead, or the rainbow's,
+   ;; one for each level of nesting, around again past the last.
    :delimiter "default"
+   :delimiter-dim "faint"
+   :rainbow-1 "blue"
+   :rainbow-2 "magenta"
+   :rainbow-3 "cyan"
+   :rainbow-4 "yellow"
+   :rainbow-5 "green"
+   :rainbow-6 "bright-magenta"
    :out "cyan"
    :err "red"
    :doc "default"
@@ -88,7 +96,10 @@
    :special (str "bold " special) :command (str "bold " special)
    :macro macro :function function :var var :class class :definition function
    :reader-macro reader :macro-char reader
-   :out out :err err :success success})
+   :out out :err err :success success
+   :delimiter-dim comment
+   :rainbow-1 function :rainbow-2 special :rainbow-3 keyword
+   :rainbow-4 class :rainbow-5 string :rainbow-6 number})
 
 (def themes
   "The themes by name, each the styles it changes from terminal's. But for
@@ -125,6 +136,10 @@
                     :success "#a3be8c"})})
 
 (def default "terminal")
+
+(def rainbow
+  "The styles of the rainbow's delimiters, outermost first."
+  [:rainbow-1 :rainbow-2 :rainbow-3 :rainbow-4 :rainbow-5 :rainbow-6])
 
 (defn styles
   "The styles of the theme called theme, parsed as parse-style does, with

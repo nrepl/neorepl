@@ -11,12 +11,14 @@
 (def all
   "The settings, in the order ,set lists them, each with its :name, what it
   starts as, its :default, and its :help. Each is on or off, but for the
-  :limit? ones, a number, or off as false, and :theme, the name of one of
-  theme/themes."
+  :limit? ones, a number, or off as false, and the ones with :choices, one
+  of those, as :theme is the name of one of theme/themes."
   [{:name :autoreload :default false :toggle? false
     :help "Reload what changed before each evaluation"}
    {:name :color :default true
     :help "Colors, unless NO_COLOR is set"}
+   {:name :delimiters :default "plain" :choices ["dim" "plain" "rainbow"]
+    :help "Parentheses and the like: plain, dim, or a rainbow by depth"}
    {:name :eldoc :default true :key \H
     :help "The called function's arglists, under the input"}
    {:name :hints :default true
@@ -36,7 +38,7 @@
     :help "What the server's System/out and System/err get"}
    {:name :taps :default true
     :help "The values sent to tap>"}
-   {:name :theme :default theme/default :toggle? false
+   {:name :theme :default theme/default :choices (sort (keys theme/themes))
     :help "The colors: terminal, for the terminal's own, or a theme's"}
    {:name :tooling :default false
     :help "nREPL's and cider-nrepl's namespaces in apropos and ,ns"}])
@@ -57,21 +59,25 @@
   "The names of the settings that are a number, or off."
   (into #{} (comp (filter :limit?) (map :name)) all))
 
+(def choices
+  "What the settings that take one of some names can be, by setting."
+  (into {} (comp (filter :choices) (map (juxt :name :choices))) all))
+
 (def toggles
   "The settings that have a widget that toggles them, neorepl-toggle- and
   their name, bound to C-x and the Ctrl of their :key when they have one:
   those that are on or off, but for the ones that say :toggle? false, as
   :autoreload does, since turning it on reloads, which takes an evaluation."
-  (remove #(or (:limit? %) (false? (:toggle? %))) all))
+  (remove #(or (:limit? %) (:choices %) (false? (:toggle? %))) all))
 
 (defn parse-value
   "What text, as typed after ,set and the name, sets the setting called k
-  to: true for on, false for off, a number for a limit, or a theme's name
-  for the theme, nil for anything else."
+  to: true for on, false for off, a number for a limit, or one of its
+  choices for a setting that has them, nil for anything else."
   [k text]
   (let [text (str/lower-case text)]
     (cond
-      (= :theme k) (when (contains? theme/themes text) text)
+      (choices k) (some #{text} (choices k))
       (#{"off" "false"} text) false
       (limits k) (cli/parse-count text)
       (#{"on" "true"} text) true)))
@@ -81,7 +87,7 @@
   [k]
   (cond
     (limits k) "a number, or false"
-    (= :theme k) (str "one of " (str/join ", " (sort (keys theme/themes))))
+    (choices k) (str "one of " (str/join ", " (choices k)))
     :else "true or false"))
 
 (defn read-file
@@ -114,7 +120,7 @@
                              (not (contains? defaults k)) (update read :problems conj (str file " sets " (pr-str k) ", which is no setting"))
                              (cond
                                (limits k) (or (false? v) (pos-int? v))
-                               (= :theme k) (contains? theme/themes v)
+                               (choices k) (some #{v} (choices k))
                                :else (boolean? v))
                              (assoc-in read [:settings k] v)
                              :else (update read :problems conj (str file " sets " k " to " (pr-str v) ", which takes " (takes k)))))

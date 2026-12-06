@@ -709,19 +709,19 @@
 
 (defn- change-setting
   "Lists the REPL's :settings without arg, or sets the one arg names as the
-  rest of arg says, on or off, to a number for a limit, or to a theme's
-  name for the theme, or the other way from how it is without it, as
+  rest of arg says, on or off, to a number for a limit, or to one of its
+  choices, as a theme's name, or the other way from how it is without it, as
   autoreload does for :autoreload. Returns what to print, as command-output
   does."
   [{:keys [settings] :as state} arg]
   (if-let [[name value] (some-> arg (str/split #"\s+" 2))]
     (let [k (keyword name)
           limit? (contains? settings/limits k)
-          theme? (= :theme k)
+          choice? (contains? settings/choices k)
           v (some->> value (settings/parse-value k))]
       (cond
         (not (contains? settings/defaults k)) (out (str "No setting called " name ", ,set lists them"))
-        (and theme? (nil? v)) (out (str "Usage: ,set theme NAME, " (settings/takes k)))
+        (and choice? (nil? v)) (out (str "Usage: ,set " name " NAME, " (settings/takes k)))
         (and (or value limit?) (nil? v)) (out (str "Usage: ,set " name (if limit? " N|off" " [on|off]")))
         (= :autoreload k) (autoreload state value)
         :else (out (set-setting settings k v))))

@@ -265,6 +265,7 @@
 (deftest settings-text-test
   (is (= (str "autoreload     off       Reload what changed before each evaluation\n"
               "color          on        Colors, unless NO_COLOR is set\n"
+              "delimiters     plain     Parentheses and the like: plain, dim, or a rainbow by depth\n"
               "eldoc          on        The called function's arglists, under the input (C-x C-h)\n"
               "hints          on        What could fix an error, and where to see more of it\n"
               "outcome        on        The last evaluation's outcome and time, right of the prompt\n"

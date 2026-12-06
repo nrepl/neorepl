@@ -9,6 +9,7 @@
 - [#111](https://github.com/nrepl/neorepl/pull/111): What an evaluation prints to stdout has a style of its own in the REPL, `out`, cyan by default, and `,doc` shows the name in bold and the arglists highlighted.
 - [#112](https://github.com/nrepl/neorepl/pull/112): Parentheses, brackets and braces have a style of their own, `delimiter`, for the config file's `:colors` to change, as in `{:delimiter "faint"}`.
 - [#114](https://github.com/nrepl/neorepl/pull/114): The name a `def`, a `defn` or anything named like them defines has a style of its own in the REPL, `definition`, the color of functions in each theme.
+- [#116](https://github.com/nrepl/neorepl/pull/116): The `delimiters` setting dims parentheses, brackets and braces with `dim`, or colors them by how deep they're nested with `rainbow`.
 
 ### Bug fixes
 

@@ -78,6 +78,8 @@
     :print-length "99999999999999999999" nil
     :theme "dracula" "dracula"
     :theme "Tokyo-Night" "tokyo-night"
+    :delimiters "Rainbow" "rainbow"
+    :delimiters "on" nil
     :theme "on" nil
     :theme "nope" nil))
 
