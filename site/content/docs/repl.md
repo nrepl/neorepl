@@ -31,6 +31,16 @@ brings back what you'd typed. After an evaluation, the prompt shows at its
 right whether it worked, `✓` or `✗`, and how long it took, until you press
 Enter.
 
+You can move around by form, the way Emacs does it. C-M-f and C-M-b go
+forward and backward over a form (or out of the one you're in, when there's
+nothing left to go over), C-M-u goes up to the start of the form the cursor
+is in and C-M-d down into the next one. C-M-k kills the form after the
+cursor, and C-y brings it back. Most terminals send C-M-f as Escape followed
+by C-f, so that works too. Those keys are only bound in the Emacs keymap,
+since Escape leaves vi's insert mode, but the widgets are there for the
+inputrc to bind: `neorepl-forward-sexp`, `neorepl-backward-sexp`,
+`neorepl-backward-up-list`, `neorepl-down-list` and `neorepl-kill-sexp`.
+
 ## Commands
 
 Commands start with a comma, the CIDER way: `,doc`, `,source`, `,apropos`,

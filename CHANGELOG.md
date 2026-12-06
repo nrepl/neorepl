@@ -14,6 +14,7 @@
 - [#116](https://github.com/nrepl/neorepl/pull/116): The REPL highlights Java's methods and classes, type hints, docstrings, `*earmuffed*` names and the escapes in strings, and with the `local` feature on, the names the input binds.
 - [#116](https://github.com/nrepl/neorepl/pull/116): Deprecated vars show struck through in the REPL, and the functions that are traced or that the debugger stops in underlined.
 - [#116](https://github.com/nrepl/neorepl/pull/116): The code `,source`, `,macroexpand` and `,macroexpand-all` print has its symbols colored by what they name, as the input does.
+- [#117](https://github.com/nrepl/neorepl/pull/117): C-M-f, C-M-b, C-M-u and C-M-d move forward, backward, up and down by form in the REPL, and C-M-k kills the form after the cursor.
 
 ### Changes
 

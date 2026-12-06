@@ -455,6 +455,55 @@
          (lexer/escapes (lexer/lex "\"a\\n\\u00e9\\\\ \\\"q\" #\"\\d+\\.\" \"plain\" \"open\\t"))))
   (is (= {} (lexer/escapes (lexer/lex "\\n \\a (f \"plain\")")))))
 
+(deftest moving-by-forms-test
+  ;; The cursor is the | in each, before and after.
+  (let [moved (fn [move code]
+                (let [at (str/index-of code "|")
+                      code (str (subs code 0 at) (subs code (inc at)))]
+                  (when-let [to (move (lexer/lex code) at)]
+                    (str (subs code 0 to) "|" (subs code to)))))]
+    (testing "forward, over a form, to the end of a token, or out past a closer"
+      (are [from to] (= to (moved lexer/forward from))
+        "|(a b) c" "(a b)| c"
+        "(a b)| c" "(a b) c|"
+        "(a| b) c" "(a b|) c"
+        "(fo|o b)" "(foo| b)"
+        "(a b|) c" "(a b)| c"
+        "(a |\"s t\" b)" "(a \"s t\"| b)"
+        "(a b) c|" nil
+        "(|" nil)
+      (testing "with a form's prefixes, metadata's own form among them, and past comments"
+        (are [from to] (= to (moved lexer/forward from))
+          "|'(a) b" "'(a)| b"
+          "|#_x y" "#_x| y"
+          "|^:m [a] b" "^:m [a]| b"
+          "| ; c\n x y" " ; c\n x| y")))
+    (testing "backward, the same way"
+      (are [from to] (= to (moved lexer/backward from))
+        "(a b) c|" "(a b) |c"
+        "(a b)| c" "|(a b) c"
+        "(a |b)" "(|a b)"
+        "(fo|o)" "(|foo)"
+        "(|a b)" "|(a b)"
+        "x '(a)| b" "x |'(a) b"
+        "a #_(b)| c" "a |#_(b) c"
+        "@x|" "|@x"
+        "(a ; c\n |b)" "(|a ; c\n b)"
+        "|(a)" nil))
+    (testing "up, to the opener of the form the cursor's in, closed or not"
+      (are [from to] (= to (moved lexer/up from))
+        "(a [b |c] d)" "(a |[b c] d)"
+        "(a [b c] |d)" "|(a [b c] d)"
+        "(let [x (f |" "(let [x |(f "
+        "a| b" nil
+        "(a)|" nil))
+    (testing "down, into the next form there is before the one the cursor's in ends"
+      (are [from to] (= to (moved lexer/down from))
+        "|a (b c) d" "a (|b c) d"
+        "| x [y]" " x [|y]"
+        "(a |b) (c)" nil
+        "(a|" nil))))
+
 (deftest locals-test
   (are [code names] (= names (lexer/locals (lexer/lex code)))
     "(map inc [first second])" #{}
