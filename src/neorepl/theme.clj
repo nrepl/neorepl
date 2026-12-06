@@ -36,7 +36,8 @@
   "The styles of the theme that's the terminal's own: its sixteen colors,
   which follow whatever theme the terminal has. It has every style there
   is: the lexer's token types, with :delimiter for the ones that open and
-  close, and :definition for the names code defines, the kinds of thing a
+  close, what the highlight features show, like :definition for the names
+  code defines and :escape for the escapes in strings, the kinds of thing a
   symbol names, :err and :out for output, :doc for docstrings, :notice for
   messages, the delimiter that pairs with the one at the cursor, its :match, the REPL's :commands, the :headings of
   full-screen views, eldoc's pieces, as render/eldoc-line has them, and the
@@ -57,6 +58,12 @@
    :class "yellow"
    ;; The name a def of some sort gives what it defines.
    :definition "blue"
+   :docstring "italic green"
+   :escape "magenta"
+   ;; Java's, as .trim and .-x.
+   :method "bright-blue"
+   ;; A name the code binds, like a parameter.
+   :local "italic"
    :reader-macro "yellow"
    :macro-char "yellow"
    ;; Half of what code's made of, and the terminal's color in every theme.
@@ -95,6 +102,7 @@
    :number number :constant number
    :special (str "bold " special) :command (str "bold " special)
    :macro macro :function function :var var :class class :definition function
+   :docstring (str "italic " string) :escape number :method function
    :reader-macro reader :macro-char reader
    :out out :err err :success success
    :delimiter-dim comment

@@ -11,6 +11,7 @@
 - [#114](https://github.com/nrepl/neorepl/pull/114): The name a `def`, a `defn` or anything named like them defines has a style of its own in the REPL, `definition`, the color of functions in each theme.
 - [#116](https://github.com/nrepl/neorepl/pull/116): The `delimiters` setting dims parentheses, brackets and braces with `dim`, or colors them by how deep they're nested with `rainbow`.
 - [#116](https://github.com/nrepl/neorepl/pull/116): What the REPL highlights past the tokens themselves comes as features to turn on and off, with `,highlight` and under `:highlight` in the config file, `function` and `var` among those that start off.
+- [#116](https://github.com/nrepl/neorepl/pull/116): The REPL highlights Java's methods and classes, type hints, docstrings, `*earmuffed*` names and the escapes in strings, and with the `local` feature on, the names the input binds.
 
 ### Bug fixes
 

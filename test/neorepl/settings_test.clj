@@ -92,8 +92,14 @@
     (is (= [:color :eldoc :hints :outcome :pretty :quiet :semantic :server-output :taps :tooling] (map :name settings/toggles)))))
 
 (deftest highlighted-test
-  (is (= #{:class :definition :macro} (settings/highlighted settings/defaults)))
+  (let [on (settings/highlighted settings/defaults)]
+    (is (every? on [:class :definition :macro :docstring]))
+    (is (not-any? on [:function :var :local])))
   (testing "with what the config has"
-    (is (= #{:class :definition :function} (settings/highlighted {:semantic true :highlight {:function true :macro false}}))))
+    (let [on (settings/highlighted {:semantic true :highlight {:function true :macro false}})]
+      (is (every? on [:class :definition :function]))
+      (is (not (on :macro)))))
   (testing "without the ones that ask the server, with semantic off"
-    (is (= #{:definition} (settings/highlighted {:semantic false :highlight {:function true}})))))
+    (let [on (settings/highlighted {:semantic false :highlight {:function true}})]
+      (is (on :definition))
+      (is (not-any? on [:class :function :macro :var])))))
