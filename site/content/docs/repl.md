@@ -41,6 +41,13 @@ since Escape leaves vi's insert mode, but the widgets are there for the
 inputrc to bind: `neorepl-forward-sexp`, `neorepl-backward-sexp`,
 `neorepl-backward-up-list`, `neorepl-down-list` and `neorepl-kill-sexp`.
 
+With the `autopair` setting on, typing `(`, `[`, `{` or `"` puts in what
+closes it too, typing the closer steps over the one that's already there,
+and Backspace on an empty pair deletes both. None of that happens inside a
+string or a comment, or right before a symbol, where you're more likely
+wrapping what's there. It's off by default: `,set autopair on` turns it on,
+and `{:autopair true}` in the config file keeps it on.
+
 ## Commands
 
 Commands start with a comma, the CIDER way: `,doc`, `,source`, `,apropos`,
@@ -105,7 +112,8 @@ $endif
 `,set` lists the REPL's settings and turns them on or off: `eldoc`, the
 arglists under the input, `color`, `semantic`, for symbols colored by what
 they name, `theme`, for whose colors they are, `delimiters`, for how
-parentheses and the like look, `pretty`, for values pretty printed as
+parentheses and the like look, `autopair`, for closing them as you type,
+`pretty`, for values pretty printed as
 wide as the terminal, `server-output`, what the server's System/out and
 System/err get, and `taps`, for what shows up above the prompt, `quiet`,
 which leaves all of that out for a while, `outcome`, for how the last

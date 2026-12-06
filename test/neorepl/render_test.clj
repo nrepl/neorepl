@@ -263,7 +263,8 @@
     "│ └─✗ clojure.lang.ExceptionInfo: Boom"))
 
 (deftest settings-text-test
-  (is (= (str "autoreload     off       Reload what changed before each evaluation\n"
+  (is (= (str "autopair       off       Close parentheses, brackets, braces and quotes as they're typed\n"
+              "autoreload     off       Reload what changed before each evaluation\n"
               "color          on        Colors, unless NO_COLOR is set\n"
               "delimiters     plain     Parentheses and the like: plain, dim, or a rainbow by depth\n"
               "eldoc          on        The called function's arglists, under the input (C-x C-h)\n"
