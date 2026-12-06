@@ -3,8 +3,9 @@
     python3 -I record.py TAPE OUT.cast [COMMAND...]
 
 It runs COMMAND (by default an interactive bash without its startup files)
-in a pseudo-terminal of WIDTH by HEIGHT and types what the tape says,
-writing everything the terminal shows, with wall-clock times, to OUT.cast.
+in a pseudo-terminal of WIDTH by HEIGHT ($CAST_HEIGHT, or 24) and types
+what the tape says, writing everything the terminal shows, with wall-clock
+times, to OUT.cast.
 The command gets this process's environment, with TERM=xterm-256color.
 record-all.sh sets up the rest.
 
@@ -63,7 +64,8 @@ WAIT_TIMEOUT = 60
 
 # 88 columns rather than 80, since neorepl's banner on connecting takes 82
 # to 84 with the server's address and version.
-WIDTH, HEIGHT = 88, 24
+# CAST_HEIGHT is for a tape that takes fewer lines, like the themes'.
+WIDTH, HEIGHT = 88, int(os.environ.get("CAST_HEIGHT", 24))
 
 
 def parse(path):

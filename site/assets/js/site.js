@@ -50,7 +50,9 @@
         cast.player = fonts.then(function () {
           cast.classList.add("loaded");
           return AsciinemaPlayer.create(cast.dataset.cast, cast, {
-            theme: "neorepl",
+            // A recording that says what terminal it's for, as the
+            // themes' do, plays in that one's colors.
+            theme: "auto/neorepl",
             terminalFontFamily: mono,
             terminalLineHeight: 1.3,
             poster: cast.dataset.poster && "npt:" + cast.dataset.poster,
