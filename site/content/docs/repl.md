@@ -168,7 +168,9 @@ styles you'd like to change from the theme's:
 A style is a color, one of the terminal's by name (e.g. `blue` or
 `bright-blue`) or any as `#rrggbb`, with `bold`, `faint`, `italic`,
 `underline` or `inverse` next to it if you like. A terminal without that
-many colors gets the nearest it has. Here are the styles:
+many colors gets the nearest it has. Delimiters keep the terminal's color
+in every theme, and `:colors {:delimiter "faint"}` makes them stand back
+from the code. Here are the styles:
 
 | Style | What gets it |
 |---|---|
@@ -179,6 +181,7 @@ many colors gets the nearest it has. Here are the styles:
 | `special` | special forms, and the macros that read like them |
 | `macro`, `function`, `var`, `class` | symbols, by what they name |
 | `reader-macro`, `macro-char` | `#(`, `#'` and the like, and quotes, `@` and `^` |
+| `delimiter` | parentheses, brackets and braces |
 | `command` | the REPL's commands |
 | `match` | the delimiter that pairs with the one at the cursor |
 | `out` | what an evaluation prints to stdout |

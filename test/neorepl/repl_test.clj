@@ -851,6 +851,11 @@
     (is (= "\u001b[3;4;7;34;1;2mx\u001b[0m"
            (.toAnsi (AttributedString. "x" ^AttributedStyle
                                        (:comment (#'editor/theme-styles "terminal" {:comment "bold faint italic underline inverse blue"})))))))
+  (testing "delimiters in a style of their own, the terminal's color unless the config says"
+    (let [highlighted #(.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" %) "(f [1] #{2})"))]
+      (is (= "(f [\u001b[35m1\u001b[0m] #{\u001b[35m2\u001b[0m})" (highlighted nil)))
+      (is (= "\u001b[2m(\u001b[0mf \u001b[2m[\u001b[35;22m1\u001b[39;2m]\u001b[0m \u001b[2m#{\u001b[35;22m2\u001b[39;2m})\u001b[0m"
+             (highlighted {:delimiter "faint"})))))
   (testing "the theme and the colors the config file has"
     (call-with-temp-dir
      (fn [dir]
