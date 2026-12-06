@@ -9,6 +9,10 @@
 - [#111](https://github.com/nrepl/neorepl/pull/111): What an evaluation prints to stdout has a style of its own in the REPL, `out`, cyan by default, and `,doc` shows the name in bold and the arglists highlighted.
 - [#112](https://github.com/nrepl/neorepl/pull/112): Parentheses, brackets and braces have a style of their own, `delimiter`, for the config file's `:colors` to change, as in `{:delimiter "faint"}`.
 
+### Bug fixes
+
+- [#113](https://github.com/nrepl/neorepl/pull/113): A form `#_` discards shows as discarded in the REPL, all of it, not only the `#_` before it.
+
 ## 0.6.0 (2026-11-28)
 
 Errors made easy (to fix).

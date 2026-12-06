@@ -100,10 +100,17 @@
     (.append sb (subs text end))
     (.toAttributedString sb)))
 
+(defn- discard-marks
+  "The marks for styled that show the forms #_ discards in the lexed code
+  as it is: they aren't code."
+  [lexed]
+  (zipmap (lexer/discarded lexed) (repeat :discard)))
+
 (defn- highlight
   "code as an AttributedString, with its tokens styled."
   ^AttributedString [styles code]
-  (styled styles (lexer/lex code) {}))
+  (let [lexed (lexer/lex code)]
+    (styled styles lexed (discard-marks lexed))))
 
 (defn- delimiter-marks
   "The marks for styled that show what the delimiter at the cursor pairs
@@ -277,6 +284,7 @@
                                                  (when-let [wanted (and kinds (seq styles) (semantic))]
                                                    (when-let [found (kinds #(redisplay reader))]
                                                      (semantic-marks lexed found wanted)))
+                                                 (discard-marks lexed)
                                                  (when reading?
                                                    (delimiter-marks (lexer/delimiter-match lexed cursor))))))
             (and reading? @right) (with-right-prompt (:right-prompt @right) (:prompt-width @right)

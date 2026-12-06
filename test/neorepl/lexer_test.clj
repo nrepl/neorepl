@@ -382,6 +382,26 @@
     "a\n\n(" 3 [3 1]
     "\uD83D\uDE00(" 2 [1 2]))
 
+(deftest discarded-test
+  (let [discarded (fn [code]
+                    (let [{:keys [tokens] :as lexed} (lexer/lex code)
+                          starts (lexer/discarded lexed)]
+                      (mapv #(lexer/text code %) (filter (comp starts :start) tokens))))]
+    (is (= ["(" "foo" "bar" ")"] (discarded "#_(foo bar) baz")))
+    (is (= [] (discarded "(foo bar)")))
+    (testing "two of them for #_#_, the second #_ with them"
+      (is (= ["#_" "a" "b"] (discarded "#_ #_ a b c"))))
+    (testing "with the form's prefixes, metadata a form of its own"
+      (is (= ["^" ":m" "{" ":a" "1" "}"] (discarded "#_^:m {:a 1} x")))
+      (is (= ["#?" "(" ":clj" "1" ")"] (discarded "(a #_#?(:clj 1) b)")))
+      (is (= ["#inst" "\"x\""] (discarded "#_#inst \"x\" y"))))
+    (testing "past comments"
+      (is (= [";c" "y"] (discarded "#_ ;c\n y z"))))
+    (testing "as far as a form that's still typed goes, and nothing a closer ends"
+      (is (= ["(" "open"] (discarded "#_(open")))
+      (is (= [] (discarded "#_")))
+      (is (= [] (discarded "(a #_) x"))))))
+
 (deftest locals-test
   (are [code names] (= names (lexer/locals (lexer/lex code)))
     "(map inc [first second])" #{}
