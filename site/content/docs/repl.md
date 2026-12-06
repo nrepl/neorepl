@@ -79,13 +79,14 @@ nil
 The line editor, JLine, takes the readline settings it knows from
 `~/.inputrc`, or the file `$INPUTRC` names, so `set editing-mode vi` there
 gets you vi's keys, and what's for neorepl alone goes under `$if neorepl`.
-Input longer than 1000 characters, like a big pasted form, shows up plain,
-with no arglists, no matching delimiter and no undo, since JLine stops doing
-all that past its `features-max-buffer-size`, which the inputrc can raise:
+Input longer than 10000 characters, like a whole pasted file, shows up
+plain, with no arglists, no matching delimiter and no undo, since JLine stops
+doing all that past its `features-max-buffer-size`, which the inputrc can
+change:
 
 ```
 $if neorepl
-  set features-max-buffer-size 10000
+  set features-max-buffer-size 50000
 $endif
 ```
 

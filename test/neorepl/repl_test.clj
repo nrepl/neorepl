@@ -203,16 +203,18 @@
            ;; Escape, then x deleting the character under the cursor.
            (type "12\u001bx\r")
            (is (screen #"(?m)^1\nuser=> $")))))
-     (testing "and so do neorepl's own, like highlighting input past 1000 characters"
+     (testing "and so do neorepl's own, like how long the input can get before it's no longer highlighted"
        (let [line (str "(str \"" (apply str (repeat 1100 "a")) "\")")
-             {:keys [out]} (call-with-repl {:inputrc (test-server/spit-file dir "long" "$if neorepl\n  set features-max-buffer-size 10000\n$endif\n")
-                                            :color true}
+             typed (fn [inputrc]
+                     (:out (call-with-repl {:inputrc (test-server/spit-file dir "long" inputrc) :color true}
                              (fn [type screen]
                                (type line)
                                (screen #"\)$")
                                (type "\r")
-                               (screen #"\nuser=> $")))]
-         (is (str/includes? out "\u001b[7m("))))
+                               (screen #"\nuser=> $")))))]
+         (testing "which is well past JLine's 1000 characters"
+           (is (str/includes? (typed "") "\u001b[7m(")))
+         (is (not (str/includes? (typed "$if neorepl\n  set features-max-buffer-size 500\n$endif\n") "\u001b[7m(")))))
      (testing "with keys for neorepl's widgets, toggling settings among them"
        (call-with-repl {:inputrc (test-server/spit-file dir "taps" "$if neorepl\n  \"\\C-xt\": neorepl-toggle-taps\n$endif\n")}
          (fn [type screen]

@@ -15,6 +15,10 @@
 - [#116](https://github.com/nrepl/neorepl/pull/116): Deprecated vars show struck through in the REPL, and the functions that are traced or that the debugger stops in underlined.
 - [#116](https://github.com/nrepl/neorepl/pull/116): The code `,source`, `,macroexpand` and `,macroexpand-all` print has its symbols colored by what they name, as the input does.
 
+### Changes
+
+- [#116](https://github.com/nrepl/neorepl/pull/116): Input stays highlighted, with arglists and undo, up to 10000 characters, where JLine's own limit is 1000.
+
 ### Bug fixes
 
 - [#113](https://github.com/nrepl/neorepl/pull/113): A form `#_` discards shows as discarded in the REPL, all of it, not only the `#_` before it.
