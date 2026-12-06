@@ -273,7 +273,7 @@
               "print-length   off       The items of a collection a value shows, or all\n"
               "print-level    off       How deep into collections a value shows, or all the way\n"
               "quiet          off       Leave out server output, taps and trace events (C-x C-q)\n"
-              "semantic       on        Symbols colored by what they name, as the config's :semantic-kinds says\n"
+              "semantic       on        Symbols colored by what they name, the ,highlight features that ask the server\n"
               "server-output  on        What the server's System/out and System/err get\n"
               "taps           on        The values sent to tap>\n"
               "theme          terminal  The colors: terminal, for the terminal's own, or a theme's\n"

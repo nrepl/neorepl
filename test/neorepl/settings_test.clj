@@ -1,5 +1,6 @@
 (ns neorepl.settings-test
   (:require [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [are deftest is testing]]
             [neorepl.settings :as settings]
             [neorepl.test-server :refer [call-with-temp-dir spit-file]]))
@@ -46,13 +47,16 @@
          (is (= {:settings {}
                  :problems [(str file "'s :colors takes a map of styles, like {:string \"green\"}")]}
                 (read "{:colors \"green\"}"))))
-       (testing "the kinds of symbol that get a color"
-         (is (= {:settings {:semantic false :semantic-kinds [:macro :function]} :problems []}
-                (read "{:semantic false :semantic-kinds (:macro :function)}")))
+       (testing "the highlight features it turns on and off"
+         (is (= {:settings {:semantic false :highlight {:function true :macro false}} :problems []}
+                (read "{:semantic false :highlight {:function true :macro false}}")))
          (is (= {:settings {}
-                 :problems [(str file " sets :semantic-kinds to [:macros], which takes some of [:macro :function :var :class]")]}
-                (read "{:semantic-kinds [:macros]}")))
-         (is (= 1 (count (:problems (read "{:semantic-kinds :macro}"))))))
+                 :problems [(str file " sets :highlight to {:macros true}, which takes a map of features to true or false, "
+                                 "like {:function true}, the features being "
+                                 (str/join ", " (map (comp name :name) settings/highlight-features)))]}
+                (read "{:highlight {:macros true}}")))
+         (is (= 1 (count (:problems (read "{:highlight {:macro 1}}")))))
+         (is (= 1 (count (:problems (read "{:highlight [:macro]}"))))))
        (testing "a file that's no map of settings"
          (is (= {:settings {} :problems [(str file " should have a map of settings, like {:eldoc false}")]}
                 (read "[:eldoc false]")))
@@ -86,3 +90,10 @@
 (deftest toggles-test
   (testing "the settings on or off, but for autoreload"
     (is (= [:color :eldoc :hints :outcome :pretty :quiet :semantic :server-output :taps :tooling] (map :name settings/toggles)))))
+
+(deftest highlighted-test
+  (is (= #{:class :definition :macro} (settings/highlighted settings/defaults)))
+  (testing "with what the config has"
+    (is (= #{:class :definition :function} (settings/highlighted {:semantic true :highlight {:function true :macro false}}))))
+  (testing "without the ones that ask the server, with semantic off"
+    (is (= #{:definition} (settings/highlighted {:semantic false :highlight {:function true}})))))

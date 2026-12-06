@@ -41,8 +41,8 @@ definition in your `$EDITOR`, a copy of it for one in a jar, or with
 cider-nrepl, the namespace's file without a name, `,ns` to switch namespaces,
 loading the one you name if it isn't yet, or without a name, to browse them,
 their vars and their docs, `,spec` to browse the specs, from one to those its
-form names, `,sessions` to step into another session, like an agent's, and
-`,help` for the rest.
+form names, `,sessions` to step into another session, like an agent's, `,highlight` for
+what gets highlighted, and `,help` for the rest.
 
 Without a terminal, say in a pipe or Emacs' `M-x shell`, it works like
 `clojure.main`'s REPL instead.
@@ -93,7 +93,8 @@ $endif
 
 `,set` lists the REPL's settings and turns them on or off: `eldoc`, the
 arglists under the input, `color`, `semantic`, for symbols colored by what
-they name, `theme`, for whose colors they are, `pretty`, for values pretty printed as
+they name, `theme`, for whose colors they are, `delimiters`, for how
+parentheses and the like look, `pretty`, for values pretty printed as
 wide as the terminal, `server-output`, what the server's System/out and
 System/err get, and `taps`, for what shows up above the prompt, `quiet`,
 which leaves all of that out for a while, `outcome`, for how the last
@@ -125,16 +126,28 @@ prints, and ignores the session's own `*print-length*` and `*print-level*`.
 ## Colors
 
 Code gets its colors from what it's made of: strings, keywords, numbers,
-comments and so on. With the `semantic` setting, which is on by default,
-symbols get theirs from what they name where the REPL is, the way CIDER's
-dynamic font-locking does it. Out of the box that's macros and classes. The
-config file's `:semantic-kinds` says which kinds get a color, out of
-`:macro`, `:function`, `:var` and `:class`:
+comments and so on. On top of that come the highlight features, each of
+which you can turn on or off. `,highlight` lists them, and `,highlight
+function on` (or `off`) changes one while the REPL runs:
+
+| Feature | What it colors | Starts |
+|---|---|---|
+| `class` | symbols that name classes | on |
+| `definition` | the name after `def`, `defn` and the like | on |
+| `function` | symbols that name functions | off |
+| `macro` | symbols that name macros | on |
+| `var` | symbols that name other vars | off |
+
+The config file has what they start as under `:highlight`, which only needs
+the ones you'd like to change:
 
 ```clojure
-{:semantic-kinds [:macro :function :var :class]}
+{:highlight {:function true :var true :definition false}}
 ```
 
+`class`, `function`, `macro` and `var` go by what a symbol names where the
+REPL is, the way CIDER's dynamic font-locking does it, which takes asking
+the server. The `semantic` setting turns all of those off at once.
 Functions and vars are off by default, since together they're about a third
 of the symbols in most code. A name you bind yourself in what you're typing
 (e.g. a parameter called `name`, or `type` in a `let`) is a local and stays
@@ -142,7 +155,8 @@ plain, and so does a qualified name without an alias, like
 `clojure.string/join`. neorepl asks the server what the names mean after
 each evaluation, so something you've just defined gets its color at the
 next prompt. This works on Clojure, babashka and Basilisp. In ClojureScript
-and on nbb symbols stay plain.
+and on nbb those four stay plain, and the rest work everywhere, as they only
+go by the code's shape.
 
 What your code prints to stdout has a color of its own (cyan with the
 terminal's colors), so it doesn't run into the values, which are
@@ -187,8 +201,8 @@ many colors gets the nearest it has. Here are the styles:
 | `macro`, `function`, `var`, `class` | symbols, by what they name |
 | `definition` | the name after `def`, `defn` and the like |
 | `reader-macro`, `macro-char` | `#(`, `#'` and the like, and quotes, `@` and `^` |
-| `delimiter`, `delimiter-dim` | parentheses, brackets and braces, and how they look dimmed |
-| `rainbow-1` to `rainbow-6` | delimiters in a rainbow, the outermost first |
+| `delimiter`, `delimiter-dim` | parentheses, brackets and braces, and how they look when dim |
+| `rainbow-1` to `rainbow-6` | delimiters in a rainbow, from the outside in |
 | `command` | the REPL's commands |
 | `match` | the delimiter that pairs with the one at the cursor |
 | `out` | what an evaluation prints to stdout |

@@ -17,7 +17,7 @@ A theme's colors are its own, so it only looks right on the background it
 was made for (e.g. `solarized-light` on a dark terminal is hard to read).
 The recordings here have the terminal each theme expects. They also color
 every kind of symbol, functions and vars included, which takes
-`:semantic-kinds` in the config file. [The REPL's page]({{< relref "repl#colors" >}})
+`:highlight {:function true :var true}` in the config file. [The REPL's page]({{< relref "repl#colors" >}})
 has the details on that, along with the styles you can change one at a time.
 
 ## catppuccin-mocha
