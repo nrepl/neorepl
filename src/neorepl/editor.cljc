@@ -582,6 +582,13 @@
                           ;; The highlighter shows the pair, rather than JLine
                           ;; moving the cursor to it after a closer is typed.
                           (.variable LineReader/BLINK_MATCHING_PAREN 0)
+                          ;; JLine stops highlighting, and saving what
+                          ;; undo goes back to, past 1000 characters, which
+                          ;; a pasted function gets to. Highlighting takes
+                          ;; under a millisecond for each 1000 on bb, with
+                          ;; every feature on, so ten times that still
+                          ;; keeps up with typing. The inputrc's wins.
+                          (.variable "features-max-buffer-size" (int 10000))
                           ;; ! is just a character in Clojure code.
                           (.option LineReader$Option/DISABLE_EVENT_EXPANSION true))]
           (when history-file
