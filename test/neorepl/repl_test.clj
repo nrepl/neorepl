@@ -263,6 +263,36 @@
         (type "[\"😀\" (inc 1)]\u001b\u0002\u001b\u0004\u001b\u0006 7\r")
         (is (screen #"\n\[\"😀\" 7 2\]\nuser=> $"))))))
 
+(deftest autopair-test
+  (testing "with the setting on, openers and quotes come with what closes them"
+    (call-with-repl {:autopair true}
+      (fn [type screen]
+        (type "(str \"a\r")
+        (is (screen #"\n\"a\"\nuser=> $"))
+        (testing "which typing it steps over"
+          (type "[1 (inc 1)] \"b\" 3\r")
+          (is (screen #"\n\[1 2\]\n\"b\"\n3\nuser=> $")))
+        (testing "and deleting the opener takes with it"
+          (type "(\u007f[\b\"\u007f7\r")
+          (is (screen #"\n7\nuser=> $")))
+        (testing "but not in a string"
+          (type "\"(\r")
+          (is (screen #"\n\"\(\"\nuser=> $")))
+        (testing "until it's off"
+          (type ",set autopair off\r")
+          (screen #"\nautopair off\nuser=> $")
+          (type "(inc 1\r")
+          (is (screen #"#_=> +$"))
+          (type ")\r")
+          (is (screen #"\n2\nuser=> $"))))))
+  (testing "which it is to start with"
+    (call-with-repl {}
+      (fn [type screen]
+        (type "[1\r")
+        (is (screen #"#_=> +$"))
+        (type "]\r")
+        (is (screen #"\n\[1\]\nuser=> $"))))))
+
 (deftest eval-form-test
   (testing "C-x Enter evaluates the form at the cursor, and brings back the input"
     (let [{:keys [history]}

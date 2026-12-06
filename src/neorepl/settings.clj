@@ -13,7 +13,9 @@
   starts as, its :default, and its :help. Each is on or off, but for the
   :limit? ones, a number, or off as false, and the ones with :choices, one
   of those, as :theme is the name of one of theme/themes."
-  [{:name :autoreload :default false :toggle? false
+  [{:name :autopair :default false
+    :help "Close parentheses, brackets, braces and quotes as they're typed"}
+   {:name :autoreload :default false :toggle? false
     :help "Reload what changed before each evaluation"}
    {:name :color :default true
     :help "Colors, unless NO_COLOR is set"}

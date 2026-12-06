@@ -677,6 +677,46 @@
                                 (.callWidget reader LineReader/KILL_REGION))
                               true))
               (.bind emacs (Reference. "neorepl-kill-sexp") ^CharSequence (str "\u001b" (KeyMap/ctrl \K))))
+            ;; Pairs that close themselves, with the autopair setting: the
+            ;; keys do what lexer/pair says, or else what they did before,
+            ;; which is whatever they're bound to here.
+            (let [emacs ^KeyMap (.get (.getKeyMaps reader) LineReader/EMACS)
+                  before (into {} (for [key ["(" "[" "{" "\"" ")" "]" "}" (KeyMap/del) "\b"]
+                                        :let [bound (.getBound emacs ^CharSequence key)]]
+                                    [key (if (instance? Reference bound)
+                                           (.name ^Reference bound)
+                                           LineReader/SELF_INSERT)]))
+                  as-before #(do (.callWidget reader (before (.getLastBinding reader)))
+                                 true)
+                  at #(let [text (str (.getBuffer reader))]
+                        [(lexer/lex text) (.offsetByCodePoints text 0 (.cursor (.getBuffer reader)))])
+                  pairing? #(and (:autopair @settings) (not @raw?))
+                  typing (fn []
+                           (let [buffer (.getBuffer reader)
+                                 typed (.getLastBinding reader)
+                                 [lexed cursor] (at)
+                                 pair (when (pairing?) (lexer/pair lexed cursor typed))]
+                             (cond
+                               (= :skip pair) (do (.move buffer 1) true)
+                               pair (do (.write buffer ^CharSequence (str typed (second pair)))
+                                        (.move buffer -1)
+                                        true)
+                               :else (as-before))))]
+              (bind-widget reader "neorepl-insert-pair" nil typing)
+              (bind-widget reader "neorepl-close-pair" nil typing)
+              (bind-widget reader "neorepl-delete-pair" nil
+                           #(let [buffer (.getBuffer reader)]
+                              (if (and (pairing?) (apply lexer/empty-pair? (at)))
+                                (do (.delete buffer 1)
+                                    (.backspace buffer 1)
+                                    true)
+                                (as-before))))
+              (doseq [keymap [LineReader/EMACS LineReader/VIINS]
+                      [name keys] {"neorepl-insert-pair" ["(" "[" "{" "\""]
+                                   "neorepl-close-pair" [")" "]" "}"]
+                                   "neorepl-delete-pair" [(KeyMap/del) "\b"]}
+                      key keys]
+                (.bind ^KeyMap (.get (.getKeyMaps reader) keymap) (Reference. name) ^CharSequence key)))
             (let [styles (into {} (for [style menu-styles] [style (.getVariable reader style)]))]
               (color-menu reader (:color @settings) styles)
               (add-watch settings ::color (fn [_ _ _ new]
