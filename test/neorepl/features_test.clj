@@ -480,6 +480,17 @@
                (select-keys names ["map" "when" "String" "UUID" "*ns*" "limit" "twice" "unless" "nope"])))
         (is (= ["str"] (keys aliases)))
         (is (= {"join" :function} (select-keys (aliases "str") ["join" "nope"]))))
+      (testing "and what's up with them: deprecated, traced, or stopped in by the debugger"
+        (nrepl/request client {:op "eval" :code (str "(ns neorepl.states (:require [neorepl.kinds :as k]))"
+                                                     "(defn ^:deprecated old [] 1) (defn ^:orchard.trace/traced seen [] 1)"
+                                                     "(defn ^:cider/instrumented ^:deprecated stopped [] 1) (defn fine [] 1)"
+                                                     "(alter-meta! #'neorepl.kinds/twice assoc :deprecated \"1.1\")")})
+        (let [{:keys [names aliases states]} (features/symbol-kinds client "neorepl.states" {})]
+          (is (= {"old" :function "fine" :function} (select-keys names ["old" "fine"])))
+          (is (= {"old" :deprecated "seen" :traced "stopped" :breakpoint}
+                 (select-keys (:names states) ["old" "seen" "stopped" "fine" "map"])))
+          (is (= {"twice" :function} (select-keys (aliases "k") ["twice"])))
+          (is (= {"k" {"twice" :deprecated}} (:aliases states)))))
       (testing "none without the namespace"
         (is (nil? (features/symbol-kinds client "no.such.ns" {})))))))
 

@@ -12,6 +12,7 @@
     "italic underline #FFFFFF" {:fg [:rgb 0xffffff] :italic true :underline true}
     "faint" {:faint true}
     "inverse" {:inverse true}
+    "strikethrough red" {:fg [:ansi 1] :strikethrough true}
     "default" {}
     "" {})
   (testing "what's no style"
@@ -41,5 +42,5 @@
   (is (empty? (theme/problems {:string "green" :macro "bold #89b4fa"})))
   (is (= ["takes a map of styles, like {:string \"green\"}"] (theme/problems [:string "green"])))
   (let [[unknown wrong] (theme/problems {:strings "green" :macro "blueish"})]
-    (is (re-find #"^has :strings, which is no style: they're char, class, " unknown))
+    (is (re-find #"^has :strings, which is no style: they're breakpoint, char, class, " unknown))
     (is (= "has \"blueish\" for :macro, which takes a style like \"bold blue\" or \"#89b4fa\"" wrong))))

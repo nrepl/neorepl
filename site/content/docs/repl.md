@@ -132,8 +132,10 @@ function on` (or `off`) changes one while the REPL runs:
 
 | Feature | What it colors | Starts |
 |---|---|---|
+| `breakpoint` | functions the debugger stops in | on |
 | `class` | symbols that name classes | on |
 | `definition` | the name after `def`, `defn` and the like | on |
+| `deprecated` | deprecated vars, struck through | on |
 | `docstring` | docstrings, apart from other strings | on |
 | `dynamic` | `*earmuffed*` names, as vars | on |
 | `escape` | escapes like `\n` in strings and regexes | on |
@@ -141,6 +143,7 @@ function on` (or `off`) changes one while the REPL runs:
 | `interop` | Java's methods and classes, as in `.trim`, `Foo.` and `Math/PI` | on |
 | `local` | the names the input binds, like parameters | off |
 | `macro` | symbols that name macros | on |
+| `traced` | functions that are traced | on |
 | `type-hint` | type hints, as classes | on |
 | `var` | symbols that name other vars | off |
 
@@ -153,7 +156,10 @@ the ones you'd like to change:
 
 `class`, `function`, `macro` and `var` go by what a symbol names where the
 REPL is, the way CIDER's dynamic font-locking does it, which takes asking
-the server. The `semantic` setting turns all of those off at once.
+the server. So do `breakpoint`, `traced` and `deprecated`, which show what's
+up with a var instead of its kind: underlined after `,trace` or `,break`,
+and struck through when its metadata says it's deprecated. The `semantic`
+setting turns all of those off at once.
 Functions and vars are off by default, since together they're about a third
 of the symbols in most code. A name you bind yourself in what you're typing
 (e.g. a parameter called `name`, or `type` in a `let`) is a local and stays
@@ -161,7 +167,7 @@ plain, and so does a qualified name without an alias, like
 `clojure.string/join`. neorepl asks the server what the names mean after
 each evaluation, so something you've just defined gets its color at the
 next prompt. This works on Clojure, babashka and Basilisp. In ClojureScript
-and on nbb those four stay plain, and the rest work everywhere, as they only
+and on nbb the features that ask the server show nothing, and the rest work everywhere, as they only
 go by the code's shape.
 
 What your code prints to stdout has a color of its own (cyan with the
@@ -194,7 +200,7 @@ out with `,set delimiters rainbow`.
 
 A style is a color, one of the terminal's by name (e.g. `blue` or
 `bright-blue`) or any as `#rrggbb`, with `bold`, `faint`, `italic`,
-`underline` or `inverse` next to it if you like. A terminal without that
+`underline`, `inverse` or `strikethrough` next to it if you like. A terminal without that
 many colors gets the nearest it has. Here are the styles:
 
 | Style | What gets it |
@@ -205,6 +211,7 @@ many colors gets the nearest it has. Here are the styles:
 | `number`, `constant` | numbers, and `nil`, `true` and `false` |
 | `special` | special forms, and the macros that read like them |
 | `macro`, `function`, `var`, `class` | symbols, by what they name |
+| `breakpoint`, `traced`, `deprecated` | symbols, by what's up with what they name |
 | `definition` | the name after `def`, `defn` and the like |
 | `docstring`, `escape` | docstrings, and escapes in strings and regexes |
 | `method`, `local` | Java's methods, and the names the input binds |

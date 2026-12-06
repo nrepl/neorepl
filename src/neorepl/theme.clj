@@ -8,11 +8,12 @@
   {"black" 0 "red" 1 "green" 2 "yellow" 3 "blue" 4 "magenta" 5 "cyan" 6 "white" 7})
 
 (def ^:private attributes
-  {"bold" :bold "faint" :faint "italic" :italic "underline" :underline "inverse" :inverse})
+  {"bold" :bold "faint" :faint "italic" :italic "underline" :underline "inverse" :inverse
+   "strikethrough" :strikethrough})
 
 (defn parse-style
   "The style text describes, words with spaces between them: attributes,
-  bold, faint, italic, underline and inverse, and a color, one of the
+  bold, faint, italic, underline, inverse and strikethrough, and a color, one of the
   terminal's own by name, like blue or bright-blue, or any as #rrggbb.
   default is the terminal's color, which no color is too. It's a map of
   the attributes it has, and its color as :fg, [:ansi n] or [:rgb n], or nil
@@ -56,6 +57,10 @@
    :function "blue"
    :var "bright-magenta"
    :class "yellow"
+   ;; What's up with a var, which shows rather than what kind it is.
+   :deprecated "strikethrough"
+   :traced "underline"
+   :breakpoint "underline red"
    ;; The name a def of some sort gives what it defines.
    :definition "blue"
    :docstring "italic green"
@@ -103,6 +108,7 @@
    :special (str "bold " special) :command (str "bold " special)
    :macro macro :function function :var var :class class :definition function
    :docstring (str "italic " string) :escape number :method function
+   :breakpoint (str "underline " err)
    :reader-macro reader :macro-char reader
    :out out :err err :success success
    :delimiter-dim comment

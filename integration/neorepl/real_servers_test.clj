@@ -315,7 +315,15 @@
          (let [{:keys [names aliases]} (features/symbol-kinds client "demo.core" {})]
            (is (= {"greet" :function "boom" :function "when" :macro "map" :function "String" :class "*ns*" :var}
                   (select-keys names ["greet" "boom" "when" "map" "String" "*ns*" "nope"])))
-           (is (map? aliases))))))))
+           (is (map? aliases)))
+         (testing "and what's up with them, a traced one where the server traces"
+           (when (zero? (:status (run server "trace" "demo.core/greet")))
+             (is (= {"greet" :traced}
+                    (select-keys (get-in (features/symbol-kinds client "demo.core" {}) [:states :names]) ["greet" "boom"])))
+             (run server "untrace" "demo.core/greet")
+             ;; What's left is clojure.core's deprecated vars, like replicate.
+             (is (= {"replicate" :deprecated}
+                    (select-keys (get-in (features/symbol-kinds client "demo.core" {}) [:states :names]) ["greet" "replicate"]))))))))))
 
 (deftest specs-test
   ;; What the spec browser shows: the list from cider-nrepl's spec-list,
