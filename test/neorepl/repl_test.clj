@@ -908,6 +908,11 @@
       (is (= {"old" :deprecated} (marks #{:deprecated} "(old (f))")))
       (testing "but not a local's"
         (is (= {} (marks #{:deprecated} "(fn [old] old)"))))
+      (testing "winning over what a token's shape says, as with an alias that looks like a class"
+        (let [styles (#'editor/theme-styles "terminal" nil {:features #{:interop :dynamic :function :traced}})
+              named {0 :function 7 :traced}
+              lexed (lexer/lex "S/join *seen* Math/PI")]
+          (is (= {0 :function 7 :traced 14 [[0 4 :class]]} (#'editor/marks styles lexed named)))))
       (is (= "\u001b[9mx\u001b[0m"
              (.toAnsi (AttributedString. "x" ^AttributedStyle (:deprecated (#'editor/theme-styles "terminal" nil))))))))
   (testing "what the code's shape says"
@@ -969,6 +974,18 @@
              (is (re-find #"\u001b\[95[;0-9]*m\*ns\*" out))
              (is (not (re-find #"\u001b\[34[;0-9]*mname" out)))
              (is (not (str/includes? out "\u001b[34;1mand")))))))
+      (testing "in the code a command prints too, but not in a value, which is data"
+        (let [out (:out (call-with-repl {:color true}
+                          (fn [type screen]
+                            (type "(quote String)")
+                            ;; For the server's answer on what the names mean.
+                            (Thread/sleep 500)
+                            (type "\r")
+                            (screen #"\nString\nuser=> $")
+                            (type ",macroexpand (when true String)\r")
+                            (screen #"\(do String\)\)\nuser=> $"))))]
+          (is (re-find #"do\u001b\[[0-9;]*m \u001b\[33[;0-9]*mString" out))
+          (is (not (re-find #"\n\u001b\[33[;0-9]*mString" out)))))
       (testing "not with the setting off"
         (is (not (str/includes? (typed {:semantic false} "(and 1 String)") "\u001b[34;1mand"))))))
   (testing "eldoc going, and coming back, with C-x C-h"

@@ -876,7 +876,7 @@
                   (some-> (follow-ups name) (apply [state found]))
                   (cond
                     none (out none)
-                    code? {:value text}
+                    code? {:value text :code? true}
                     (:pieces command) (assoc (out text) :pieces (conj ((:pieces command) found) ["\n"]))
                     :else (out text))))
               (catch InterruptedException _
@@ -1386,7 +1386,7 @@
         ;; stdout and stderr share the terminal, so each gets lines of its own.
         switch-to #(when-not (= % (first (reset-vals! stream %)))
                      (editor/fresh-line editor))]
-    (fn [{:keys [out err value id pieces]}]
+    (fn [{:keys [out err value id pieces code?]}]
       (when out
         (switch-to :out)
         (cond
@@ -1400,7 +1400,9 @@
         (editor/print-text editor :err err))
       (when value
         (editor/fresh-line editor)
-        (editor/print-code editor (str value "\n"))))))
+        ;; A command's code, like a function's source, with its symbols
+        ;; as what they name, which a value's aren't.
+        (editor/print-code editor (str value "\n") (boolean code?))))))
 
 (defn- banner [{:keys [address versions]}]
   (let [{:keys [babashka clojure]} versions]
@@ -1477,17 +1479,20 @@
                           not-empty
                           (render/apropos-text width))))
      ;; What's there of it, with the rest on its way, as with eldoc.
-     :kinds (fn [refresh]
-              (when-let [place @ctx]
-                (let [ask #(let [found (try
-                                         (features/symbol-kinds client (:ns place) {:timeout-ms 2000})
-                                         (catch Exception _ nil))]
-                             (when found
-                               (refresh))
-                             found)
-                      asking (force (swap! kinds #(or % (delay (future (ask))))))]
-                  (when (realized? asking)
-                    @asking))))
+     ;; Or waiting for it, for so many milliseconds, for what's printed
+     ;; once and can't be shown again.
+     :kinds (fn kinds-now
+              ([refresh] (kinds-now refresh 0))
+              ([refresh wait-ms]
+               (when-let [place @ctx]
+                 (let [ask #(let [found (try
+                                          (features/symbol-kinds client (:ns place) {:timeout-ms 2000})
+                                          (catch Exception _ nil))]
+                              (when found
+                                (refresh))
+                              found)
+                       asking (force (swap! kinds #(or % (delay (future (ask))))))]
+                   (deref asking wait-ms nil)))))
      :in-ns (fn [place]
               (reset! ctx place)
               (reset! found {})
