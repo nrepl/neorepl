@@ -1213,7 +1213,7 @@
                             (screen #"\nuser=> $")))))]
       (testing "macros and classes"
         (let [out (typed {} "(and (str 1) String)")]
-          (is (str/includes? out "\u001b[34;1mand"))
+          (is (re-find #"\u001b\[[;0-9]*34;1mand" out))
           (is (re-find #"\u001b\[33[;0-9]*mString" out))
           (testing "functions only when the config says"
             (is (not (re-find #"\u001b\[34[;0-9]*mstr" out))))))
@@ -1225,7 +1225,7 @@
              (is (re-find #"\u001b\[34[;0-9]*mstr" out))
              (is (re-find #"\u001b\[95[;0-9]*m\*ns\*" out))
              (is (not (re-find #"\u001b\[34[;0-9]*mname" out)))
-             (is (not (str/includes? out "\u001b[34;1mand")))))))
+             (is (not (re-find #"\u001b\[[;0-9]*34;1mand" out)))))))
       (testing "the ones that name nothing, when the config asks, but not a command's words"
         (call-with-temp-dir
          (fn [dir]
@@ -1247,7 +1247,7 @@
           (is (re-find #"do\u001b\[[0-9;]*m \u001b\[33[;0-9]*mString" out))
           (is (not (re-find #"\n\u001b\[33[;0-9]*mString" out)))))
       (testing "not with the setting off"
-        (is (not (str/includes? (typed {:semantic false} "(and 1 String)") "\u001b[34;1mand"))))))
+        (is (not (re-find #"\u001b\[[;0-9]*34;1mand" (typed {:semantic false} "(and 1 String)")))))))
   (testing "eldoc going, and coming back, with C-x C-h"
     (call-with-repl {:eldoc true}
       (fn [type screen]
