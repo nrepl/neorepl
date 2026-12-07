@@ -126,6 +126,16 @@
       (limits k) (cli/parse-count text)
       (#{"on" "true"} text) true)))
 
+(defn values
+  "What the setting called k can be set to by name, for completing it: its
+  choices, on and off, or for a number, only off. Nil for what's no
+  setting."
+  [k]
+  (cond
+    (choices k) (choices k)
+    (limits k) ["off"]
+    (contains? defaults k) ["on" "off"]))
+
 (defn takes
   "What the setting called k takes, in words."
   [k]

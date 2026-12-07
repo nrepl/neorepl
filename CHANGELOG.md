@@ -17,6 +17,7 @@
 - [#117](https://github.com/nrepl/neorepl/pull/117): C-M-f, C-M-b, C-M-u and C-M-d move forward, backward, up and down by form in the REPL, and C-M-k kills the form after the cursor.
 - [#118](https://github.com/nrepl/neorepl/pull/118): With the `autopair` setting on, the REPL closes parentheses, brackets, braces and quotes as they're typed, steps over a closer that's there and deletes an empty pair whole.
 - [#120](https://github.com/nrepl/neorepl/pull/120): The REPL has paredit's slurp and barf, on `C-x )` and `C-x }`, splice on M-s, raise on M-r and wrap on M-(.
+- [#121](https://github.com/nrepl/neorepl/pull/121): TAB completes the REPL's commands, and what `,set` and `,highlight` take, a command's argument and what it does show under the input as it's typed, and `,keys` lists the keys neorepl adds to the line editor.
 
 ### Changes
 

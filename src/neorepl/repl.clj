@@ -73,7 +73,7 @@
                      (.interrupt thread)
                      thread))}))
 
-(declare edit enter-ns switch-session inspect inspect-tapped run-tests browse-error autoreload change-setting change-highlighting
+(declare out edit enter-ns switch-session inspect inspect-tapped run-tests browse-error autoreload change-setting change-highlighting
          browse-specs fix break break-at breaks unbreak unbreak-at debug)
 
 (def ^:private parked-wait
@@ -134,10 +134,23 @@
             :run #(autoreload %1 %2)}
            {:name "set" :arg "NAME [on|off|N]" :optional? true
             :help "List the settings, or set NAME, or toggle it"
-            :run #(change-setting %1 %2)}
+            :run #(change-setting %1 %2)
+            :complete (fn [[k & more]]
+                        (if more
+                          (map vector (settings/values (keyword k)))
+                          (map (juxt (comp name :name) :help) settings/all)))}
            {:name "highlight" :arg "NAME [on|off]" :optional? true
             :help "List what gets highlighted, or turn NAME on or off"
-            :run #(change-highlighting %1 %2)}
+            :run #(change-highlighting %1 %2)
+            :complete (fn [[_ & more]]
+                        (if more
+                          [["on"] ["off"]]
+                          (map (juxt (comp name :name) :help) settings/highlight-features)))}
+           {:name "keys" :help "List the keys the REPL adds to the line editor's"
+            :run (fn [{:keys [bindings]} _]
+                   (out (if bindings
+                          (render/keys-text (bindings))
+                          "Keys take a terminal, where the line editor is")))}
            {:name "help" :help "List the commands"}
            {:name "quit" :help "Leave the REPL"}]))
 
@@ -156,6 +169,34 @@
                        [rest]
                        (str/split rest #"\n" 2))]
       [name (not-empty (str/trim arg)) (when-not (str/blank? more) more)])))
+
+(defn- command-completions
+  "What completes the word at the cursor in text when it's in a command:
+  the commands whose names start with what's there of one, with what they
+  do, or what the command's :complete gives for its argument's words so
+  far, the last being the one to complete, as [name] or [name help], like
+  the settings ,set takes. Nil when it's not in a command, or in one that
+  takes code or a symbol, for code's completions."
+  [text cursor]
+  (when-let [[_ name arg] (re-matches #"\s*,([a-z-]*)(?:[ \t]+(.*))?" (subs text 0 cursor))]
+    (let [words (some-> arg (str/split #"[ \t]+" -1))
+          complete (if arg
+                     (:complete (command name))
+                     (constantly (map (juxt :name :help) commands)))]
+      (when complete
+        (for [[candidate help] (complete words)
+              :when (str/starts-with? candidate (or (last words) name))]
+          (cond-> {:candidate candidate} help (assoc :type help)))))))
+
+(defn- command-eldoc
+  "What to show under input that's a command: the command with its
+  argument, and what it does, as pieces, the way render/eldoc-line has
+  them. Nil for what's no command."
+  [input]
+  (when-let [{:keys [name arg help]} (some-> (command-call input) first command)]
+    (-> [[(str "," name)]]
+        (cond-> arg (conj [" "] [arg :eldoc-arg]))
+        (conj [(str "  " help) :eldoc-faint]))))
 
 (defn- incomplete?
   "Whether input needs more lines: code whose forms aren't done yet, or a
@@ -1464,10 +1505,17 @@
         subject #(or (symbol-at %1 %2) (:text (token-at lexer/enclosing-op %1 %2)))
         ;; Asked for with a key, so worth waiting longer for.
         asked {:timeout-ms 5000}]
-    {:complete #(features/complete client % @ctx {:timeout-ms 2000})
+    {:complete (fn [prefix text cursor]
+                 (or (command-completions text cursor)
+                     ;; Everything would be too much.
+                     (when (seq prefix)
+                       (features/complete client prefix @ctx {:timeout-ms 2000}))))
      :eldoc (fn [text cursor refresh]
-              (when-let [{:keys [op] :as call} (lexer/call-at (lexer/lex text) cursor)]
-                (some-> (info-later op refresh) (render/eldoc-line call))))
+              ;; The call the cursor's in first, which can be in the code
+              ;; a command takes.
+              (or (when-let [{:keys [op] :as call} (lexer/call-at (lexer/lex text) cursor)]
+                    (some-> (info-later op refresh) (render/eldoc-line call)))
+                  (command-eldoc text)))
      :doc (fn [text cursor _]
             (some-> (subject text cursor) info render/doc-text))
      :source (fn [text cursor _]
@@ -1532,6 +1580,7 @@
                      :print-message (line-printer editor :notice)
                      :suspended #(editor/suspended editor %)
                      :quietly #(editor/quietly editor %)
+                     :bindings #(editor/bindings editor)
                      :browse (partial browser/browse editor)))))
 
 (defn- history-file

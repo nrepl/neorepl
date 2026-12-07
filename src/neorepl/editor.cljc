@@ -393,16 +393,15 @@
   (not-empty (str/join ", " (remove nil? [type (when-not (re-find #"./" candidate) ns)]))))
 
 (defn- completer
-  "Completes the word at the cursor with what (complete prefix) returns:
-  maps with the :candidate and maybe its :type and :ns."
+  "Completes the word at the cursor with what (complete prefix line cursor)
+  returns, line being all of the input: maps with the :candidate and maybe
+  its :type and :ns."
   [complete]
   (reify Completer
     (complete [_ _ line candidates]
-      (let [prefix (.word ^ParsedLine line)]
-        ;; Everything would be too much.
-        (when (seq prefix)
-          (doseq [{:keys [candidate] :as completion} (complete prefix)]
-            (.add ^List candidates (Candidate. candidate candidate nil (description completion) nil nil false))))))))
+      (doseq [{:keys [candidate] :as completion} (let [line ^ParsedLine line]
+                                                   (complete (.word line) (.line line) (.cursor line)))]
+        (.add ^List candidates (Candidate. candidate candidate nil (description completion) nil nil false))))))
 
 (defn- puts [^Terminal terminal capability]
   (.puts terminal capability (object-array 0)))
@@ -528,7 +527,8 @@
                    keyword, which returns what to say about it
     :incomplete?   (incomplete? text) for whether Enter goes on to another
                    line (lexer/incomplete? by default)
-    :complete      (complete prefix) for the completions of prefix, as
+    :complete      (complete prefix text cursor) for the completions of
+                   prefix, the word before the cursor in text, as
                    features/complete has them
     :eldoc         (eldoc text cursor refresh) for what to show under
                    the input while typing, like the arglists of the
@@ -768,6 +768,17 @@
                            #(do (.printAbove reader (AttributedString. ^CharSequence (toggle setting) (style (styles) :notice)))
                                 true)))
             editor))))))
+
+(defn bindings
+  "The keys neorepl's widgets are on in the keymap the editor reads with,
+  the inputrc's too, as [keys widget] pairs: the characters the keys send,
+  and the widget's name."
+  [{:keys [^LineReader reader]}]
+  (vec (for [[keys bound] (.getBoundKeys ^KeyMap (.get (.getKeyMaps reader) LineReader/MAIN))
+             :when (instance? Reference bound)
+             :let [widget (.name ^Reference bound)]
+             :when (str/starts-with? widget "neorepl-")]
+         [keys widget])))
 
 (defn close [{:keys [^Terminal terminal]}]
   (.close terminal))

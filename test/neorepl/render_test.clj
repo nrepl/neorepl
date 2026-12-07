@@ -262,6 +262,25 @@
     {:phase "throw" :name "my.app/g" :depth 1 :error "clojure.lang.ExceptionInfo: Boom"}
     "│ └─✗ clojure.lang.ExceptionInfo: Boom"))
 
+(deftest keys-text-test
+  (testing "keys the way Emacs writes them"
+    (are [keys name] (= name (render/key-name keys))
+      "\u0018\u0004" "C-x C-d"
+      "\u0018\r" "C-x Enter"
+      "\u001b\u0006" "C-M-f"
+      "\u001bs" "M-s"
+      "\u001b(" "M-("
+      "\u0018)" "C-x )"
+      "\t" "TAB"
+      "\u001b" "ESC"))
+  (testing "a line for each widget that's on a key, with all its keys, in the order they're told about"
+    (is (= (str "C-x C-d     Show the documentation of what's at the cursor\n"
+                "C-M-f, M-]  Move forward over a form\n"
+                "C-x C-p     Turn the pretty setting on or off")
+           (render/keys-text [["\u001b]" "neorepl-forward-sexp"] ["\u0018\u0010" "neorepl-toggle-pretty"]
+                              ["(" "neorepl-insert-pair"] ["\u001b\u0006" "neorepl-forward-sexp"]
+                              ["\u0018\u0004" "neorepl-doc"]])))))
+
 (deftest settings-text-test
   (is (= (str "autopair       off       Close parentheses, brackets, braces and quotes as they're typed\n"
               "autoreload     off       Reload what changed before each evaluation\n"

@@ -263,6 +263,56 @@
         (type "[\"😀\" (inc 1)]\u001b\u0002\u001b\u0004\u001b\u0006 7\r")
         (is (screen #"\n\[\"😀\" 7 2\]\nuser=> $"))))))
 
+(deftest command-help-test
+  (testing "TAB completes a command's name, and what ,set and ,highlight take"
+    (call-with-repl {}
+      (fn [type screen]
+        (type ",hel\t\r")
+        (is (screen #"\n,help +List the commands\n"))
+        (type ",set delim\t rain\t\r")
+        (is (screen #"\ndelimiters rainbow\nuser=> $"))
+        (type ",highlight loc\t of\t\r")
+        (is (screen #"user=> ,highlight local off\n"))
+        (testing "but a symbol where a command takes one"
+          (type ",doc mapca\t\r")
+          (is (screen #"\nclojure\.core/mapcat\n"))))))
+  (testing "the candidates being what's left of the names, with what they do"
+    (let [completions #'repl/command-completions]
+      (is (= [{:candidate "help" :type "List the commands"}] (completions ",hel" 4)))
+      (is (some #{"doc"} (map :candidate (completions "," 1))))
+      (is (= ["delimiters"] (map :candidate (completions ",set de" 7))))
+      (is (= ["dim"] (map :candidate (completions ",set delimiters d" 17))))
+      (is (= ["on" "off"] (map :candidate (completions ",set eldoc " 11))))
+      (is (= ["off"] (map :candidate (completions ",set print-length " 18))))
+      (is (= ["on" "off"] (map :candidate (completions ",highlight macro " 17))))
+      (testing "going by what's before the cursor"
+        (is (= ["help"] (map :candidate (completions ",help" 3)))))
+      (testing "and none of them in code, or in a command's other arguments"
+        (is (nil? (completions "(map" 4)))
+        (is (nil? (completions ",doc ma" 7))))))
+  (testing "eldoc shows what the command typed takes and does"
+    (call-with-repl {:eldoc true}
+      (fn [type screen]
+        (type ",doc ")
+        (is (screen #"user=> ,doc ?\n,doc SYM  Show the documentation"))
+        (type "\u0003")
+        (testing "and the arglists of a call in the code one takes"
+          (type ",inspect (mapcat ")
+          (is (screen #"mapcat: \(\[f\] \[f & colls\]\)"))
+          (type "\u0003")))))
+  (testing ",keys lists the keys neorepl's widgets are on"
+    (call-with-repl {}
+      (fn [type screen]
+        (type ",keys\r")
+        (is (screen #"\nC-x C-d +Show the documentation of what's at the cursor\n"))
+        (is (screen #"\nC-M-f +Move forward over a form\n"))
+        (is (screen #"\nC-x \) +Slurp the next form into the list the cursor's in\n")))))
+  (testing "which takes a terminal"
+    (is (str/includes? (with-out-str
+                         (with-in-str ",keys\n"
+                           (main/run ["repl" "-p" (str *port*)] {})))
+                       "Keys take a terminal, where the line editor is"))))
+
 (deftest paredit-test
   (call-with-repl {}
     (fn [type screen]

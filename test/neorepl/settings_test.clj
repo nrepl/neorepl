@@ -87,6 +87,13 @@
     :theme "on" nil
     :theme "nope" nil))
 
+(deftest values-test
+  (are [k values] (= values (settings/values k))
+    :eldoc ["on" "off"]
+    :print-length ["off"]
+    :delimiters ["dim" "plain" "rainbow"]
+    :nope nil))
+
 (deftest toggles-test
   (testing "the settings on or off, but for autoreload"
     (is (= [:autopair :color :eldoc :hints :outcome :pretty :quiet :semantic :server-output :taps :tooling] (map :name settings/toggles)))))

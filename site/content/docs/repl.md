@@ -22,7 +22,11 @@ cider-nrepl 0.64 or later, and `,tap` opens the last one in the inspector.
 
 TAB completes, and the arglists of the function you're calling show up under
 the input, with the parameter the argument at the cursor goes into in bold,
-and a macro's, like `defn`'s, matched by their shape. C-x C-d shows the
+and a macro's, like `defn`'s, matched by their shape. Commands work the same
+way: TAB completes their names, and the settings and features `,set` and
+`,highlight` take, and while you type one you see its argument and what it
+does under the input. `,keys` lists the keys below with what they do, as
+they're bound right now, so it shows what your inputrc changed too. C-x C-d shows the
 documentation of what's at the cursor, C-x C-s its source and C-x C-a the
 vars whose names have it in them. C-x C-e opens what you've typed in your
 `$EDITOR`, as it does in bash, and brings back what you save, and C-x Enter
