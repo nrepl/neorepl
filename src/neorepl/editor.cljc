@@ -266,6 +266,18 @@
     (= :close (:type at)) {(:start at) :err}
     :else {}))
 
+(defn- occurrence-marks
+  "The marks for styled that show where else the symbol at the cursor is
+  in the lexed code, the one it's in or right after: each of the others
+  an :occurrence. Nothing for a symbol that's there once."
+  [{:keys [^String text tokens]} cursor]
+  (let [word #(subs text (:start %) (:end %))]
+    (if-let [at (some #(when (and (= :symbol (:type %)) (<= (:start %) cursor (:end %))) %) tokens)]
+      (into {} (for [token tokens
+                     :when (and (= :symbol (:type token)) (not= token at) (= (word at) (word token)))]
+                 [(:start token) :occurrence]))
+      {})))
+
 (defn- parsed-line
   "A ParsedLine for line whose word, the one completion completes, is what's
   before the cursor of the symbol or keyword it's in. It's a
@@ -426,6 +438,8 @@
                                                                            ;; A command's words are no symbols.
                                                                            (when-not (re-find #"^\s*," buffer)
                                                                              cursor)))
+                                                 (when (and reading? (:occurrences (:features styles)))
+                                                   (occurrence-marks lexed cursor))
                                                  (when reading?
                                                    (delimiter-marks (lexer/delimiter-match lexed cursor))))))
             (and reading? @right) (with-right-prompt (:right-prompt @right) (:prompt-width @right)

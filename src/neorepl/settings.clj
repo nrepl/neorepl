@@ -77,6 +77,8 @@
     :help "The names the input binds, like parameters"}
    {:name :macro :default true :semantic? true
     :help "Symbols that name macros"}
+   {:name :occurrences :default false
+    :help "Where else the symbol at the cursor is in the input"}
    {:name :traced :default true :semantic? true
     :help "Functions that are traced"}
    {:name :type-hint :default true

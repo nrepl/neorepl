@@ -197,6 +197,7 @@ function on` (or `off`) changes one while the REPL runs:
 | `interop` | Java's methods and classes, as in `.trim`, `Foo.` and `Math/PI` | on |
 | `local` | the names the input binds, like parameters | off |
 | `macro` | symbols that name macros | on |
+| `occurrences` | where else the symbol at the cursor is in the input | off |
 | `traced` | functions that are traced | on |
 | `type-hint` | type hints, as classes | on |
 | `unresolved` | symbols that name nothing where the REPL is | off |
@@ -215,6 +216,10 @@ the server. So do `breakpoint`, `traced` and `deprecated`, which show what's
 up with a var instead of its kind: underlined after `,trace` or `,break`,
 and struck through when its metadata says it's deprecated. The `semantic`
 setting turns all of those off at once.
+
+`occurrences` shows where else the symbol at the cursor is in what you've
+typed, bold and underlined, which helps follow a local through a longer
+form. It's off by default.
 
 `unresolved` goes by the same names to show the symbols that aren't any of
 them, which is a typo more often than not: `(mapp inc xs)` has `mapp` in
@@ -277,6 +282,7 @@ many colors gets the nearest it has. Here are the styles:
 | `macro`, `function`, `var`, `class` | symbols, by what they name |
 | `breakpoint`, `traced`, `deprecated` | symbols, by what's up with what they name |
 | `unresolved` | symbols that name nothing |
+| `occurrence` | the other places the symbol at the cursor is in the input |
 | `definition` | the name after `def`, `defn` and the like |
 | `docstring`, `escape` | docstrings, and escapes in strings and regexes |
 | `method`, `local` | Java's methods, and the names the input binds |

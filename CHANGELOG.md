@@ -22,6 +22,7 @@
 - [#124](https://github.com/nrepl/neorepl/pull/124): The `unresolved` highlight feature, off by default, shows the symbols that name nothing where the REPL is, like a typo, before the input's evaluated.
 - [#125](https://github.com/nrepl/neorepl/pull/125): The REPL has paredit's backward slurp and barf, on `C-x (` and `C-x {`, split on M-S, join on M-J and transpose on C-M-t, with keys in vi's command mode too.
 - [#126](https://github.com/nrepl/neorepl/pull/126): `,keys` lists the line editor's own keys worth knowing after neorepl's, like the ones that complete, search the history, undo and yank.
+- [#127](https://github.com/nrepl/neorepl/pull/127): The `occurrences` highlight feature, off by default, shows where else the symbol at the cursor is in the input.
 
 ### Changes
 
