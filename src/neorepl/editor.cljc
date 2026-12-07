@@ -72,7 +72,54 @@
 (def ^:private semantic-features
   "The highlight features that go by what a symbol names: the kinds of
   thing it can be, and what can be up with it."
-  #{:class :macro :function :var :breakpoint :traced :deprecated})
+  #{:class :macro :function :var :breakpoint :traced :deprecated :unresolved})
+
+(def ^:private naming
+  "The heads of the forms unresolved leaves alone, whose symbols are names
+  being given, or methods', which no namespace maps."
+  #{"ns" "." ".." "reify" "proxy" "defprotocol" "definterface" "deftype" "defrecord" "extend-type"
+    "extend-protocol" "extend" "gen-class" "gen-interface" "memfn"})
+
+(defn- unresolved
+  "Where the symbols of the lexed code start that name nothing where the
+  code's read, a set, kinds being what the names mean there and locals the
+  names the code binds: a name the namespace doesn't map, or one an alias
+  it has doesn't lead to. It only says so where it can tell, which leaves
+  out what has a dot in it, like a class or a method, what's after a
+  namespace that's no alias, what the code defines itself, what's quoted
+  or in an ns form, what's in a form that names methods, like reify's or
+  a protocol's, and the symbol the cursor's in, which is still being
+  typed. Nothing at all when the namespace maps no names, as far as kinds
+  knows, which is a server that didn't say. A macro that binds names of
+  its own gets them marked."
+  [{:keys [^String text tokens] :as lexed} {:keys [names aliases]} locals cursor]
+  (let [word #(subs text (:start %) (:end %))
+        defines (lexer/definitions lexed)
+        ;; With the constructors a record or a type of that name has.
+        defined (into #{} (comp (filter #(defines (:start %))) (map word) (mapcat (juxt identity #(str "->" %) #(str "map->" %))))
+                      tokens)
+        ;; What's quoted, and the forms where symbols are names to be,
+        ;; or methods'.
+        apart (keep (fn [[{:keys [type start] :as token} after]]
+                      (when (or (and (= :macro-char type) (#{"'" "`"} (word token)))
+                                (and (= :open type) (= :symbol (:type after)) (naming (word after))))
+                        [start (or (lexer/forward lexed start) (count text))]))
+                    (partition 2 1 (concat tokens [nil])))]
+    (into #{}
+          (keep (fn [{:keys [type start end] :as token}]
+                  (when (and (= :symbol type)
+                             (seq names)
+                             (not (<= start cursor end))
+                             (not-any? (fn [[from to]] (< from start to)) apart))
+                    (let [^String name (word token)
+                          slash (.indexOf name "/")]
+                      (when (if (pos? slash)
+                              (when-let [public (get aliases (subs name 0 slash))]
+                                (not (contains? public (subs name (inc slash)))))
+                              (not (or (contains? names name) (specials name) (locals name) (defined name)
+                                       (re-find #"^[%&.]|\." name))))
+                        start)))))
+          tokens)))
 
 (defn- semantic-marks
   "The marks for styled that show what the symbols of the lexed code name,
@@ -80,9 +127,13 @@
   the code's read, as features/symbol-kinds has it, and what's up with one,
   like its being traced, shows rather than its kind. The names the code
   binds itself, as lexer/locals finds them, are locals, whatever else
-  they'd name, and the ones specials has stay special."
-  [{:keys [^String text tokens] :as lexed} {:keys [states] :as kinds} wanted]
+  they'd name, and the ones specials has stay special. With a cursor, and
+  :unresolved wanted, the ones unresolved finds are that."
+  [{:keys [^String text tokens] :as lexed} {:keys [states] :as kinds} wanted cursor]
   (let [locals (delay (lexer/locals lexed))
+        nothing (if (and cursor (wanted :unresolved))
+                  (unresolved lexed kinds @locals cursor)
+                  #{})
         named (fn [{:keys [names aliases]} ^String token]
                 (let [slash (.indexOf token "/")]
                   (if (pos? slash)
@@ -95,7 +146,8 @@
                   (when (= :symbol type)
                     (let [token (subs text start end)]
                       (when-not (specials token)
-                        (when-let [kind (or (wanted (named states token)) (wanted (named kinds token)))]
+                        (when-let [kind (or (wanted (named states token)) (wanted (named kinds token))
+                                            (when (nothing start) :unresolved))]
                           [start kind]))))))
           tokens)))
 
@@ -141,11 +193,13 @@
 (defn- named-marks
   "semantic-marks for the lexed code, for the features of styles that go by
   what a symbol names, with what (kinds refresh) says the names mean where
-  the REPL is: nothing while that's not known, or without such features."
-  [styles lexed kinds refresh]
+  the REPL is: nothing while that's not known, or without such features.
+  The cursor is where the input's is, and nil for code that's none, which
+  can be from anywhere, so what's unresolved in it isn't said."
+  [styles lexed kinds refresh cursor]
   (when-let [wanted (and kinds (seq (filter semantic-features (:features styles))))]
     (when-let [found (kinds refresh)]
-      (semantic-marks lexed found (set wanted)))))
+      (semantic-marks lexed found (set wanted) cursor))))
 
 (defn- shape-marks
   "The marks for styled that go by the shape of a token alone in the lexed
@@ -368,7 +422,10 @@
                           (eldoc-string styles pieces (dec (.getWidth (.getTerminal reader)))))))
           (cond-> (command-styled styles commands buffer
                                   (styled styles lexed
-                                          (merge (marks styles lexed (named-marks styles lexed kinds #(redisplay reader)))
+                                          (merge (marks styles lexed (named-marks styles lexed kinds #(redisplay reader)
+                                                                           ;; A command's words are no symbols.
+                                                                           (when-not (re-find #"^\s*," buffer)
+                                                                             cursor)))
                                                  (when reading?
                                                    (delimiter-marks (lexer/delimiter-match lexed cursor))))))
             (and reading? @right) (with-right-prompt (:right-prompt @right) (:prompt-width @right)
@@ -927,7 +984,7 @@
    (let [styles (styles)
          lexed (lexer/lex code)]
      (emit editor (styled styles lexed (marks styles lexed (when named?
-                                                            (named-marks styles lexed (when kinds #(kinds % 300)) (constantly nil)))))))))
+                                                            (named-marks styles lexed (when kinds #(kinds % 300)) (constantly nil) nil))))))))
 
 (defn fresh-line
   "Ends the line output left unfinished, if any."
