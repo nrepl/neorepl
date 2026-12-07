@@ -12,6 +12,7 @@ does there:
 | | With cider-nrepl | nREPL alone | In ClojureScript |
 |---|---|---|---|
 | Completion, arglists as you type | yes | yes, with nREPL 0.8 or later | yes |
+| Symbols colored by what they name | yes | yes | no |
 | `,doc`, `,source`, `,where` | yes | yes | yes |
 | `,apropos` | yes | yes | Clojure's vars only |
 | `,macroexpand` | yes | yes | yes |
