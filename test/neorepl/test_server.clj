@@ -592,7 +592,12 @@
   [handler]
   (fn [{:keys [op code ns key input] :as msg}]
     (case op
-      "init-debugger" (swap! debugger assoc :msg msg)
+      ;; Telling the client before it's done, which one that's gone
+      ;; doesn't hear.
+      "init-debugger" (when-let [before (:msg (first (swap-vals! debugger assoc :msg msg)))]
+                        (try
+                          (transport/respond-to before :status "done")
+                          (catch Exception _ nil)))
       "debug-input" (some-> (get-in @debugger [:answers key]) (deliver input))
       "debug-instrumented-defs"
       (transport/respond-to msg :status "done"
