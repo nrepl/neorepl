@@ -451,9 +451,25 @@
     (is (= ["String" "long"] (mapv #(re-find #"^\S+" (subs code %)) (sort starts))))))
 
 (deftest escapes-test
-  (is (= {0 [[2 4] [4 10] [10 12] [13 15]], 18 [[2 4] [5 7]], 35 [[5 7]]}
+  (is (= {0 [[2 4] [4 10] [10 12] [13 15]], 18 [[2 4] [4 5] [5 7]], 35 [[5 7]]}
          (lexer/escapes (lexer/lex "\"a\\n\\u00e9\\\\ \\\"q\" #\"\\d+\\.\" \"plain\" \"open\\t"))))
-  (is (= {} (lexer/escapes (lexer/lex "\\n \\a (f \"plain\")")))))
+  (is (= {} (lexer/escapes (lexer/lex "\\n \\a (f \"plain\")"))))
+  (let [special (fn [code]
+                  (let [lexed (lexer/lex code)]
+                    (for [[start found] (sort (lexer/escapes lexed))
+                          [from to] found]
+                      (subs code (+ start from) (+ start to)))))]
+    (testing "in a regex, what groups, repeats, anchors and alternates"
+      (is (= ["(" "|" ")" "+" "\\d" "{" "}" "[" "]" "$"] (special "#\"(a|b)+\\d{2}[x-z]$\"")))
+      (is (= [] (special "#\"\" #\"abc\""))))
+    (testing "in the string format and printf are called with, the directives"
+      (is (= ["%s" "%5.2f" "%%" "%d" "\\n"] (special "(format \"%s is %5.2f%% of %d\\n\" a b c)")))
+      (is (= ["%1$tY" "%<tm"] (special "(printf \"%1$tY-%<tm\" d)")))
+      (is (= ["%-10s"] (special "(clojure.core/format \"%-10s|\" a)")))
+      (testing "and in no other string, where a % is a %"
+        (is (= [] (special "(str \"100% sure %s\")")))
+        (is (= [] (special "(format x \"%s\")")))
+        (is (= [] (special "\"%s\"")))))))
 
 (deftest moving-by-forms-test
   ;; The cursor is the | in each, before and after.

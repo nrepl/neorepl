@@ -1136,7 +1136,7 @@
       (testing "docstrings"
         (is (= "(\u001b[34;1mdefn\u001b[0m f \u001b[3;32m\"d\"\u001b[0m [] \u001b[32m\"s\"\u001b[0m)" (highlighted #{:docstring} "(defn f \"d\" [] \"s\")"))))
       (testing "escapes, in strings and regexes"
-        (is (= "\u001b[32m\"a\u001b[35m\\n\u001b[32mb\"\u001b[0m \u001b[32m#\"\u001b[35m\\d\u001b[32m+\"\u001b[0m" (highlighted #{:escape} "\"a\\nb\" #\"\\d+\""))))
+        (is (= "\u001b[32m\"a\u001b[35m\\n\u001b[32mb\"\u001b[0m \u001b[32m#\"\u001b[35m\\d+\u001b[32m\"\u001b[0m" (highlighted #{:escape} "\"a\\nb\" #\"\\d+\""))))
       (testing "the names it binds"
         (is (= "(\u001b[34;1mfn\u001b[0m [\u001b[3mx\u001b[0m] (f \u001b[3mx\u001b[0m))" (highlighted #{:local} "(fn [x] (f x))"))))
       (testing "none of it with the features off"
