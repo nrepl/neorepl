@@ -1739,18 +1739,23 @@
   on lines, counting from its first, as tagged puts it, or without any,
   which stops that. Line 1 is the form itself, which #dbg goes in front of
   on a line of its own, so that what the form defines starts at its column.
-  Returns the responses. Throws ::failed when it doesn't evaluate, or for
-  tags in a definition unsteppable has a reason for."
+  But not for babashka, which has what a tagged form defines start where
+  the tag does (1.13.230), so that the var's line came out a line short,
+  and a line shorter each time: there the tag goes on the form's line,
+  which only moves the columns of what's on that line, while it's
+  instrumented. Returns the responses. Throws ::failed when it doesn't
+  evaluate, or for tags in a definition unsteppable has a reason for."
   [client {:keys [code ns file line column]} tag lines opts]
   (let [tag (or tag (when (contains? (set lines) 1) "#dbg"))
         in-code (tagged code lines)
-        [head] (lexer/defined code)]
+        [head] (lexer/defined code)
+        own-line? (not (get-in client [:versions :babashka]))]
     (when-let [why (and (or tag (not= code in-code)) (unsteppable head))]
       (throw (ex-info why {:type ::failed})))
-    (ask client (cond-> {:op "eval" :ns ns :code (str (some-> tag (str "\n")) in-code)}
+    (ask client (cond-> {:op "eval" :ns ns :code (str (some-> tag (str (if own-line? "\n" " "))) in-code)}
                   file (assoc :file file)
                   ;; Where the code starts, past the line the tag takes.
-                  line (assoc :line (cond-> line tag dec) :column (or column 1)))
+                  line (assoc :line (cond-> line (and tag own-line?) dec) :column (or column 1)))
          opts)))
 
 (defn- defines-too?

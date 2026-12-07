@@ -23,6 +23,7 @@
 
 ### Bug fixes
 
+- [#119](https://github.com/nrepl/neorepl/pull/119): `,break` and `,unbreak` leave a function at the line it's defined at on babashka, where each of them moved it up a line, until `,break` couldn't find it and calling it waited for good.
 - [#113](https://github.com/nrepl/neorepl/pull/113): A form `#_` discards shows as discarded in the REPL, all of it, not only the `#_` before it.
 
 ## 0.6.0 (2026-11-28)

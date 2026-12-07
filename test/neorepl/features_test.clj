@@ -1307,6 +1307,11 @@
              (spit file "(ns dbg.demo)\n\n(defn f [x]\n  (* x 2))\n")
              (features/instrument client "dbg.demo/f" {:ns "user"} nil {:lines {"dbg.demo/f" #{2}} :timeout-ms 5000})
              (is (= "(defn f [x]\n  #dbg (* x 2))" (test-server/evaluated "f"))))
+           (testing "with the tag on the form's line for babashka, which has what it defines start at the tag"
+             (features/instrument (assoc-in client [:versions :babashka] "1.13.230") "dbg.demo/f" {:ns "user"} "#dbg" {})
+             (is (= "#dbg (defn f [x]\n  (* x 2))" (test-server/evaluated "f")))
+             (features/instrument client "dbg.demo/f" {:ns "user"} "#dbg" {})
+             (is (= "#dbg\n(defn f [x]\n  (* x 2))" (test-server/evaluated "f"))))
            (testing "but not what a record defines, whose source is the record's"
              (let [records (test-server/spit-file dir "dbg/records.clj" "(ns dbg.records)\n\n(defrecord Box [x])\n\n(defn size [b] (:x b))\n")]
                (value (str "(load-file " (pr-str (str records)) ")"))
