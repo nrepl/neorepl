@@ -322,6 +322,18 @@
       (testing "C-x } barfs the last form out"
         (type "(+ 1 2 3)\u0002\u0018}\r")
         (is (screen #"\n3\n3\nuser=> $")))
+      (testing "C-x ( slurps the form before, and C-x { barfs the first one out"
+        (type "+ (1 2)\u0002\u0018(\r")
+        (is (screen #"\n3\nuser=> $"))
+        (type "(7 + 1 2)\u0002\u0018{\r")
+        (is (screen #"\n7\n3\nuser=> $")))
+      (testing "M-S splits a list, M-J joins two, and C-M-t swaps the forms around the cursor"
+        (type "[1 2]\u0002\u0002\u001bS\r")
+        (is (screen #"\n\[1\]\n\[2\]\nuser=> $"))
+        (type "[1] [2]\u0002\u0002\u0002\u001bJ\r")
+        (is (screen #"\n\[1 2\]\nuser=> $"))
+        (type "[1 2]\u0002\u0002\u001b\u0014\r")
+        (is (screen #"\n\[2 1\]\nuser=> $")))
       (testing "M-r raises the form at the cursor, and M-s splices the list it's in"
         (type "(inc (dec 5))\u0002\u0002\u0002\u001br\r")
         (is (screen #"\n6\nuser=> $"))

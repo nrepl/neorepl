@@ -48,11 +48,15 @@ and the widgets are there for the inputrc to bind: `neorepl-forward-sexp`, `neor
 A few of paredit's edits are there too, the ones that move delimiters around
 without unbalancing them. `C-x )` slurps the form after the list the cursor
 is in into it, and `C-x }` barfs its last form out (paredit has them on C-)
-and C-}, which a terminal can't send). M-s splices the list, taking its
-delimiters away, M-r raises the form at the cursor in place of the list it's
-in, and M-( wraps that form in parentheses. Their widgets are
-`neorepl-slurp-forward`, `neorepl-barf-forward`, `neorepl-splice-sexp`,
-`neorepl-raise-sexp` and `neorepl-wrap-round`. M-; puts `#_` in front of the
+and C-}, which a terminal can't send), and `C-x (` and `C-x {` do the same at
+the list's start. M-s splices the list, taking its delimiters away, M-r
+raises the form at the cursor in place of the list it's in, and M-( wraps
+that form in parentheses. M-S splits the list at the cursor, M-J joins the
+two lists the cursor's between, and C-M-t swaps the forms before and after
+the cursor. Their widgets are `neorepl-slurp-forward`,
+`neorepl-barf-forward`, `neorepl-slurp-backward`, `neorepl-barf-backward`,
+`neorepl-splice-sexp`, `neorepl-raise-sexp`, `neorepl-wrap-round`,
+`neorepl-split-sexp`, `neorepl-join-sexps` and `neorepl-transpose-sexps`. M-; puts `#_` in front of the
 form at the cursor, or takes it away (`neorepl-toggle-discard`).
 
 With `set editing-mode vi` in your inputrc, command mode has keys for all of
@@ -65,7 +69,9 @@ mode:
 | `\u` and `\d` | Up to the start of the form, and down into the next one |
 | `\k` | Kill the form after the cursor |
 | `>)` and `<)` | Slurp and barf, as in vim-sexp |
+| `<(` and `>(` | The same at the list's start |
 | `\s`, `\r` and `\w` | Splice, raise and wrap |
+| `\S`, `\J` and `\t` | Split, join and transpose |
 | `\c` | Toggle `#_` on the form at the cursor |
 
 With the `autopair` setting on, typing `(`, `[`, `{` or `"` puts in what
