@@ -415,22 +415,29 @@
 
 (defn key-name
   "keys, the characters a key or a sequence of them sends, the way Emacs
-  writes them: C-x C-d, C-M-f, M-s. Keys that are their own characters go
-  together, as vi writes its own: >) and \\u."
+  writes them: C-x C-d, C-M-f, M-s, M-Backspace. Keys that are their own
+  characters go together, as vi writes its own: >) and \\u."
   [keys]
-  (let [ctrl #(str "C-" (char (+ (int %) 96)))
+  (let [named {9 "TAB" 13 "Enter" 27 "ESC" 32 "SPC" 127 "Backspace"}
+        ;; What Control's held with: a letter, or one of @ [ \ ] ^ _.
+        with-ctrl #(let [c (char (+ (int %) 64))]
+                     (if (Character/isLetter c) (Character/toLowerCase c) c))
         ;; Each key's name, or for one that's its own character, that.
         parts (loop [[c & more] (seq keys)
                      parts []]
                 (cond
                   (nil? c) parts
-                  (and (= (char 27) c) more) (recur (rest more)
-                                                    (conj parts (if (< (int (first more)) 32)
-                                                                  (str "C-M-" (subs (ctrl (first more)) 2))
-                                                                  (str "M-" (first more)))))
-                  :else (recur more (conj parts (case (int c)
-                                                  9 "TAB", 13 "Enter", 27 "ESC", 127 "Backspace"
-                                                  (if (< (int c) 32) (ctrl c) c))))))]
+                  (and (= (char 27) c) more (not= (char 27) (first more)))
+                  (let [after (first more)]
+                    (recur (rest more)
+                           (conj parts (cond
+                                         (named (int after)) (str "M-" (named (int after)))
+                                         (< (int after) 32) (str "C-M-" (with-ctrl after))
+                                         :else (str "M-" after)))))
+                  :else (recur more (conj parts (cond
+                                                  (named (int c)) (named (int c))
+                                                  (< (int c) 32) (str "C-" (with-ctrl c))
+                                                  :else c)))))]
     (->> (partition-by char? parts)
          (map #(if (char? (first %)) (str/join %) (str/join " " %)))
          (str/join " "))))

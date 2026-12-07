@@ -274,7 +274,19 @@
       ">)" ">)"
       "\\u" "\\u"
       "\t" "TAB"
-      "\u001b" "ESC"))
+      "\u001b" "ESC"
+      "\u001bS" "M-S")
+    (testing "with the control characters that are no letters, and the keys that have names"
+      (are [keys name] (= name (render/key-name keys))
+        "\u001f" "C-_"
+        "\u0000" "C-@"
+        "\u001c" "C-\\"
+        "\u001b\u007f" "M-Backspace"
+        "\u001b " "M-SPC"
+        "\u001b\r" "M-Enter"
+        "\u001b\u001b" "ESC ESC"
+        "\u0018 " "C-x SPC"
+        "\u0018\u0015" "C-x C-u")))
   (testing "a line for each thing a key does, with all its keys, in the order they come"
     (is (= (str "C-x C-d     Show the documentation\n"
                 "C-M-f, M-]  Move forward over a form\n"
