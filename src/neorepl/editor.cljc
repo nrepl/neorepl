@@ -447,10 +447,45 @@
                      (reset! left [(.get ^Field @post reader) (str (.getBuffer reader))])
                      done)))))
 
+(def ^:private widget-help
+  "What neorepl's widgets do, by name, in the order ,keys lists them. The
+  ones that are a key that types, a pair's, have nothing to say there, and
+  the ones that toggle a setting are named after it."
+  [["neorepl-doc" "Show the documentation of what's at the cursor"]
+   ["neorepl-source" "Show its source"]
+   ["neorepl-apropos" "Show the vars whose names have it in them"]
+   ["neorepl-eval-form" "Evaluate the form at the cursor, or the one before it"]
+   ["neorepl-edit" "Edit the input in $EDITOR"]
+   ["neorepl-forward-sexp" "Move forward over a form"]
+   ["neorepl-backward-sexp" "Move backward over a form"]
+   ["neorepl-backward-up-list" "Move up to the start of the form the cursor's in"]
+   ["neorepl-down-list" "Move down into the next form"]
+   ["neorepl-kill-sexp" "Kill the form after the cursor"]
+   ["neorepl-slurp-forward" "Slurp the next form into the list the cursor's in"]
+   ["neorepl-barf-forward" "Barf the last form out of it"]
+   ["neorepl-splice-sexp" "Splice the list, taking its delimiters away"]
+   ["neorepl-raise-sexp" "Raise the form at the cursor in place of the list"]
+   ["neorepl-wrap-round" "Wrap the form at the cursor in parentheses"]
+   ["neorepl-toggle-discard" "Put #_ in front of the form at the cursor, or take it away"]
+   ["neorepl-insert-pair" nil]
+   ["neorepl-close-pair" nil]
+   ["neorepl-delete-pair" nil]])
+
+(defn- help-of
+  "What the widget called name does, for ,keys: widget-help's, or for one
+  that toggles a setting, that."
+  [name]
+  (or (some (fn [[widget help]] (when (= name widget) help)) widget-help)
+      (some->> (re-matches #"neorepl-toggle-(.+)" name) second (format "Turn the %s setting on or off"))))
+
 (defn- bind-widget
   "Adds f as a widget called name, on keys in the Emacs and vi insert
-  keymaps, if there are keys. Bound or not, inputrc can bind it, by name."
+  keymaps, if there are keys. Bound or not, inputrc can bind it, by name.
+  One that widget-help doesn't know throws, so that none goes without a
+  line in ,keys."
   [^LineReader reader name keys f]
+  (when-not (or (some #(= name (first %)) widget-help) (str/starts-with? name "neorepl-toggle-"))
+    (throw (ex-info (str "No help for the widget " name) {})))
   (.put (.getWidgets reader) name (widget f))
   (when keys
     (doseq [keymap [LineReader/EMACS LineReader/VIINS]]
@@ -651,29 +686,31 @@
                               (.setVariable reader LineReader/DISABLE_HISTORY true)
                               (.callWidget reader (str "." LineReader/ACCEPT_LINE))
                               true)))
-            ;; Moving by forms, the lexer's, with Emacs' keys for it, which
-            ;; start with the Escape that leaves vi's insert mode, so that
-            ;; keymap leaves them to the inputrc.
+            ;; Moving by forms, the lexer's, and paredit's edits, with
+            ;; Emacs' keys for them. Those start with the Escape that leaves
+            ;; vi's insert mode, and C-) and C-} are keys no terminal sends,
+            ;; so slurp and barf go after C-x, and vi's command mode has
+            ;; keys of its own: ( and ) by form, as they are by sentence
+            ;; there, vim-sexp's >) and <), and the rest after a backslash.
             (let [emacs ^KeyMap (.get (.getKeyMaps reader) LineReader/EMACS)
+                  vi ^KeyMap (.get (.getKeyMaps reader) LineReader/VICMD)
+                  meta-ctrl #(str "\u001b" (KeyMap/ctrl %))
+                  moving (fn [move] #(some->> (move (lexer/lex %1) %2) (vector %1)))
                   at #(let [text (str (.getBuffer reader))]
                         [text (.offsetByCodePoints text 0 (.cursor (.getBuffer reader)))])
                   go (fn [^String text to]
                        (.cursor (.getBuffer reader) (.codePointCount text 0 (int to))))]
-              ;; And paredit's edits, of which C-) and C-} are keys no
-              ;; terminal sends, so those two go after C-x.
-              (doseq [[name key edit]
-                      (concat
-                       (for [[name key move] [["neorepl-forward-sexp" \F lexer/forward]
-                                              ["neorepl-backward-sexp" \B lexer/backward]
-                                              ["neorepl-backward-up-list" \U lexer/up]
-                                              ["neorepl-down-list" \D lexer/down]]]
-                         [name (str "\u001b" (KeyMap/ctrl key))
-                          #(some->> (move (lexer/lex %1) %2) (vector %1))])
-                       [["neorepl-slurp-forward" (str (KeyMap/ctrl \X) ")") paredit/slurp-forward]
-                        ["neorepl-barf-forward" (str (KeyMap/ctrl \X) "}") paredit/barf-forward]
-                        ["neorepl-splice-sexp" "\u001bs" paredit/splice]
-                        ["neorepl-raise-sexp" "\u001br" paredit/raise]
-                        ["neorepl-wrap-round" "\u001b(" paredit/wrap]])]
+              (doseq [[name emacs-key vi-key edit]
+                      [["neorepl-forward-sexp" (meta-ctrl \F) ")" (moving lexer/forward)]
+                       ["neorepl-backward-sexp" (meta-ctrl \B) "(" (moving lexer/backward)]
+                       ["neorepl-backward-up-list" (meta-ctrl \U) "\\u" (moving lexer/up)]
+                       ["neorepl-down-list" (meta-ctrl \D) "\\d" (moving lexer/down)]
+                       ["neorepl-slurp-forward" (str (KeyMap/ctrl \X) ")") ">)" paredit/slurp-forward]
+                       ["neorepl-barf-forward" (str (KeyMap/ctrl \X) "}") "<)" paredit/barf-forward]
+                       ["neorepl-splice-sexp" "\u001bs" "\\s" paredit/splice]
+                       ["neorepl-raise-sexp" "\u001br" "\\r" paredit/raise]
+                       ["neorepl-wrap-round" "\u001b(" "\\w" paredit/wrap]
+                       ["neorepl-toggle-discard" "\u001b;" "\\c" paredit/toggle-discard]]]
                 (bind-widget reader name nil
                              #(let [[text cursor] (at)]
                                 (when-let [[edited to] (and (not @raw?) (edit text cursor))]
@@ -683,7 +720,8 @@
                                       (.write ^CharSequence edited)))
                                   (go edited to))
                                 true))
-                (.bind emacs (Reference. name) ^CharSequence key))
+                (.bind emacs (Reference. name) ^CharSequence emacs-key)
+                (.bind vi (Reference. name) ^CharSequence vi-key))
               ;; Killing goes through JLine's own widgets, for its kill ring.
               (bind-widget reader "neorepl-kill-sexp" nil
                            #(let [[text cursor] (at)]
@@ -692,7 +730,8 @@
                                 (go text to)
                                 (.callWidget reader LineReader/KILL_REGION))
                               true))
-              (.bind emacs (Reference. "neorepl-kill-sexp") ^CharSequence (str "\u001b" (KeyMap/ctrl \K))))
+              (.bind emacs (Reference. "neorepl-kill-sexp") ^CharSequence (meta-ctrl \K))
+              (.bind vi (Reference. "neorepl-kill-sexp") ^CharSequence (str "\\" \k)))
             ;; Pairs that close themselves, with the autopair setting: the
             ;; keys do what lexer/pair says, or else what they did before,
             ;; which is whatever they're bound to here.
@@ -770,15 +809,27 @@
             editor))))))
 
 (defn bindings
-  "The keys neorepl's widgets are on in the keymap the editor reads with,
-  the inputrc's too, as [keys widget] pairs: the characters the keys send,
-  and the widget's name."
+  "The keys neorepl's widgets are on in the keymaps the editor reads with,
+  the inputrc's too, as [keys help] pairs, in the order of widget-help and
+  then the settings': the characters the keys send, and what the widget
+  does. vi's command mode comes after its insert mode, when that's what
+  the editor's in."
   [{:keys [^LineReader reader]}]
-  (vec (for [[keys bound] (.getBoundKeys ^KeyMap (.get (.getKeyMaps reader) LineReader/MAIN))
-             :when (instance? Reference bound)
-             :let [widget (.name ^Reference bound)]
-             :when (str/starts-with? widget "neorepl-")]
-         [keys widget])))
+  (let [main ^KeyMap (.get (.getKeyMaps reader) LineReader/MAIN)
+        maps (cond-> [main]
+               (identical? main (.get (.getKeyMaps reader) LineReader/VIINS))
+               (conj (.get (.getKeyMaps reader) LineReader/VICMD)))
+        order (into {} (map-indexed (fn [i [widget]] [widget i]) widget-help))]
+    (->> (for [^KeyMap keymap maps
+               [keys bound] (.getBoundKeys keymap)
+               :when (instance? Reference bound)
+               :let [widget (.name ^Reference bound)
+                     help (when (str/starts-with? widget "neorepl-") (help-of widget))]
+               :when help]
+           [keys help (order widget (count order))])
+         distinct
+         (sort-by peek)
+         (mapv pop))))
 
 (defn close [{:keys [^Terminal terminal]}]
   (.close terminal))

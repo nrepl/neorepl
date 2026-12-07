@@ -87,3 +87,22 @@
     (are [from to] (= to (edited paredit/wrap from))
       "|" "(|)"
       "(a b|)" "(a b(|))")))
+
+(deftest toggle-discard-test
+  (testing "#_ in front of the form at the cursor"
+    (are [from to] (= to (edited paredit/toggle-discard from))
+      "(a |b c)" "(a #_|b c)"
+      "|(a b)" "#_|(a b)"
+      "(a |'b)" "(a #_|'b)"
+      "(fo|o)" "(#_fo|o)"))
+  (testing "and away again, from wherever in the form the cursor is"
+    (are [from to] (= to (edited paredit/toggle-discard from))
+      "(a #_|b c)" "(a |b c)"
+      "(a |#_b c)" "(a |b c)"
+      "(a #|_b c)" "(a |b c)"
+      "(a #_fo|o)" "(a fo|o)"
+      "#_|(a b)" "|(a b)"))
+  (testing "nothing where there's no form"
+    (are [from] (nil? (edited paredit/toggle-discard from))
+      "(a b|)"
+      "|")))
