@@ -261,6 +261,28 @@
   [client & ops]
   (update client :ops #(apply disj % ops)))
 
+(deftest start-debugger-test
+  (with-client [client {:port *port*}]
+    (let [session (nrepl/clone-session client)
+          said (atom [])
+          taken (promise)]
+      (testing "returning once the server has it, so a breakpoint right after has a client"
+        (features/start-debugger client session
+                                 (fn [{:keys [key] :as response}]
+                                   (swap! said conj (:status response))
+                                   (when (nrepl/done? response)
+                                     (deliver taken true))
+                                   (when key
+                                     (features/debug-input client session key ":continue"))))
+        (is (= ":continue" (test-server/break! "(inc 1)" [] "2" [])))
+        (testing "without the done that says so, of its own first init-debugger"
+          (is (= [["need-debug-input"]] @said))))
+      (testing "but with the one another client taking the debugger brings"
+        (with-client [other {:port *port*}]
+          (features/start-debugger other (nrepl/clone-session other) (fn [_]))
+          (is (deref taken 5000 false))
+          (is (= ["done"] (last @said))))))))
+
 (deftest info-test
   (with-client [client {:port *port*}]
     (doseq [[rung client] {"lookup" client "eval" (without client "lookup")}]

@@ -1686,9 +1686,39 @@
   :file of the code, the :input-type, the commands the stop takes or
   expression, for one asking for an expression, and the :key to answer it
   with, by debug-input. A server's debugger has one client, the last to
-  start it, which done tells the one before."
-  [client session handler]
-  (nrepl/send! client {:op (debug-op client "init-debugger") :session session} handler))
+  start it, which done tells the one before.
+
+  Returns once the server has it. nREPL handles each message on a thread
+  of its own, so the evaluation sent after an init-debugger can reach a
+  breakpoint before there's a client to stop at, which fails with
+  \"Debugger not initialized!\", or waits for good on the client that was
+  there before. And init-debugger answers nothing, so it's sent twice: the
+  second takes the place of the first, and the done that tells the first
+  is the answer. With another request in between, since two that get there
+  together both tell the client before them, and neither the other. Goes
+  on after wait-ms in all, 2000 unless opts say, without that answer."
+  ([client session handler] (start-debugger client session handler {}))
+  ([client session handler {:keys [wait-ms] :or {wait-ms 2000}}]
+   (let [msg {:op (debug-op client "init-debugger") :session session}
+         until (+ (System/currentTimeMillis) wait-ms)
+         left #(max 1 (- until (System/currentTimeMillis)))
+         there (promise)
+         ;; The first done is the answer, however late it comes, and any
+         ;; after it is another client taking the debugger.
+         answered (atom false)
+         handle (fn [response]
+                  (if (and (nrepl/done? response) (compare-and-set! answered false true))
+                    (deliver there true)
+                    (handler response)))]
+     (nrepl/send! client msg handle)
+     (try
+       (nrepl/request client {:op (debug-op client "debug-instrumented-defs")} {:timeout-ms (left)})
+       (catch clojure.lang.ExceptionInfo e
+         (when (= ::nrepl/disconnected (:type (ex-data e)))
+           (throw e))))
+     (nrepl/send! client msg handle)
+     (deref there (left) nil)
+     nil)))
 
 (defn debug-input
   "Answers the debugger's need-debug-input with key: input, a command's

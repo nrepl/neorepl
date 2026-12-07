@@ -23,6 +23,7 @@
 
 ### Bug fixes
 
+- [#119](https://github.com/nrepl/neorepl/pull/119): The REPL waits until the server has it as its debugger's client before going on, where a breakpoint reached first failed with "Debugger not initialized!", or waited on the client before.
 - [#119](https://github.com/nrepl/neorepl/pull/119): `,break` and `,unbreak` leave a function at the line it's defined at on babashka, where each of them moved it up a line, until `,break` couldn't find it and calling it waited for good.
 - [#113](https://github.com/nrepl/neorepl/pull/113): A form `#_` discards shows as discarded in the REPL, all of it, not only the `#_` before it.
 
