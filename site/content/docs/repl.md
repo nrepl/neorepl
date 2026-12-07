@@ -25,61 +25,58 @@ the input, with the parameter the argument at the cursor goes into in bold,
 and a macro's, like `defn`'s, matched by their shape. Commands work the same
 way: TAB completes their names, and the settings and features `,set` and
 `,highlight` take, and while you type one you see its argument and what it
-does under the input. `,keys` lists the keys below with what they do, as
-they're bound right now, so it shows what your inputrc changed too, and
-after them the line editor's own that are worth knowing, like the ones
-that search the history, undo and yank. C-x C-d shows the
-documentation of what's at the cursor, C-x C-s its source and C-x C-a the
-vars whose names have it in them. C-x C-e opens what you've typed in your
-`$EDITOR`, as it does in bash, and brings back what you save, and C-x Enter
-evaluates only the form at the cursor, or the one right before it, then
-brings back what you'd typed. After an evaluation, the prompt shows at its
-right whether it worked, `✓` or `✗`, and how long it took, until you press
-Enter.
+does under the input.
 
-You can move around by form, the way Emacs does it. C-M-f and C-M-b go
-forward and backward over a form (or out of the one you're in, when there's
-nothing left to go over), C-M-u goes up to the start of the form the cursor
-is in and C-M-d down into the next one. C-M-k kills the form after the
-cursor, and C-y brings it back. Most terminals send C-M-f as Escape followed
-by C-f, so that works too. Those keys are only bound in the Emacs keymap,
-since Escape leaves vi's insert mode (vi's command mode has its own, below),
-and the widgets are there for the inputrc to bind: `neorepl-forward-sexp`, `neorepl-backward-sexp`,
-`neorepl-backward-up-list`, `neorepl-down-list` and `neorepl-kill-sexp`.
+C-x C-d shows the documentation of what's at the cursor, C-x C-s its source
+and C-x C-a the vars whose names have it in them. C-x C-e opens what you've
+typed in your `$EDITOR`, as it does in bash, and brings back what you save,
+and C-x Enter evaluates only the form at the cursor, or the one right before
+it, then brings back what you'd typed. After an evaluation, the prompt shows
+at its right whether it worked, `✓` or `✗`, and how long it took, until you
+press Enter.
 
-A few of paredit's edits are there too, the ones that move delimiters around
-without unbalancing them. `C-x )` slurps the form after the list the cursor
-is in into it, and `C-x }` barfs its last form out (paredit has them on C-)
-and C-}, which a terminal can't send), and `C-x (` and `C-x {` do the same at
-the list's start. M-s splices the list, taking its delimiters away, M-r
-raises the form at the cursor in place of the list it's in, and M-( wraps
-that form in parentheses. M-S splits the list at the cursor, M-J joins the
-two lists the cursor's between, and C-M-t swaps the forms before and after
-the cursor. Their widgets are `neorepl-slurp-forward`,
-`neorepl-barf-forward`, `neorepl-slurp-backward`, `neorepl-barf-backward`,
-`neorepl-splice-sexp`, `neorepl-raise-sexp`, `neorepl-wrap-round`,
-`neorepl-split-sexp`, `neorepl-join-sexps` and `neorepl-transpose-sexps`. M-; puts `#_` in front of the
-form at the cursor, or takes it away (`neorepl-toggle-discard`).
+`,keys` lists all the keys here with what they do, as they're bound right
+now, so it shows what your inputrc changed too. After them come the line
+editor's own that are worth knowing, like the ones that search the history,
+undo and yank.
 
-With `set editing-mode vi` in your inputrc, command mode has keys for all of
-that too, since the ones above start with the Escape that leaves insert
-mode:
+### Editing by form
 
-| Key | |
-|---|---|
-| `)` and `(` | Forward and backward over a form |
-| `\u` and `\d` | Up to the start of the form, and down into the next one |
-| `\k` | Kill the form after the cursor |
-| `>)` and `<)` | Slurp and barf, as in vim-sexp |
-| `<(` and `>(` | The same at the list's start |
-| `\s`, `\r` and `\w` | Splice, raise and wrap |
-| `\S`, `\J` and `\t` | Split, join and transpose |
-| `\c` | Toggle `#_` on the form at the cursor |
+You can move around by form, the way Emacs does it, and a good part of
+paredit is there too: the edits that move delimiters around without
+unbalancing them. Each is a widget, so your inputrc can bind it to another
+key.
+
+| Emacs | vi | Widget | |
+|---|---|---|---|
+| C-M-f | `)` | `neorepl-forward-sexp` | Forward over a form, or out of the one you're in when there's nothing left to go over |
+| C-M-b | `(` | `neorepl-backward-sexp` | Backward, the same way |
+| C-M-u | `\u` | `neorepl-backward-up-list` | Up to the start of the form the cursor is in |
+| C-M-d | `\d` | `neorepl-down-list` | Down into the next form |
+| C-M-k | `\k` | `neorepl-kill-sexp` | Kill the form after the cursor (C-y brings it back) |
+| `C-x )` | `>)` | `neorepl-slurp-forward` | Slurp the form after the list into it |
+| `C-x }` | `<)` | `neorepl-barf-forward` | Barf the list's last form out |
+| `C-x (` | `<(` | `neorepl-slurp-backward` | Slurp the form before the list into it |
+| `C-x {` | `>(` | `neorepl-barf-backward` | Barf the list's first form out |
+| M-s | `\s` | `neorepl-splice-sexp` | Splice the list, taking its delimiters away |
+| M-r | `\r` | `neorepl-raise-sexp` | Raise the form at the cursor in place of the list it's in |
+| M-( | `\w` | `neorepl-wrap-round` | Wrap the form at the cursor in parentheses |
+| M-S | `\S` | `neorepl-split-sexp` | Split the list at the cursor |
+| M-J | `\J` | `neorepl-join-sexps` | Join the two lists the cursor's between |
+| C-M-t | `\t` | `neorepl-transpose-sexps` | Swap the forms before and after the cursor |
+| M-; | `\c` | `neorepl-toggle-discard` | Put `#_` in front of the form at the cursor, or take it away |
+
+Most terminals send C-M-f as Escape followed by C-f, so that works too.
+Paredit has slurp and barf on C-) and C-}, which a terminal can't send, so
+here they go after C-x. The vi keys are for command mode, with
+`set editing-mode vi` in your inputrc: `>)` and friends are vim-sexp's, and
+the rest go after a backslash. Insert mode has none of them, as most start
+with the Escape that leaves it.
 
 With the `autopair` setting on, typing `(`, `[`, `{` or `"` puts in what
 closes it too, typing the closer steps over the one that's already there,
 and Backspace on an empty pair deletes both. None of that happens inside a
-string or a comment, or right before a symbol, where you're more likely
+string or a comment, or right before another form, where you're more likely
 wrapping what's there. It's off by default: `,set autopair on` turns it on,
 and `{:autopair true}` in the config file keeps it on.
 
@@ -144,32 +141,45 @@ $endif
 
 ## Settings
 
-`,set` lists the REPL's settings and turns them on or off: `eldoc`, the
-arglists under the input, `color`, `semantic`, for symbols colored by what
-they name, `theme`, for whose colors they are, `delimiters`, for how
-parentheses and the like look, `autopair`, for closing them as you type,
-`pretty`, for values pretty printed as
-wide as the terminal, `server-output`, what the server's System/out and
-System/err get, and `taps`, for what shows up above the prompt, `quiet`,
-which leaves all of that out for a while, `outcome`, for how the last
-evaluation went at the right of the prompt, `hints`, for what could fix an
-error and where to see more of it, `tooling`, for the namespaces of nREPL,
-cider-nrepl and its libraries in `,apropos` and `,ns`, which are left out
-unless they're the project's, and `autoreload`. `print-length` and
-`print-level` take a number, how many items of a collection a value shows and
-how deep it goes, or `off`, which leaves that to the session's
+`,set` lists the REPL's settings, `,set NAME` toggles one that's on or off,
+and `,set NAME VALUE` sets it:
+
+| Setting | | Starts |
+|---|---|---|
+| `autopair` | Close parentheses, brackets, braces and quotes as you type | off |
+| `autoreload` | Reload what changed before each evaluation | off |
+| `color` | Colors | on |
+| `delimiters` | How parentheses and the like look: `plain`, `dim` or `rainbow` | `plain` |
+| `eldoc` | The arglists under the input | on |
+| `hints` | What could fix an error, and where to see more of it | on |
+| `outcome` | How the last evaluation went, at the right of the prompt | on |
+| `pretty` | Values pretty printed, as wide as the terminal | on |
+| `print-length` | How many items of a collection a value shows: a number, or `off` | off |
+| `print-level` | How deep into collections a value goes: a number, or `off` | off |
+| `quiet` | Leave out server output, taps and trace events for a while | off |
+| `semantic` | Symbols colored by what they name | on |
+| `server-output` | What the server's System/out and System/err get | on |
+| `taps` | The values sent to `tap>`, above the prompt | on |
+| `theme` | Whose colors they are: `terminal` or a theme's name | `terminal` |
+| `tooling` | The namespaces of nREPL, cider-nrepl and its libraries in `,apropos` and `,ns`, which are left out unless they're the project's | off |
+
+With `print-length` and `print-level` off, that's left to the session's
 `*print-length*` and `*print-level*`. Pretty printing counts a map's entries
-as a level, as `clojure.pprint` does, so at level 1 `{:a 1}` is `{#}`. C-x
-C-h toggles eldoc, C-x C-p pretty printing and C-x C-q quiet, and every
+as a level, as `clojure.pprint` does, so at level 1 `{:a 1}` is `{#}`.
+
+C-x C-h toggles eldoc, C-x C-p pretty printing and C-x C-q quiet, and every
 setting that's on or off, but autoreload, has a widget the inputrc can bind a
 key to, named `neorepl-toggle-` and the setting, like `"\C-xt":
-neorepl-toggle-taps`. What they start as goes in
-`~/.config/neorepl/config.edn`, or under `$XDG_CONFIG_HOME` if that's set,
-and `NO_COLOR` turns colors off whatever it says:
+neorepl-toggle-taps`.
+
+What they start as goes in `~/.config/neorepl/config.edn`, or under
+`$XDG_CONFIG_HOME` if that's set, with `:delimiters` and `:theme` as
+strings. `NO_COLOR` turns colors off whatever it says:
 
 ```clojure
 {:eldoc false
  :print-length 100
+ :delimiters "rainbow"
  :autoreload true}
 ```
 
@@ -214,30 +224,32 @@ the ones you'd like to change:
 REPL is, the way CIDER's dynamic font-locking does it, which takes asking
 the server. So do `breakpoint`, `traced` and `deprecated`, which show what's
 up with a var instead of its kind: underlined after `,trace` or `,break`,
-and struck through when its metadata says it's deprecated. The `semantic`
-setting turns all of those off at once.
+and struck through when its metadata says it's deprecated. Functions and
+vars start off, since together they're about a third of the symbols in most
+code.
 
-`occurrences` shows where else the symbol at the cursor is in what you've
-typed, bold and underlined, which helps follow a local through a longer
-form. It's off by default.
+A name you bind yourself in what you're typing (e.g. a parameter called
+`name`, or `type` in a `let`) is a local and stays plain, and so does a
+qualified name without an alias, like `clojure.string/join`. neorepl asks
+the server what the names mean after each evaluation, so something you've
+just defined gets its color at the next prompt. The code `,source` and
+`,macroexpand` print gets the same colors, where values stay data.
 
 `unresolved` goes by the same names to show the symbols that aren't any of
 them, which is a typo more often than not: `(mapp inc xs)` has `mapp` in
 italic red before you press Enter. It only marks what it can tell about, so
 classes, methods, anything after a namespace that isn't an alias, quoted
-forms and the symbol you're still typing are left alone. It's off by
-default, because a macro that binds names of its own, like `core.match`'s
-or a `deftest`-style DSL's, gets them marked.
-Functions and vars are off by default, since together they're about a third
-of the symbols in most code. A name you bind yourself in what you're typing
-(e.g. a parameter called `name`, or `type` in a `let`) is a local and stays
-plain, and so does a qualified name without an alias, like
-`clojure.string/join`. neorepl asks the server what the names mean after
-each evaluation, so something you've just defined gets its color at the
-next prompt. The code `,source` and `,macroexpand` print gets the same
-colors, where values stay data. This works on Clojure, babashka and Basilisp. In ClojureScript
-and on nbb the features that ask the server show nothing, and the rest work everywhere, as they only
-go by the code's shape.
+forms and the symbol you're still typing are left alone. A macro that binds
+names of its own, like `core.match`'s or a `deftest`-style DSL's, gets them
+marked, which is why it starts off.
+
+The `semantic` setting turns all of those off at once. They work on Clojure,
+babashka and Basilisp. In ClojureScript and on nbb they show nothing, and
+the other features work everywhere, as they only go by the code's shape.
+
+`occurrences` is one of those: it shows where else the symbol at the cursor
+is in what you've typed, bold and underlined, which helps follow a local
+through a longer form.
 
 What your code prints to stdout has a color of its own (cyan with the
 terminal's colors), so it doesn't run into the values, which are
@@ -275,7 +287,7 @@ many colors gets the nearest it has. Here are the styles:
 | Style | What gets it |
 |---|---|
 | `comment`, `discard` | comments, and forms after `#_` |
-| `string`, `regex`, `char` | strings, regexes and characters |
+| `string`, `regex`, `char`, `open-string` | strings, regexes and characters, and a string that isn't closed yet |
 | `keyword` | keywords |
 | `number`, `constant` | numbers, and `nil`, `true` and `false` |
 | `special` | special forms, and the macros that read like them |
@@ -295,6 +307,6 @@ many colors gets the nearest it has. Here are the styles:
 | `err` | errors, and what's printed to stderr |
 | `doc` | docstrings, in `,doc` |
 | `notice` | the REPL's own messages |
-| `heading` | the headings of full-screen views |
+| `heading` | the headings of full-screen views, and the name in `,doc` |
 | `eldoc-arg`, `eldoc-faint` | the arglists under the input |
 | `success` | the check mark after an evaluation |

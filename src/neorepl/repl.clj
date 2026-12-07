@@ -132,7 +132,7 @@
            {:name "autoreload" :arg "on|off" :optional? true
             :help "Reload what changed before each evaluation, or stop"
             :run #(autoreload %1 %2)}
-           {:name "set" :arg "NAME [on|off|N]" :optional? true
+           {:name "set" :arg "NAME [VALUE]" :optional? true
             :help "List the settings, or set NAME, or toggle it"
             :run #(change-setting %1 %2)
             :complete (fn [[k & more]]
@@ -146,7 +146,7 @@
                         (if more
                           [["on"] ["off"]]
                           (map (juxt (comp name :name) :help) settings/highlight-features)))}
-           {:name "keys" :help "List the keys the REPL adds to the line editor's"
+           {:name "keys" :help "List the REPL's keys, and the line editor's worth knowing"
             :run (fn [{:keys [bindings]} _]
                    (out (if bindings
                           (render/keys-text (bindings))
