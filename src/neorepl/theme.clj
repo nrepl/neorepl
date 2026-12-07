@@ -88,6 +88,8 @@
    :err "red"
    :doc "default"
    :match "inverse"
+   ;; Where else the symbol at the cursor is.
+   :occurrence "bold underline"
    ;; The REPL's own special forms, which red stands out from in every
    ;; theme, as an unknown command is.
    :command "bold blue"

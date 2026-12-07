@@ -1113,6 +1113,17 @@
       (testing "what a symbol names saying more"
         (is (= {1 :function 5 :unresolved}
                (#'editor/semantic-marks (lexer/lex "(map incc)") kinds #{:function :unresolved} 0))))))
+  (testing "where else the symbol at the cursor is"
+    (let [marks (fn [code]
+                  (let [at (.indexOf ^String code "|")]
+                    (#'editor/occurrence-marks (lexer/lex (str/replace code "|" "")) at)))]
+      (is (= {14 :occurrence 19 :occurrence} (marks "(let [x| 1] (+ x 2) x)")))
+      (testing "from in it or right after it, not from before it"
+        (is (= {6 :occurrence} (marks "(let [x 1] (+ |x 2))")))
+        (is (= {} (marks "(let [x 1] (+| x 2))"))))
+      (testing "but not one that's there once, or what's no symbol"
+        (is (= {} (marks "(let [x| 1] y)")))
+        (is (= {} (marks "[:a| :a]"))))))
   (testing "what the code's shape says"
     (let [highlighted (fn [features code]
                         (.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil {:features features}) code)))]
