@@ -263,6 +263,21 @@
         (type "[\"😀\" (inc 1)]\u001b\u0002\u001b\u0004\u001b\u0006 7\r")
         (is (screen #"\n\[\"😀\" 7 2\]\nuser=> $"))))))
 
+(deftest paredit-test
+  (call-with-repl {}
+    (fn [type screen]
+      (testing "M-( wraps the form at the cursor, and C-x ) slurps the next one in"
+        (type "1 2\u0001\u001b(+ \u0018)\r")
+        (is (screen #"\n3\nuser=> $")))
+      (testing "C-x } barfs the last form out"
+        (type "(+ 1 2 3)\u0002\u0018}\r")
+        (is (screen #"\n3\n3\nuser=> $")))
+      (testing "M-r raises the form at the cursor, and M-s splices the list it's in"
+        (type "(inc (dec 5))\u0002\u0002\u0002\u001br\r")
+        (is (screen #"\n6\nuser=> $"))
+        (type "[(str 7)]\u0002\u0002\u0002\u001bs\u0001\u0006\u0006\u0006\u0006\u0006\u0008\u0008\u0008\u0008\r")
+        (is (screen #"\n\[7\]\nuser=> $"))))))
+
 (deftest autopair-test
   (testing "with the setting on, openers and quotes come with what closes them"
     (call-with-repl {:autopair true}

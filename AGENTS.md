@@ -31,7 +31,7 @@ issues filed upstream.
   cider-nrepl's debugger.
 - `lexer.clj`: tells finished forms from unfinished ones and classifies
   tokens. It doesn't read code, on purpose. `repair.clj` fixes delimiters
-  from indentation.
+  from indentation, and `paredit.clj` has the edits that move them.
 - `jack_in.clj`, `discovery.clj`, `sessions.clj`, `settings.clj`,
   `shutdown.clj`, `cli.clj`, `json.clj`, `xdg.clj`: starting servers,
   finding them, named sessions, the REPL's settings and its config file,

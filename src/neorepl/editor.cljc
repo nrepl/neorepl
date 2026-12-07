@@ -4,6 +4,7 @@
   (:refer-clojure :exclude [read-line])
   (:require [clojure.string :as str]
             [neorepl.lexer :as lexer]
+            [neorepl.paredit :as paredit]
             [neorepl.settings :as settings]
             [neorepl.theme :as theme])
   (:import (java.lang.reflect Field)
@@ -658,16 +659,31 @@
                         [text (.offsetByCodePoints text 0 (.cursor (.getBuffer reader)))])
                   go (fn [^String text to]
                        (.cursor (.getBuffer reader) (.codePointCount text 0 (int to))))]
-              (doseq [[name key move] [["neorepl-forward-sexp" \F lexer/forward]
-                                       ["neorepl-backward-sexp" \B lexer/backward]
-                                       ["neorepl-backward-up-list" \U lexer/up]
-                                       ["neorepl-down-list" \D lexer/down]]]
+              ;; And paredit's edits, of which C-) and C-} are keys no
+              ;; terminal sends, so those two go after C-x.
+              (doseq [[name key edit]
+                      (concat
+                       (for [[name key move] [["neorepl-forward-sexp" \F lexer/forward]
+                                              ["neorepl-backward-sexp" \B lexer/backward]
+                                              ["neorepl-backward-up-list" \U lexer/up]
+                                              ["neorepl-down-list" \D lexer/down]]]
+                         [name (str "\u001b" (KeyMap/ctrl key))
+                          #(some->> (move (lexer/lex %1) %2) (vector %1))])
+                       [["neorepl-slurp-forward" (str (KeyMap/ctrl \X) ")") paredit/slurp-forward]
+                        ["neorepl-barf-forward" (str (KeyMap/ctrl \X) "}") paredit/barf-forward]
+                        ["neorepl-splice-sexp" "\u001bs" paredit/splice]
+                        ["neorepl-raise-sexp" "\u001br" paredit/raise]
+                        ["neorepl-wrap-round" "\u001b(" paredit/wrap]])]
                 (bind-widget reader name nil
                              #(let [[text cursor] (at)]
-                                (when-let [to (and (not @raw?) (move (lexer/lex text) cursor))]
-                                  (go text to))
+                                (when-let [[edited to] (and (not @raw?) (edit text cursor))]
+                                  (when (not= edited text)
+                                    (doto (.getBuffer reader)
+                                      (.clear)
+                                      (.write ^CharSequence edited)))
+                                  (go edited to))
                                 true))
-                (.bind emacs (Reference. name) ^CharSequence (str "\u001b" (KeyMap/ctrl key))))
+                (.bind emacs (Reference. name) ^CharSequence key))
               ;; Killing goes through JLine's own widgets, for its kill ring.
               (bind-widget reader "neorepl-kill-sexp" nil
                            #(let [[text cursor] (at)]
