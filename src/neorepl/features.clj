@@ -1770,11 +1770,12 @@
   which stops that. Line 1 is the form itself, which #dbg goes in front of
   on a line of its own, so that what the form defines starts at its column.
   But not for babashka, which has what a tagged form defines start where
-  the tag does (1.13.230), so that the var's line came out a line short,
-  and a line shorter each time: there the tag goes on the form's line,
-  which only moves the columns of what's on that line, while it's
-  instrumented. Returns the responses. Throws ::failed when it doesn't
-  evaluate, or for tags in a definition unsteppable has a reason for."
+  the tag does (1.13.230, babashka#2306), so that the var's line came out
+  a line short, and a line shorter each time: there the tag goes on the
+  form's line, which only moves the columns of what's on that line, while
+  it's instrumented. Returns the responses. Throws ::failed when it
+  doesn't evaluate, or for tags in a definition unsteppable has a reason
+  for."
   [client {:keys [code ns file line column]} tag lines opts]
   (let [tag (or tag (when (contains? (set lines) 1) "#dbg"))
         in-code (tagged code lines)
