@@ -88,6 +88,73 @@
       "|" "(|)"
       "(a b|)" "(a b(|))")))
 
+(deftest slurp-backward-test
+  (are [from to] (= to (edited paredit/slurp-backward from))
+    "a (b |c) d" "(a b |c) d"
+    "\"s\" [|b]" "[\"s\" |b]")
+  (testing "with the list's prefixes, and a space where the opener kept forms apart"
+    (are [from to] (= to (edited paredit/slurp-backward from))
+      "(x a '(b |c))" "(x '(a b |c))"
+      "a #{|b}" "#{a |b}"
+      "a(|b)" "(a |b)"))
+  (testing "nothing, with no form before the list in the one around it"
+    (are [from] (nil? (edited paredit/slurp-backward from))
+      "(|a)"
+      "((a|))"
+      "a| b")))
+
+(deftest barf-backward-test
+  (are [from to] (= to (edited paredit/barf-backward from))
+    "(a |b c)" "a (|b c)"
+    "#{a |b}" "a #{|b}"
+    "'(a |b)" "a '(|b)"
+    "x(a |b)" "x a (|b)")
+  (testing "taking the cursor along when it was in what's left out"
+    (is (= "a (|b c)" (edited paredit/barf-backward "(|a b c)")))
+    (is (= "a (|)" (edited paredit/barf-backward "(a|)"))))
+  (testing "nothing from an empty list, or without one"
+    (are [from] (nil? (edited paredit/barf-backward from))
+      "(|)"
+      "a| b")))
+
+(deftest join-test
+  (are [from to] (= to (edited paredit/join from))
+    "(a) |(b)" "(a |b)"
+    "(a)| (b)" "(a| b)"
+    "(a)|(b)" "(a |b)"
+    "[a] |[b]" "[a |b]"
+    "#{a} |#{b}" "#{a |b}")
+  (testing "nothing of two kinds of list, of one with a prefix, or of what's no list"
+    (are [from] (nil? (edited paredit/join from))
+      "(a) |[b]"
+      "#{a} |{b c}"
+      "(a) |'(b)"
+      "a |b")))
+
+(deftest split-test
+  (are [from to] (= to (edited paredit/split from))
+    "(a |b)" "(a) |(b)"
+    "(a| b)" "(a) |(b)"
+    "[a b |c d]" "[a b] |[c d]"
+    "#{a |b}" "#{a} |#{b}"
+    "(a |)" "(a) |()")
+  (testing "nothing in the middle of a token, or outside of a list"
+    (are [from] (nil? (edited paredit/split from))
+      "(fo|o)"
+      "a |b")))
+
+(deftest transpose-test
+  (are [from to] (= to (edited paredit/transpose from))
+    "(a |b)" "(b a|)"
+    "(a| b)" "(b a|)"
+    "a |b" "b a|"
+    "(x '(a) |[b])" "(x [b] '(a)|)"
+    "(a ; c\n |b)" "(b ; c\n a|)")
+  (testing "nothing without a form on each side, in the same list"
+    (are [from] (nil? (edited paredit/transpose from))
+      "(a b|)"
+      "(|a b)")))
+
 (deftest toggle-discard-test
   (testing "#_ in front of the form at the cursor"
     (are [from to] (= to (edited paredit/toggle-discard from))

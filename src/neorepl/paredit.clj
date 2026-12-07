@@ -129,6 +129,96 @@
     [(str (subs text 0 start) "(" (subs text start end) ")" (subs text end))
      (inc start)]))
 
+(defn- prev-form
+  "Where the form that ends at or before position starts and ends, as
+  [start end], without leaving the list whose opener is open, if there's
+  one."
+  [lexed position open]
+  (when-let [start (lexer/backward lexed position)]
+    (when-let [end (lexer/forward lexed start)]
+      (when (and (>= start (:end open 0)) (<= end position))
+        [start end]))))
+
+(defn slurp-backward
+  "Moves the opener of the list the cursor's in, with its prefixes, before
+  the form before it."
+  [text cursor]
+  (let [lexed (lexer/lex text)]
+    (when-let [[open close] (around lexed cursor)]
+      (let [from (lexer/backward lexed (:end close))]
+        (when-let [[start] (prev-form lexed from (first (around lexed (:start open))))]
+          (let [space (gap lexed from (:end open))]
+            [(str (subs text 0 start)
+                  (subs text from (:end open))
+                  (subs text start from)
+                  space
+                  (subs text (:end open)))
+             (+ cursor (count space))]))))))
+
+(defn barf-backward
+  "Moves the opener of the list the cursor's in, with its prefixes, after
+  its first form, and the cursor with it when it was in that form."
+  [text cursor]
+  (let [lexed (lexer/lex text)]
+    (when-let [[open close] (around lexed cursor)]
+      (when-let [[_ end] (next-form lexed (:end open) open)]
+        (when (<= end (:start close))
+          (let [from (lexer/backward lexed (:end close))
+                ;; Where what's left in the list starts, or its closer.
+                to (or (some #(when (>= (:start %) end) (:start %)) (:tokens lexed)) (:start close))
+                opener (subs text from (:end open))
+                lead (gap lexed from (:end open))
+                space (if (= to end) " " "")]
+            [(str (subs text 0 from) lead (subs text (:end open) to) space opener (subs text to))
+             (+ (max cursor to) (count lead) (count space))]))))))
+
+(defn join
+  "Makes one list of the two the cursor's between, of the same kind."
+  [text cursor]
+  (let [{:keys [tokens] :as lexed} (lexer/lex text)
+        close (last (filter #(<= (:end %) cursor) tokens))
+        open (first (filter #(>= (:start %) cursor) tokens))]
+    (when (and (= :close (:type close)) (= :open (:type open))
+               (= (subs text (:start close) (:end close)) (lexer/closer text open))
+               ;; The same opener as the first one's, a set's being no map's.
+               (= (subs text (:start open) (:end open))
+                  (some->> (around lexed (:start close)) first (#(subs text (:start %) (:end %))))))
+      (let [space (if (= (:end close) (:start open)) " " "")]
+        [(str (subs text 0 (:start close)) (subs text (:end close) (:start open)) space (subs text (:end open)))
+         (+ (dec cursor) (count space))]))))
+
+(defn split
+  "Makes two lists of the one the cursor's in, of what's before it and
+  what's after."
+  [text cursor]
+  (let [lexed (lexer/lex text)]
+    (when-let [[open close] (around lexed cursor)]
+      ;; Not in the middle of a token, which would make two of it.
+      (when-not (some #(< (:start %) cursor (:end %)) (:tokens lexed))
+        (let [before (str/trimr (subs text 0 cursor))]
+          [(str before
+                (subs text (:start close) (:end close))
+                " "
+                (subs text (:start open) (:end open))
+                (str/triml (subs text cursor)))
+           (+ (count before) (- (:end close) (:start close)) 1)])))))
+
+(defn transpose
+  "Swaps the form before the cursor with the one after it, in the same
+  list, and leaves the cursor after both."
+  [text cursor]
+  (let [lexed (lexer/lex text)
+        open (first (around lexed cursor))]
+    (when-let [[before-start before-end] (prev-form lexed cursor open)]
+      (when-let [[after-start after-end] (next-form lexed cursor open)]
+        (when (<= before-end after-start)
+          [(str (subs text 0 before-start)
+                (subs text after-start after-end)
+                (subs text before-end after-start)
+                (subs text before-start before-end)
+                (subs text after-end))
+           after-end])))))
+
 (defn toggle-discard
   "Puts #_ in front of the form at the cursor, or takes away the one that's
   in front of it."

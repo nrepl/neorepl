@@ -520,7 +520,12 @@
    ["neorepl-kill-sexp" "Kill the form after the cursor"]
    ["neorepl-slurp-forward" "Slurp the next form into the list the cursor's in"]
    ["neorepl-barf-forward" "Barf the last form out of it"]
+   ["neorepl-slurp-backward" "Slurp the form before the list into it"]
+   ["neorepl-barf-backward" "Barf its first form out"]
    ["neorepl-splice-sexp" "Splice the list, taking its delimiters away"]
+   ["neorepl-join-sexps" "Join the two lists the cursor's between"]
+   ["neorepl-split-sexp" "Split the list at the cursor"]
+   ["neorepl-transpose-sexps" "Swap the forms before and after the cursor"]
    ["neorepl-raise-sexp" "Raise the form at the cursor in place of the list"]
    ["neorepl-wrap-round" "Wrap the form at the cursor in parentheses"]
    ["neorepl-toggle-discard" "Put #_ in front of the form at the cursor, or take it away"]
@@ -748,7 +753,9 @@
             ;; vi's insert mode, and C-) and C-} are keys no terminal sends,
             ;; so slurp and barf go after C-x, and vi's command mode has
             ;; keys of its own: ( and ) by form, as they are by sentence
-            ;; there, vim-sexp's >) and <), and the rest after a backslash.
+            ;; there, vim-sexp's >) and <), <( and >(, and the rest after a
+            ;; backslash. M-J and M-S were the lowercase keys', so M-S
+            ;; spliced.
             (let [emacs ^KeyMap (.get (.getKeyMaps reader) LineReader/EMACS)
                   vi ^KeyMap (.get (.getKeyMaps reader) LineReader/VICMD)
                   meta-ctrl #(str "\u001b" (KeyMap/ctrl %))
@@ -764,7 +771,12 @@
                        ["neorepl-down-list" (meta-ctrl \D) "\\d" (moving lexer/down)]
                        ["neorepl-slurp-forward" (str (KeyMap/ctrl \X) ")") ">)" paredit/slurp-forward]
                        ["neorepl-barf-forward" (str (KeyMap/ctrl \X) "}") "<)" paredit/barf-forward]
+                       ["neorepl-slurp-backward" (str (KeyMap/ctrl \X) "(") "<(" paredit/slurp-backward]
+                       ["neorepl-barf-backward" (str (KeyMap/ctrl \X) "{") ">(" paredit/barf-backward]
                        ["neorepl-splice-sexp" "\u001bs" "\\s" paredit/splice]
+                       ["neorepl-join-sexps" "\u001bJ" "\\J" paredit/join]
+                       ["neorepl-split-sexp" "\u001bS" "\\S" paredit/split]
+                       ["neorepl-transpose-sexps" (meta-ctrl \T) "\\t" paredit/transpose]
                        ["neorepl-raise-sexp" "\u001br" "\\r" paredit/raise]
                        ["neorepl-wrap-round" "\u001b(" "\\w" paredit/wrap]
                        ["neorepl-toggle-discard" "\u001b;" "\\c" paredit/toggle-discard]]]

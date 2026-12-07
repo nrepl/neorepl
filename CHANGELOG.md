@@ -20,6 +20,7 @@
 - [#121](https://github.com/nrepl/neorepl/pull/121): TAB completes the REPL's commands, and what `,set` and `,highlight` take, a command's argument and what it does show under the input as it's typed, and `,keys` lists the keys neorepl adds to the line editor.
 - [#123](https://github.com/nrepl/neorepl/pull/123): vi's command mode has keys for moving by form and for the paredit edits, and M-; (`\\c` in vi) puts `#_` in front of the form at the cursor or takes it away.
 - [#124](https://github.com/nrepl/neorepl/pull/124): The `unresolved` highlight feature, off by default, shows the symbols that name nothing where the REPL is, like a typo, before the input's evaluated.
+- [#125](https://github.com/nrepl/neorepl/pull/125): The REPL has paredit's backward slurp and barf, on `C-x (` and `C-x {`, split on M-S, join on M-J and transpose on C-M-t, with keys in vi's command mode too.
 
 ### Changes
 
