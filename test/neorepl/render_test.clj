@@ -1,5 +1,6 @@
 (ns neorepl.render-test
   (:require [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [are deftest is testing]]
             [neorepl.lexer :as lexer]
             [neorepl.render :as render]
@@ -262,6 +263,12 @@
     {:phase "throw" :name "my.app/g" :depth 1 :error "clojure.lang.ExceptionInfo: Boom"}
     "│ └─✗ clojure.lang.ExceptionInfo: Boom"))
 
+(deftest listings-width-test
+  (testing "the settings and the highlight features list in 80 columns"
+    (doseq [line (mapcat str/split-lines [(render/settings-text settings/defaults)
+                                          (render/features-text (constantly true))])]
+      (is (<= (count line) 80) line))))
+
 (deftest keys-text-test
   (testing "keys the way Emacs writes them"
     (are [keys name] (= name (render/key-name keys))
@@ -297,21 +304,21 @@
                               ["\u0018\u0010" "Turn the pretty setting on or off"]])))))
 
 (deftest settings-text-test
-  (is (= (str "autopair       off       Close parentheses, brackets, braces and quotes as they're typed\n"
+  (is (= (str "autopair       off       Close brackets and quotes as they're typed\n"
               "autoreload     off       Reload what changed before each evaluation\n"
               "color          on        Colors, unless NO_COLOR is set\n"
-              "delimiters     plain     Parentheses and the like: plain, dim, or a rainbow by depth\n"
-              "eldoc          on        The called function's arglists, under the input (C-x C-h)\n"
+              "delimiters     plain     How brackets look: plain, dim or rainbow\n"
+              "eldoc          on        The call's arglists, under the input (C-x C-h)\n"
               "hints          on        What could fix an error, and where to see more of it\n"
-              "outcome        on        The last evaluation's outcome and time, right of the prompt\n"
-              "pretty         on        Values pretty printed, as wide as the terminal (C-x C-p)\n"
+              "outcome        on        How the last evaluation went, right of the prompt\n"
+              "pretty         on        Values pretty printed to the terminal's width (C-x C-p)\n"
               "print-length   off       The items of a collection a value shows, or all\n"
               "print-level    off       How deep into collections a value shows, or all the way\n"
-              "quiet          off       Leave out server output, taps and trace events (C-x C-q)\n"
-              "semantic       on        Symbols colored by what they name, the ,highlight features that ask the server\n"
+              "quiet          off       No server output, taps or trace events (C-x C-q)\n"
+              "semantic       on        Symbols colored by what they name\n"
               "server-output  on        What the server's System/out and System/err get\n"
               "taps           on        The values sent to tap>\n"
-              "theme          terminal  The colors: terminal, for the terminal's own, or a theme's\n"
+              "theme          terminal  The colors: the terminal's, or a theme's\n"
               "tooling        off       nREPL's and cider-nrepl's namespaces in apropos and ,ns")
          (render/settings-text settings/defaults)))
   (is (re-find #"(?m)^print-length   100       The items"

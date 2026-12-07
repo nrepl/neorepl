@@ -55,6 +55,11 @@
                                  "like {:function true}, the features being "
                                  (str/join ", " (map (comp name :name) settings/highlight-features)))]}
                 (read "{:highlight {:macros true}}")))
+         (testing "keeping the entries that are right"
+           (let [{:keys [settings problems]} (read "{:highlight {:function true :bogus true}}")]
+             (is (= {:highlight {:function true}} settings))
+             (is (= 1 (count problems)))
+             (is (str/includes? (first problems) "{:bogus true}"))))
          (is (= 1 (count (:problems (read "{:highlight {:macro 1}}")))))
          (is (= 1 (count (:problems (read "{:highlight [:macro]}"))))))
        (testing "a file that's no map of settings"

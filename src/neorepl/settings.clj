@@ -14,34 +14,34 @@
   :limit? ones, a number, or off as false, and the ones with :choices, one
   of those, as :theme is the name of one of theme/themes."
   [{:name :autopair :default false
-    :help "Close parentheses, brackets, braces and quotes as they're typed"}
+    :help "Close brackets and quotes as they're typed"}
    {:name :autoreload :default false :toggle? false
     :help "Reload what changed before each evaluation"}
    {:name :color :default true
     :help "Colors, unless NO_COLOR is set"}
    {:name :delimiters :default "plain" :choices ["dim" "plain" "rainbow"]
-    :help "Parentheses and the like: plain, dim, or a rainbow by depth"}
+    :help "How brackets look: plain, dim or rainbow"}
    {:name :eldoc :default true :key \H
-    :help "The called function's arglists, under the input"}
+    :help "The call's arglists, under the input"}
    {:name :hints :default true
     :help "What could fix an error, and where to see more of it"}
-   {:name :outcome :default true :help "The last evaluation's outcome and time, right of the prompt"}
+   {:name :outcome :default true :help "How the last evaluation went, right of the prompt"}
    {:name :pretty :default true :key \P
-    :help "Values pretty printed, as wide as the terminal"}
+    :help "Values pretty printed to the terminal's width"}
    {:name :print-length :default false :limit? true
     :help "The items of a collection a value shows, or all"}
    {:name :print-level :default false :limit? true
     :help "How deep into collections a value shows, or all the way"}
    {:name :quiet :default false :key \Q
-    :help "Leave out server output, taps and trace events"}
+    :help "No server output, taps or trace events"}
    {:name :semantic :default true
-    :help "Symbols colored by what they name, the ,highlight features that ask the server"}
+    :help "Symbols colored by what they name"}
    {:name :server-output :default true
     :help "What the server's System/out and System/err get"}
    {:name :taps :default true
     :help "The values sent to tap>"}
    {:name :theme :default theme/default :choices (sort (keys theme/themes))
-    :help "The colors: terminal, for the terminal's own, or a theme's"}
+    :help "The colors: the terminal's, or a theme's"}
    {:name :tooling :default false
     :help "nREPL's and cider-nrepl's namespaces in apropos and ,ns"}])
 
@@ -170,10 +170,14 @@
                                  (map? v) (assoc-in [:settings k]
                                                     (into {} (filter #(empty? (theme/problems (into {} [%])))) v))))
                              (= :highlight k)
-                             (if (and (map? v) (every? (fn [[feature on?]] (and (contains? highlight-defaults feature) (boolean? on?))) v))
-                               (assoc-in read [:settings k] v)
-                               (update read :problems conj (str file " sets " k " to " (pr-str v) ", which takes a map of features to true or false, like {:function true}, the features being "
-                                                                (str/join ", " (map (comp name :name) highlight-features)))))
+                             (let [good? (fn [[feature on?]] (and (contains? highlight-defaults feature) (boolean? on?)))
+                                   bad (when (map? v) (remove good? v))]
+                               ;; The entries that are right count, as :colors' do.
+                               (cond-> read
+                                 (and (map? v) (some good? v)) (assoc-in [:settings k] (into {} (filter good?) v))
+                                 (or (not (map? v)) (seq bad))
+                                 (update :problems conj (str file " sets " k " to " (pr-str (if (map? v) (into {} bad) v)) ", which takes a map of features to true or false, like {:function true}, the features being "
+                                                             (str/join ", " (map (comp name :name) highlight-features))))))
                              (not (contains? defaults k)) (update read :problems conj (str file " sets " (pr-str k) ", which is no setting"))
                              (cond
                                (limits k) (or (false? v) (pos-int? v))
