@@ -288,6 +288,11 @@
       (is (= ["on" "off"] (map :candidate (completions ",set eldoc " 11))))
       (is (= ["off"] (map :candidate (completions ",set print-length " 18))))
       (is (= ["on" "off"] (map :candidate (completions ",highlight macro " 17))))
+      (is (= ["on" "off"] (map :candidate (completions ",autoreload " 12))))
+      (testing "but not past what the command takes, or for what it doesn't know"
+        (is (empty? (completions ",set theme dracula " 19)))
+        (is (empty? (completions ",highlight bogus " 17)))
+        (is (empty? (completions ",autoreload on " 15))))
       (testing "going by what's before the cursor"
         (is (= ["help"] (map :candidate (completions ",help" 3)))))
       (testing "and none of them in code, or in a command's other arguments"
@@ -420,6 +425,13 @@
           (screen #"bck-i-search: _")
           (type "(sx\u007ft\r")
           (is (screen #"(?s)\n\"41\"\n.*\n\"41\"\nuser=> $")))))))
+
+(deftest astral-characters-test
+  (testing "completion takes the word at the cursor with emoji before it, which JLine counts once each"
+    (call-with-repl {}
+      (fn [type screen]
+        (type "[\"😀😀\" (mapc\t identity [[1]])]\r")
+        (is (screen #"\n\[\"😀😀\" \(1\)\]\nuser=> $"))))))
 
 (deftest eval-form-test
   (testing "C-x Enter evaluates the form at the cursor, and brings back the input"
@@ -995,8 +1007,8 @@
   (call-with-repl {}
     (fn [type screen]
       (type ",set\r")
-      (is (screen #"\nautoreload +off +Reload what changed before each evaluation\n(?s).*\ntaps +on +The values sent to tap>\ntheme +terminal +The colors: terminal, for the terminal's own, or a theme's\ntooling +off +nREPL's and cider-nrepl's namespaces in apropos and ,ns\nuser=> $"))
-      (is (screen #"(?m)^eldoc +off +The called function's arglists, under the input \(C-x C-h\)$"))
+      (is (screen #"\nautoreload +off +Reload what changed before each evaluation\n(?s).*\ntaps +on +The values sent to tap>\ntheme +terminal +The colors: the terminal's, or a theme's\ntooling +off +nREPL's and cider-nrepl's namespaces in apropos and ,ns\nuser=> $"))
+      (is (screen #"(?m)^eldoc +off +The call's arglists, under the input \(C-x C-h\)$"))
       (testing "turning one on, off, or the other way"
         (type ",set eldoc on\r")
         (is (screen #"\neldoc on\nuser=> $"))
@@ -1925,10 +1937,3 @@
                  (is (= "(ns st.demo)\n(def x 2)\n" (slurp (opened)))))))
            (testing "unless it isn't there"
              (is (str/starts-with? (open jar "st/gone.clj") "Can't open jar:file:")))))))))
-(deftest astral-characters-test
-  (testing "completion takes the word at the cursor with emoji before it, which JLine counts once each"
-    (call-with-repl {}
-      (fn [type screen]
-        (type "[\"😀😀\" (mapc\t identity [[1]])]\r")
-        (is (screen #"\n\[\"😀😀\" \(1\)\]\nuser=> $"))))))
-

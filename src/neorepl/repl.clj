@@ -131,21 +131,27 @@
             :run #(switch-session %1 %2)}
            {:name "autoreload" :arg "on|off" :optional? true
             :help "Reload what changed before each evaluation, or stop"
-            :run #(autoreload %1 %2)}
+            :run #(autoreload %1 %2)
+            :complete (fn [words]
+                        (when (= 1 (count words))
+                          [["on"] ["off"]]))}
            {:name "set" :arg "NAME [VALUE]" :optional? true
             :help "List the settings, or set NAME, or toggle it"
             :run #(change-setting %1 %2)
             :complete (fn [[k & more]]
-                        (if more
-                          (map vector (settings/values (keyword k)))
-                          (map (juxt (comp name :name) :help) settings/all)))}
+                        (case (count more)
+                          0 (map (juxt (comp name :name) :help) settings/all)
+                          1 (map vector (settings/values (keyword k)))
+                          nil))}
            {:name "highlight" :arg "NAME [on|off]" :optional? true
             :help "List what gets highlighted, or turn NAME on or off"
             :run #(change-highlighting %1 %2)
-            :complete (fn [[_ & more]]
-                        (if more
-                          [["on"] ["off"]]
-                          (map (juxt (comp name :name) :help) settings/highlight-features)))}
+            :complete (fn [[k & more]]
+                        (case (count more)
+                          0 (map (juxt (comp name :name) :help) settings/highlight-features)
+                          1 (when (contains? settings/highlight-defaults (keyword k))
+                              [["on"] ["off"]])
+                          nil))}
            {:name "keys" :help "List the REPL's keys, and the line editor's worth knowing"
             :run (fn [{:keys [bindings]} _]
                    (out (if bindings
