@@ -41,6 +41,15 @@ since Escape leaves vi's insert mode, but the widgets are there for the
 inputrc to bind: `neorepl-forward-sexp`, `neorepl-backward-sexp`,
 `neorepl-backward-up-list`, `neorepl-down-list` and `neorepl-kill-sexp`.
 
+A few of paredit's edits are there too, the ones that move delimiters around
+without unbalancing them. `C-x )` slurps the form after the list the cursor
+is in into it, and `C-x }` barfs its last form out (paredit has them on C-)
+and C-}, which a terminal can't send). M-s splices the list, taking its
+delimiters away, M-r raises the form at the cursor in place of the list it's
+in, and M-( wraps that form in parentheses. Their widgets are
+`neorepl-slurp-forward`, `neorepl-barf-forward`, `neorepl-splice-sexp`,
+`neorepl-raise-sexp` and `neorepl-wrap-round`.
+
 With the `autopair` setting on, typing `(`, `[`, `{` or `"` puts in what
 closes it too, typing the closer steps over the one that's already there,
 and Backspace on an empty pair deletes both. None of that happens inside a

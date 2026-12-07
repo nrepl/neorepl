@@ -639,7 +639,10 @@
     (when-let [[from to] (first (filter around? (map with-prefixes (concat closed literals))))]
       [(:start (tokens from)) (:end (tokens to))])))
 
-(def ^:private prefix-types #{:macro-char :reader-macro :discard})
+(def prefix-types
+  "The types of the tokens that go in front of a form and are part of it,
+  like a quote's."
+  #{:macro-char :reader-macro :discard})
 
 (defn forward
   "Where moving forward by a form from the cursor in the lexed text gets

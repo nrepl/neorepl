@@ -53,7 +53,7 @@ with any nREPL server out there. Here's how the three stack up in practice
 | Completion, arglists as you type | yes | completion | yes |
 | Docs | yes, and source, apropos, macroexpansion | yes, with Java docs | yes |
 | Eval at the cursor | yes | yes | no |
-| Structural editing | moving and killing by form, and pairs that close themselves | yes | no |
+| Structural editing | moving and killing by form, slurp, barf, splice, raise and wrap, and pairs that close themselves | yes | no |
 | Inspector | yes | yes | no |
 | Test runner | yes | no | no |
 | Browsing namespaces and specs, cross-references | yes | no | no |
