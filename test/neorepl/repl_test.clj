@@ -1925,3 +1925,10 @@
                  (is (= "(ns st.demo)\n(def x 2)\n" (slurp (opened)))))))
            (testing "unless it isn't there"
              (is (str/starts-with? (open jar "st/gone.clj") "Can't open jar:file:")))))))))
+(deftest astral-characters-test
+  (testing "completion takes the word at the cursor with emoji before it, which JLine counts once each"
+    (call-with-repl {}
+      (fn [type screen]
+        (type "[\"😀😀\" (mapc\t identity [[1]])]\r")
+        (is (screen #"\n\[\"😀😀\" \(1\)\]\nuser=> $"))))))
+

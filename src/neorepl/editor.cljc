@@ -278,13 +278,20 @@
                  [(:start token) :occurrence]))
       {})))
 
+(defn- chars
+  "Where the cursor JLine has at points is in text, counted in chars as
+  the lexer counts, where JLine counts code points, so an emoji once."
+  [^String text points]
+  (.offsetByCodePoints text 0 (min points (.codePointCount text 0 (count text)))))
+
 (defn- parsed-line
   "A ParsedLine for line whose word, the one completion completes, is what's
   before the cursor of the symbol or keyword it's in. It's a
   CompletingParsedLine, without which JLine warns."
   [^String line cursor]
-  (let [start (or (:start (lexer/symbol-at (lexer/lex line) cursor)) cursor)
-        word (subs line start cursor)]
+  (let [at (chars line cursor)
+        start (or (:start (lexer/symbol-at (lexer/lex line) at)) at)
+        word (subs line start at)]
     (reify CompletingParsedLine
       (word [_] word)
       (wordCursor [_] (count word))
@@ -423,7 +430,7 @@
         (AttributedString. buffer)
         (let [^LineReader reader reader
               styles (styles)
-              cursor (.cursor (.getBuffer reader))
+              cursor (chars buffer (.cursor (.getBuffer reader)))
               lexed (lexer/lex buffer)
               reading? (.isReading reader)]
           (when eldoc
@@ -471,7 +478,7 @@
   (reify Completer
     (complete [_ _ line candidates]
       (doseq [{:keys [candidate] :as completion} (let [line ^ParsedLine line]
-                                                   (complete (.word line) (.line line) (.cursor line)))]
+                                                   (complete (.word line) (.line line) (chars (.line line) (.cursor line))))]
         (.add ^List candidates (Candidate. candidate candidate nil (description completion) nil nil false))))))
 
 (defn- puts [^Terminal terminal capability]
@@ -756,7 +763,7 @@
                   (widget #(let [buffer (.getBuffer reader)
                                  text (str buffer)]
                              (if (and (not @raw?) (incomplete? text))
-                               (.write buffer ^CharSequence (apply str "\n" (repeat (lexer/indentation (subs text 0 (.cursor buffer))) \space)))
+                               (.write buffer ^CharSequence (apply str "\n" (repeat (lexer/indentation (subs text 0 (chars text (.cursor buffer)))) \space)))
                                ;; JLine's own.
                                (.callWidget reader (str "." LineReader/ACCEPT_LINE)))
                              true)))
@@ -774,7 +781,7 @@
                                 ;; In code points, as JLine counts.
                                 cursor (.cursor buffer)]
                             (when-let [[start end] (when-not @raw?
-                                                     (lexer/form-at (lexer/lex text) (.offsetByCodePoints text 0 cursor)))]
+                                                     (lexer/form-at (lexer/lex text) (chars text cursor)))]
                               (reset! (:put-back editor) {:text text :cursor cursor})
                               (.clear buffer)
                               (.write buffer ^CharSequence (subs text start end))
@@ -794,7 +801,7 @@
                   meta-ctrl #(str "\u001b" (KeyMap/ctrl %))
                   moving (fn [move] #(some->> (move (lexer/lex %1) %2) (vector %1)))
                   at #(let [text (str (.getBuffer reader))]
-                        [text (.offsetByCodePoints text 0 (.cursor (.getBuffer reader)))])
+                        [text (chars text (.cursor (.getBuffer reader)))])
                   go (fn [^String text to]
                        (.cursor (.getBuffer reader) (.codePointCount text 0 (int to))))]
               (doseq [[name emacs-key vi-key edit]
@@ -845,7 +852,7 @@
             ;; knows by their names what to type into a history search,
             ;; and what to delete from one.
             (let [at #(let [text (str (.getBuffer reader))]
-                        [(lexer/lex text) (.offsetByCodePoints text 0 (.cursor (.getBuffer reader)))])
+                        [(lexer/lex text) (chars text (.cursor (.getBuffer reader)))])
                   pairing? #(and (:autopair @settings) (not @raw?))
                   wrapped (fn [name handled?]
                             (.put (.getWidgets reader) name
@@ -894,7 +901,7 @@
                     :when f]
               (bind-widget reader (str "neorepl-" (name k)) (str (KeyMap/ctrl \X) (KeyMap/ctrl key))
                            #(let [buffer (.getBuffer reader)]
-                              (when-let [text (f (str buffer) (.cursor buffer) (width editor))]
+                              (when-let [text (f (str buffer) (chars (str buffer) (.cursor buffer)) (width editor))]
                                 ;; Straight to JLine: widgets run with its lock held,
                                 ;; and print-text would take the editor's on top.
                                 (.printAbove reader ^AttributedString (if code?
