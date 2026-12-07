@@ -461,7 +461,11 @@
                       (subs code (+ start from) (+ start to)))))]
     (testing "in a regex, what groups, repeats, anchors and alternates"
       (is (= ["(" "|" ")" "+" "\\d" "{" "}" "[" "]" "$"] (special "#\"(a|b)+\\d{2}[x-z]$\"")))
-      (is (= [] (special "#\"\" #\"abc\""))))
+      (is (= [] (special "#\"\" #\"abc\"")))
+      (testing "with what a group starts with, a class of characters by name, and nothing in a quote"
+        (is (= ["(?i" ")" "(?<nm>" ")" "(?:" ")" "\\k<nm>" "\\p{L}" "\\x41"]
+               (special "#\"(?i)(?<nm>a)(?:b)\\k<nm>\\p{L}\\x41\"")))
+        (is (= ["\\Q(a.b)*\\E" "+"] (special "#\"\\Q(a.b)*\\E+\"")))))
     (testing "in the string format and printf are called with, the directives"
       (is (= ["%s" "%5.2f" "%%" "%d" "\\n"] (special "(format \"%s is %5.2f%% of %d\\n\" a b c)")))
       (is (= ["%1$tY" "%<tm"] (special "(printf \"%1$tY-%<tm\" d)")))
@@ -590,6 +594,13 @@
     "(doseq [[k v] m] (println k v))" #{"k" "v"}
     "(loop [i 0 acc []] (recur (inc i) acc))" #{"i" "acc"}
     "(letfn [(go [n] (inc n))] (go 1))" #{"go" "n"}
+    "(letfn [(go ([n] n) ([n m] (go m)))] (go 1))" #{"go" "n" "m"}
+    "(fn self [n] (self n))" #{"self" "n"}
+    "(let [{:keys [a/b ::c :d e]} m] b)" #{"b" "c" "d" "e"}
+    "(let [{k :keys} m] k)" #{"k"}
+    "(with-local-vars [v 1] @v)" #{"v"}
+    "(areduce xs i ret 0 (+ ret i))" #{"i" "ret"}
+    "(let [a 1 #_#_b 2 c 3] c)" #{"a" "c"}
     "(try (f) (catch Exception e (str e)))" #{"e"}
     "(as-> 1 v (inc v))" #{"v"}
     "(reify Foo (bar [this x] x))" #{"this" "x"}

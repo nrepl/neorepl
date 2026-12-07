@@ -454,7 +454,14 @@
   [{s :text :keys [tokens]}]
   (let [string (re-pattern (str "(?s)" string-escape))
         format-string (re-pattern (str "(?s)" string-escape "|" format-directive))
-        regex #"(?s)\\.|[\[\]()|^$.*+?{}]"
+        regex (re-pattern (str "(?s)\\\\Q.*?(?:\\\\E|$)"            ; a quote, literal to its end
+                               "|\\\\[pP]\\{[^}]*\\}"               ; \p{L}
+                               "|\\\\x[0-9a-fA-F]{2}|\\\\u[0-9a-fA-F]{4}|\\\\0[0-7]{1,3}"
+                               "|\\\\k<[^>]*>"                       ; a group, by name
+                               "|\\\\."
+                               ;; What a group starts with: its name, a lookaround, flags.
+                               "|\\(\\?(?:<[a-zA-Z][a-zA-Z0-9]*>|<[=!]|[=!>:]|[a-zA-Z-]+:?)"
+                               "|[\\[\\]()|^$.*+?{}]"))
         formats? (fn [i]
                    (and (> i 1)
                         (= :open (:type (tokens (- i 2))))
@@ -506,7 +513,7 @@
   "The heads of the forms whose second element is a vector of bindings,
   names and what they're bound to in turn."
   #{"let" "let*" "loop" "loop*" "for" "doseq" "dotimes" "if-let" "when-let" "if-some" "when-some"
-    "when-first" "with-open" "go-loop"})
+    "when-first" "with-open" "go-loop" "with-local-vars"})
 
 (def ^:private param-heads
   "The heads of the forms whose vectors are parameters, or fields."
@@ -520,26 +527,29 @@
 (defn locals
   "The names the lexed code binds, as far as its shape tells: the
   parameters of functions and methods, what let and the like bind,
-  destructured names with them, letfn's functions, and what catch and as->
-  name. They're the code's own, wherever in it they're bound, so a name
-  that's a local in one form counts as one in the next. Type hints and
-  other metadata aren't names."
+  destructured names with them, a fn's own name, letfn's functions, and
+  what catch, as-> and areduce name. They're the code's own, wherever in
+  it they're bound, so a name that's a local in one form counts as one in
+  the next. Type hints and other metadata aren't names."
   [{s :text :keys [tokens]}]
   (let [unqualified #(subs % (inc (.lastIndexOf ^String % "/")))]
     (loop [[token & more] (remove #(= :comment (:type %)) tokens)
            ;; The forms the token's in, innermost last, each with the :role
            ;; of its elements, if they have one, its :head when it's a list
-           ;; that starts with a symbol, and how many elements it's had, :n.
+           ;; that starts with a symbol, how many elements it's had, :n,
+           ;; and the :last of them that's no list, as text.
            frames [{:n 0}]
-           ;; Whether the form that comes next is metadata, or discarded.
-           skip? false
+           ;; How many of the forms that come next are metadata, or
+           ;; discarded.
+           skip 0
            found #{}]
       (if-not token
         found
         (let [{:keys [role head n] :as frame} (peek frames)
               outer (peek (pop frames))
               counted (conj (pop frames) (update frame :n inc))
-              token-text (text s token)]
+              token-text (text s token)
+              skip? (pos? skip)]
           (case (:type token)
             :open
             (let [vector? (= "[" token-text)
@@ -551,41 +561,59 @@
                          (= :params role) :names
                          (and list? (= :functions role)) :function
                          (and vector? (= :function role)) :params
+                         ;; One of a letfn function's arities.
+                         (and list? (= :function role) (not (:params? frame))) :arity
+                         (and vector? (= :arity role) (zero? n)) :params
                          (and vector? head (= 1 n) (binding-heads head)) :bindings
                          (and vector? head (= 1 n) (= "letfn" head)) :functions
                          (and vector? head (param-heads head)) :params
                          ;; An arity of its own, or a method.
                          (and vector? (zero? n) (not head) (param-heads (:head outer))) :params
-                         (and vector? (= 1 n) head (method-heads (:head outer))) :params)]
+                         (and vector? (= 1 n) head (method-heads (:head outer))) :params)
+                  at (dec (count counted))]
               (recur more
-                     (conj (if skip? frames (assoc-in counted [(dec (count counted)) :let?] false))
-                           {:n 0 :role role})
-                     false found))
+                     (conj (if skip?
+                             frames
+                             (-> counted
+                                 (assoc-in [at :let?] false)
+                                 (cond-> (= :params role) (assoc-in [at :params?] true))))
+                           {:n 0 :role role
+                            ;; The forms still to skip once this one's over.
+                            :skip (max 0 (dec skip))
+                            ;; {:keys [...]}, whose keywords are names too.
+                            :keys? (boolean (and vector? (= :names role)
+                                                 (re-matches #"::?(?:.+/)?keys" (str (:last frame)))))})
+                     0 found))
             :close
-            (recur more (if (next frames) (pop frames) frames) false found)
+            (recur more (if (next frames) (pop frames) frames) (:skip frame 0) found)
             (:macro-char :discard :reader-macro)
-            (recur more frames (or skip? (= :discard (:type token)) (= "^" token-text)) found)
+            (recur more frames (cond-> skip (or (= :discard (:type token)) (= "^" token-text)) inc) found)
             (cond
-              skip? (recur more frames false found)
-              (= :skipped role) (recur more frames false found)
+              skip? (recur more frames (dec skip) found)
+              (= :skipped role) (recur more frames 0 found)
               (= :symbol (:type token))
               (let [name? (and (not= "&" token-text)
                                (or (#{:params :names} role)
                                    (and (= :bindings role) (even? n))
                                    (and (= :function role) (zero? n))
-                                   (and (= 2 n) (#{"catch" "as->"} head))))]
+                                   (and (= 1 n) (#{"fn" "fn*"} head))
+                                   (and (= 2 n) (#{"catch" "as->"} head))
+                                   (and (#{2 3} n) (#{"areduce" "amap"} head))))]
                 (recur more
-                       (cond-> counted
+                       (cond-> (assoc-in counted [(dec (count counted)) :last] token-text)
                          (and (zero? n) (not role)) (assoc-in [(dec (count counted)) :head] (unqualified token-text)))
-                       false
-                       (cond-> found name? (conj token-text))))
+                       0
+                       (cond-> found name? (conj (unqualified token-text)))))
               :else
               (recur more
-                     (cond-> counted
+                     (cond-> (assoc-in counted [(dec (count counted)) :last] token-text)
                        ;; for's and doseq's :let, with bindings of its own.
                        (and (= :bindings role) (= ":let" token-text))
                        (assoc-in [(dec (count counted)) :let?] true))
-                     false found))))))))
+                     0
+                     (cond-> found
+                       (and (:keys? frame) (= :keyword (:type token)))
+                       (conj (unqualified (str/replace token-text #"^::?" ""))))))))))))
 
 (defn delimiter-match
   "What the delimiter at the cursor in the lexed text pairs with, taking the
