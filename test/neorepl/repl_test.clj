@@ -407,7 +407,19 @@
         (type "[1\r")
         (is (screen #"#_=> +$"))
         (type "]\r")
-        (is (screen #"\n\[1\]\nuser=> $"))))))
+        (is (screen #"\n\[1\]\nuser=> $")))))
+  (testing "a history search takes openers, quotes and Backspace as it always did, the setting on or off"
+    (doseq [autopair [true false]]
+      (call-with-repl {:autopair autopair}
+        (fn [type screen]
+          (type "(str 41)\r")
+          (screen #"\n\"41\"\nuser=> $")
+          (type "[1 2]\r")
+          (screen #"\n\[1 2\]\nuser=> $")
+          (type "\u0012")
+          (screen #"bck-i-search: _")
+          (type "(sx\u007ft\r")
+          (is (screen #"(?s)\n\"41\"\n.*\n\"41\"\nuser=> $")))))))
 
 (deftest eval-form-test
   (testing "C-x Enter evaluates the form at the cursor, and brings back the input"
