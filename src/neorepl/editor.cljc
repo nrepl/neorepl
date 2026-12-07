@@ -533,11 +533,33 @@
    ["neorepl-close-pair" nil]
    ["neorepl-delete-pair" nil]])
 
+(def ^:private line-editor-help
+  "What the widgets of JLine's that ,keys lists do, after neorepl's own,
+  in its order: the ones worth looking up, not every key that moves the
+  cursor."
+  [["expand-or-complete" "Complete the word at the cursor"]
+   ["menu-complete" "Complete the word at the cursor"]
+   ["history-incremental-search-backward" "Search the history backward"]
+   ["history-incremental-search-forward" "Search it forward"]
+   ["up-line-or-history" "Go up a line, or to the input before"]
+   ["down-line-or-history" "Go down a line, or to the input after"]
+   ["undo" "Undo"]
+   ["redo" "Redo"]
+   ["kill-line" "Kill to the end of the line"]
+   ["kill-whole-line" "Kill the line"]
+   ["backward-kill-word" "Kill the word before the cursor"]
+   ["kill-word" "Kill the word after it"]
+   ["yank" "Yank what was killed last"]
+   ["yank-pop" "Yank what was killed before that, after a yank"]
+   ["set-mark-command" "Set the mark"]
+   ["exchange-point-and-mark" "Swap the cursor and the mark"]
+   ["clear-screen" "Clear the screen"]])
+
 (defn- help-of
   "What the widget called name does, for ,keys: widget-help's, or for one
-  that toggles a setting, that."
+  that toggles a setting, that, or line-editor-help's."
   [name]
-  (or (some (fn [[widget help]] (when (= name widget) help)) widget-help)
+  (or (some (fn [[widget help]] (when (= name widget) help)) (concat widget-help line-editor-help))
       (some->> (re-matches #"neorepl-toggle-(.+)" name) second (format "Turn the %s setting on or off"))))
 
 (defn- bind-widget
@@ -879,23 +901,26 @@
 
 (defn bindings
   "The keys neorepl's widgets are on in the keymaps the editor reads with,
-  the inputrc's too, as [keys help] pairs, in the order of widget-help and
-  then the settings': the characters the keys send, and what the widget
-  does. vi's command mode comes after its insert mode, when that's what
-  the editor's in."
+  the inputrc's too, and then the keys of the line editor's own that
+  line-editor-help has, as [keys help] pairs, in the order of widget-help,
+  the settings', and line-editor-help: the characters the keys send, and
+  what the widget does. vi's command mode comes after its insert mode,
+  when that's what the editor's in. The sequences a terminal sends for a
+  key of its own, like an arrow's, aren't keys to read."
   [{:keys [^LineReader reader]}]
   (let [main ^KeyMap (.get (.getKeyMaps reader) LineReader/MAIN)
         maps (cond-> [main]
                (identical? main (.get (.getKeyMaps reader) LineReader/VIINS))
                (conj (.get (.getKeyMaps reader) LineReader/VICMD)))
-        order (into {} (map-indexed (fn [i [widget]] [widget i]) widget-help))]
+        own (into {} (map-indexed (fn [i [widget]] [widget i]) widget-help))
+        others (into {} (map-indexed (fn [i [widget]] [widget (+ 10000 i)]) line-editor-help))]
     (->> (for [^KeyMap keymap maps
                [keys bound] (.getBoundKeys keymap)
-               :when (instance? Reference bound)
+               :when (and (instance? Reference bound) (not (re-find #"^\u001b[\[O]" keys)))
                :let [widget (.name ^Reference bound)
-                     help (when (str/starts-with? widget "neorepl-") (help-of widget))]
+                     help (help-of widget)]
                :when help]
-           [keys help (order widget (count order))])
+           [keys help (or (own widget) (others widget) 5000)])
          distinct
          (sort-by peek)
          (mapv pop))))
