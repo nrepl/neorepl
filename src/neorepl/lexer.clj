@@ -665,8 +665,8 @@
 (defn forward
   "Where moving forward by a form from the cursor in the lexed text gets
   to: the end of the form that starts at or after it, prefixes and all, or
-  of the token it's in, or past the closer in the way, out of the form
-  it's in. Nil with nothing ahead."
+  of the token it's in, a prefix's form with it, or past the closer in the
+  way, out of the form it's in. Nil with nothing ahead."
   [{s :text :keys [tokens]} cursor]
   (let [tokens (vec (remove #(= :comment (:type %)) tokens))
         i (first (keep-indexed (fn [i {:keys [end]}] (when (< cursor end) i)) tokens))
@@ -674,51 +674,58 @@
     (when i
       (cond
         (= :close type) end
-        (and (< start cursor) (not= :open type)) end
+        (and (< start cursor) (not= :open type) (not (prefix-types type))) end
         :else (let [past (if (= :discard type)
                            (form-end s tokens (inc i))
                            (form-end s tokens i))]
                 (:end (get tokens (dec (max past (inc i))))))))))
 
+(defn- enclosing
+  "The opener of the innermost list position's in in the lexed text, as a
+  token, whether it's closed yet or not. Nil outside of any."
+  [{:keys [tokens]} position]
+  (first (reduce (fn [opens {:keys [type start] :as token}]
+                   (cond
+                     (<= position start) (reduced opens)
+                     (= :open type) (conj opens token)
+                     (= :close type) (rest opens)
+                     :else opens))
+                 ()
+                 tokens)))
+
+(defn siblings
+  "The forms right in the list of the lexed text that open opens, a token,
+  or at the top level without one, as [start end] each, a form's prefixes
+  being part of it wherever they are, as the ^:m of ^:m x is. At the top
+  level a closer that closes nothing is one too."
+  [{:keys [tokens] :as lexed} open]
+  (loop [at (:end open 0)
+         found []]
+    (let [{:keys [type start end]} (some #(when (and (<= at (:start %)) (not= :comment (:type %))) %) tokens)]
+      (cond
+        (nil? type) found
+        (and (= :close type) open) found
+        (= :close type) (recur end (conj found [start end]))
+        :else (let [end (forward lexed start)]
+                (recur end (conj found [start end])))))))
+
 (defn backward
   "Where moving backward by a form from the cursor in the lexed text gets
   to: the start of the form that ends at or before it, with its prefixes,
-  or of the token it's in, or before the opener in the way, out of the
-  form it's in. Nil with nothing behind."
-  [{:keys [tokens]} cursor]
-  (let [tokens (vec (remove #(= :comment (:type %)) tokens))
-        i (last (keep-indexed (fn [i {:keys [start]}] (when (< start cursor) i)) tokens))
-        with-prefixes (fn [i]
-                        (loop [i i]
-                          (let [{:keys [type end]} (get tokens (dec i))]
-                            (if (and (prefix-types type) (= end (:start (tokens i))))
-                              (recur (dec i))
-                              i))))]
-    (when i
-      (:start (tokens (case (:type (tokens i))
-                        :open i
-                        :close (with-prefixes
-                                 (loop [j (dec i)
-                                        depth 1]
-                                   (case (:type (get tokens j))
-                                     nil 0
-                                     :close (recur (dec j) (inc depth))
-                                     :open (if (= 1 depth) j (recur (dec j) (dec depth)))
-                                     (recur (dec j) depth))))
-                        (with-prefixes i)))))))
+  or of the one it's in, or before the opener in the way and its prefixes,
+  out of the form it's in. Nil with nothing behind."
+  [lexed cursor]
+  (let [open (enclosing lexed cursor)]
+    (or (first (last (filter #(< (first %) cursor) (siblings lexed open))))
+        (when open
+          (first (last (filter #(<= (first %) (:start open))
+                               (siblings lexed (enclosing lexed (:start open))))))))))
 
 (defn up
   "Where the form the cursor's in starts in the lexed text, the innermost
   one, at its opener, whether it's closed yet or not. Nil outside of any."
-  [{:keys [tokens]} cursor]
-  (:start (first (reduce (fn [opens {:keys [type start] :as token}]
-                           (cond
-                             (<= cursor start) (reduced opens)
-                             (= :open type) (conj opens token)
-                             (= :close type) (rest opens)
-                             :else opens))
-                         ()
-                         tokens))))
+  [lexed cursor]
+  (:start (enclosing lexed cursor)))
 
 (defn down
   "Where the next form to go into starts in the lexed text, past its
@@ -772,14 +779,15 @@
 
 (defn empty-pair?
   "Whether the cursor in the lexed text is between an opener and its
-  closer, or the quotes of an empty string, with nothing else there, so
+  closer, or the quotes of an empty string or regex, with nothing else there, so
   deleting the one takes the other with it."
   [{s :text :keys [tokens]} cursor]
   (boolean
    (some (fn [[{:keys [type end] :as before} after]]
            (or (and (= :open type) (= cursor end (:start after))
                     (= :close (:type after)) (= (closer s before) (text s after)))
-               (and (= :string type) (= (:start before) (dec cursor)) (= end (inc cursor)))))
+               (and (= :string type) (= (:start before) (dec cursor)) (= end (inc cursor)))
+               (and (= :regex type) (= (:start before) (- cursor 2)) (= end (inc cursor)))))
          (partition 2 1 (concat tokens [nil])))))
 
 (defn delimiter-error

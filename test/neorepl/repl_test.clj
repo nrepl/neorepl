@@ -259,6 +259,9 @@
         (type "(str 1 [2 3])\u0002\u0002\u0002\u001b\u0015\u001b\u000b")
         (type ":a\u001b\u0015\u001b\u0006 \u0019\r")
         (is (screen #"\n\"1:a\"\n\[2 3\]\nuser=> $")))
+      (testing "a kill at the end of a list leaves its closer"
+        (type "[1 2]\u0002\u001b\u000b\r")
+        (is (screen #"\n\[1 2\]\nuser=> $")))
       (testing "with the emoji before the cursor counted as JLine counts them"
         (type "[\"😀\" (inc 1)]\u001b\u0002\u001b\u0004\u001b\u0006 7\r")
         (is (screen #"\n\[\"😀\" 7 2\]\nuser=> $"))))))

@@ -505,7 +505,16 @@
         "a #_(b)| c" "a |#_(b) c"
         "@x|" "|@x"
         "(a ; c\n |b)" "(|a ; c\n b)"
-        "|(a)" nil))
+        "|(a)" nil)
+      (testing "with the prefixes forward takes, a space after them or not"
+        (are [from to] (= to (moved lexer/backward from))
+          "a ^:m b|" "a |^:m b"
+          "a #inst \"x\"|" "a |#inst \"x\""
+          "a ' b|" "a |' b"
+          "x #?(|:clj a)" "x |#?(:clj a)"
+          "a) b|" "a) |b")))
+    (testing "forward from the middle of a prefix takes its form"
+      (is (= "(a #_b| c)" (moved lexer/forward "(a #|_b c)"))))
     (testing "up, to the opener of the form the cursor's in, closed or not"
       (are [from to] (= to (moved lexer/up from))
         "(a [b |c] d)" "(a |[b c] d)"
@@ -561,6 +570,7 @@
         "[|]" true
         "#{|}" true
         "\"|\"" true
+        "#\"|\"" true
         "(|]" false
         "(| )" false
         "(a|)" false
