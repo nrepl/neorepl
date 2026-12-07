@@ -3,7 +3,8 @@
   on text and a cursor, by the lexer's tokens. Each returns the text and the
   cursor after it, as [text cursor], or nil when there's nothing for it to
   do there: no list around the cursor, or no form to take."
-  (:require [neorepl.lexer :as lexer]))
+  (:require [clojure.string :as str]
+            [neorepl.lexer :as lexer]))
 
 (defn- around
   "The opener and the closer of the innermost list the cursor's in, as
@@ -127,3 +128,22 @@
                         [cursor cursor])]
     [(str (subs text 0 start) "(" (subs text start end) ")" (subs text end))
      (inc start)]))
+
+(defn toggle-discard
+  "Puts #_ in front of the form at the cursor, or takes away the one that's
+  in front of it."
+  [text cursor]
+  (let [lexed (lexer/lex text)]
+    (when-let [[start] (next-form lexed cursor (first (around lexed cursor)))]
+      (if-let [discard (some #(when (and (= :discard (:type %))
+                                         (<= start (:start %))
+                                         (str/blank? (subs text start (:start %))))
+                                %)
+                             (:tokens lexed))]
+        [(str (subs text 0 (:start discard)) (subs text (:end discard)))
+         (cond
+           (>= cursor (:end discard)) (- cursor (- (:end discard) (:start discard)))
+           (> cursor (:start discard)) (:start discard)
+           :else cursor)]
+        [(str (subs text 0 start) "#_" (subs text start))
+         (cond-> cursor (>= cursor start) (+ 2))]))))

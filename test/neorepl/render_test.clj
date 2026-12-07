@@ -271,15 +271,18 @@
       "\u001bs" "M-s"
       "\u001b(" "M-("
       "\u0018)" "C-x )"
+      ">)" ">)"
+      "\\u" "\\u"
       "\t" "TAB"
       "\u001b" "ESC"))
-  (testing "a line for each widget that's on a key, with all its keys, in the order they're told about"
-    (is (= (str "C-x C-d     Show the documentation of what's at the cursor\n"
+  (testing "a line for each thing a key does, with all its keys, in the order they come"
+    (is (= (str "C-x C-d     Show the documentation\n"
                 "C-M-f, M-]  Move forward over a form\n"
                 "C-x C-p     Turn the pretty setting on or off")
-           (render/keys-text [["\u001b]" "neorepl-forward-sexp"] ["\u0018\u0010" "neorepl-toggle-pretty"]
-                              ["(" "neorepl-insert-pair"] ["\u001b\u0006" "neorepl-forward-sexp"]
-                              ["\u0018\u0004" "neorepl-doc"]])))))
+           (render/keys-text [["\u0018\u0004" "Show the documentation"]
+                              ["\u001b\u0006" "Move forward over a form"]
+                              ["\u001b]" "Move forward over a form"]
+                              ["\u0018\u0010" "Turn the pretty setting on or off"]])))))
 
 (deftest settings-text-test
   (is (= (str "autopair       off       Close parentheses, brackets, braces and quotes as they're typed\n"

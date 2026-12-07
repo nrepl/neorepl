@@ -413,56 +413,35 @@
                                 [(clojure.core/name name) (setting-value-text (get settings name))
                                  (cond-> help key (str " (C-x C-" (str/lower-case (str key)) ")"))]))))
 
-(def ^:private widgets
-  "What the line editor's widgets do, by name, in the order ,keys lists
-  them. The ones that toggle a setting say so themselves."
-  [["neorepl-doc" "Show the documentation of what's at the cursor"]
-   ["neorepl-source" "Show its source"]
-   ["neorepl-apropos" "Show the vars whose names have it in them"]
-   ["neorepl-eval-form" "Evaluate the form at the cursor, or the one before it"]
-   ["neorepl-edit" "Edit the input in $EDITOR"]
-   ["neorepl-forward-sexp" "Move forward over a form"]
-   ["neorepl-backward-sexp" "Move backward over a form"]
-   ["neorepl-backward-up-list" "Move up to the start of the form the cursor's in"]
-   ["neorepl-down-list" "Move down into the next form"]
-   ["neorepl-kill-sexp" "Kill the form after the cursor"]
-   ["neorepl-slurp-forward" "Slurp the next form into the list the cursor's in"]
-   ["neorepl-barf-forward" "Barf the last form out of it"]
-   ["neorepl-splice-sexp" "Splice the list, taking its delimiters away"]
-   ["neorepl-raise-sexp" "Raise the form at the cursor in place of the list"]
-   ["neorepl-wrap-round" "Wrap the form at the cursor in parentheses"]])
-
 (defn key-name
   "keys, the characters a key or a sequence of them sends, the way Emacs
-  writes them: C-x C-d, C-M-f, M-s."
+  writes them: C-x C-d, C-M-f, M-s. Keys that are their own characters go
+  together, as vi writes its own: >) and \\u."
   [keys]
-  (let [plain #(let [n (int %)]
-                 (case n
-                   9 "TAB", 13 "Enter", 27 "ESC", 127 "Backspace"
-                   (if (< n 32) (str "C-" (char (+ n 96))) (str %))))]
-    (loop [[c & more] (seq keys)
-           names []]
-      (cond
-        (nil? c) (str/join " " names)
-        (and (= (char 27) c) more) (let [n (int (first more))]
-                                     (recur (rest more)
-                                            (conj names (if (< n 32)
-                                                          (str "C-M-" (char (+ n 96)))
-                                                          (str "M-" (first more))))))
-        :else (recur more (conj names (plain c)))))))
+  (let [ctrl #(str "C-" (char (+ (int %) 96)))
+        ;; Each key's name, or for one that's its own character, that.
+        parts (loop [[c & more] (seq keys)
+                     parts []]
+                (cond
+                  (nil? c) parts
+                  (and (= (char 27) c) more) (recur (rest more)
+                                                    (conj parts (if (< (int (first more)) 32)
+                                                                  (str "C-M-" (subs (ctrl (first more)) 2))
+                                                                  (str "M-" (first more)))))
+                  :else (recur more (conj parts (case (int c)
+                                                  9 "TAB", 13 "Enter", 27 "ESC", 127 "Backspace"
+                                                  (if (< (int c) 32) (ctrl c) c))))))]
+    (->> (partition-by char? parts)
+         (map #(if (char? (first %)) (str/join %) (str/join " " %)))
+         (str/join " "))))
 
 (defn keys-text
-  "bindings, editor/bindings', as ,keys lists them: a line for each widget
-  that's on a key, with its keys and what it does."
+  "bindings, editor/bindings', as ,keys lists them: a line for each thing
+  a key does, with all the keys that do it."
   [bindings]
-  (let [keys-of (group-by second bindings)
-        toggles (for [{:keys [name]} settings/toggles
-                      :let [widget (str "neorepl-toggle-" (clojure.core/name name))]]
-                  [widget (str "Turn the " (clojure.core/name name) " setting on or off")])]
-    (str/join "\n" (cli/columns (for [[widget help] (concat widgets toggles)
-                                      :let [keys (keys-of widget)]
-                                      :when keys]
-                                  [(str/join ", " (sort (map (comp key-name first) keys))) help])))))
+  (let [keys-of (group-by second bindings)]
+    (str/join "\n" (cli/columns (for [help (distinct (map second bindings))]
+                                  [(str/join ", " (map (comp key-name first) (keys-of help))) help])))))
 
 (defn features-text
   "The highlight features, as ,highlight lists them: a line each, with

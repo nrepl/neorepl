@@ -41,8 +41,8 @@ nothing left to go over), C-M-u goes up to the start of the form the cursor
 is in and C-M-d down into the next one. C-M-k kills the form after the
 cursor, and C-y brings it back. Most terminals send C-M-f as Escape followed
 by C-f, so that works too. Those keys are only bound in the Emacs keymap,
-since Escape leaves vi's insert mode, but the widgets are there for the
-inputrc to bind: `neorepl-forward-sexp`, `neorepl-backward-sexp`,
+since Escape leaves vi's insert mode (vi's command mode has its own, below),
+and the widgets are there for the inputrc to bind: `neorepl-forward-sexp`, `neorepl-backward-sexp`,
 `neorepl-backward-up-list`, `neorepl-down-list` and `neorepl-kill-sexp`.
 
 A few of paredit's edits are there too, the ones that move delimiters around
@@ -52,7 +52,21 @@ and C-}, which a terminal can't send). M-s splices the list, taking its
 delimiters away, M-r raises the form at the cursor in place of the list it's
 in, and M-( wraps that form in parentheses. Their widgets are
 `neorepl-slurp-forward`, `neorepl-barf-forward`, `neorepl-splice-sexp`,
-`neorepl-raise-sexp` and `neorepl-wrap-round`.
+`neorepl-raise-sexp` and `neorepl-wrap-round`. M-; puts `#_` in front of the
+form at the cursor, or takes it away (`neorepl-toggle-discard`).
+
+With `set editing-mode vi` in your inputrc, command mode has keys for all of
+that too, since the ones above start with the Escape that leaves insert
+mode:
+
+| Key | |
+|---|---|
+| `)` and `(` | Forward and backward over a form |
+| `\u` and `\d` | Up to the start of the form, and down into the next one |
+| `\k` | Kill the form after the cursor |
+| `>)` and `<)` | Slurp and barf, as in vim-sexp |
+| `\s`, `\r` and `\w` | Splice, raise and wrap |
+| `\c` | Toggle `#_` on the form at the cursor |
 
 With the `autopair` setting on, typing `(`, `[`, `{` or `"` puts in what
 closes it too, typing the closer steps over the one that's already there,

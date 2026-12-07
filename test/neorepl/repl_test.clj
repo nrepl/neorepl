@@ -328,6 +328,37 @@
         (type "[(str 7)]\u0002\u0002\u0002\u001bs\u0001\u0006\u0006\u0006\u0006\u0006\u0008\u0008\u0008\u0008\r")
         (is (screen #"\n\[7\]\nuser=> $"))))))
 
+(deftest structural-keys-test
+  (testing "M-; puts #_ in front of the form at the cursor, and takes it away"
+    (call-with-repl {}
+      (fn [type screen]
+        (type "[1 2 3]\u0002\u0002\u001b;\r")
+        (is (screen #"\n\[1 2\]\nuser=> $"))
+        (type "[1 #_2 3]\u0002\u0002\u0002\u0002\u001b;\r")
+        (is (screen #"\n\[1 2 3\]\nuser=> $")))))
+  (testing "vi's command mode has keys of its own for forms"
+    (call-with-temp-dir
+     (fn [dir]
+       (call-with-repl {:inputrc (test-server/spit-file dir "vi" "set editing-mode vi\n")}
+         (fn [type screen]
+           (testing "( and ) to move by them, and a backslash before the edits"
+             ;; Escape, to the start, over the first form, and in after it.
+             (type "(+ 1 2) 4\u001b0)i 3\r")
+             (is (screen #"\n3\n3\n4\nuser=> $"))
+             ;; On the 2, raised in place of the list.
+             (type "(inc (dec 2))\u001bhh\\r\r")
+             (is (screen #"\n3\nuser=> $")))
+           (testing ">) to slurp and <) to barf"
+             (type "(+ 1) 2\u001b0l>)\r")
+             (is (screen #"\n3\nuser=> $"))
+             (type "(+ 1 2)\u001b0l<)\r")
+             (is (screen #"\n1\n2\nuser=> $")))
+           (testing "which ,keys lists after the insert mode's"
+             (type ",keys\r")
+             (is (screen #"\n\) +Move forward over a form\n"))
+             (is (screen #"\n>\) +Slurp the next form into the list the cursor's in\n"))
+             (is (screen #"\n\\c +Put #_ in front of the form at the cursor, or take it away\n")))))))))
+
 (deftest autopair-test
   (testing "with the setting on, openers and quotes come with what closes them"
     (call-with-repl {:autopair true}
