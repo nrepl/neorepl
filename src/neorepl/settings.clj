@@ -81,6 +81,8 @@
     :help "Functions that are traced"}
    {:name :type-hint :default true
     :help "Type hints, as classes"}
+   {:name :unresolved :default false :semantic? true
+    :help "Symbols that name nothing where the REPL is"}
    {:name :var :default false :semantic? true
     :help "Symbols that name other vars"}])
 

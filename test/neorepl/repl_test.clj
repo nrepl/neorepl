@@ -1046,7 +1046,7 @@
           marks (fn [wanted code]
                   (let [lexed (lexer/lex code)]
                     (into {} (map (fn [[start k]] [(re-find #"^[^\s()]+" (subs code start)) k]))
-                          (#'editor/semantic-marks lexed kinds wanted))))]
+                          (#'editor/semantic-marks lexed kinds wanted nil))))]
       (is (= {"old" :deprecated "seen" :traced "k/twice" :breakpoint "f" :function}
              (marks #{:function :deprecated :traced :breakpoint} "(old (seen (k/twice (f))))")))
       (is (= {"old" :function "seen" :traced} (marks #{:function :traced} "(old (seen))")))
@@ -1060,6 +1060,42 @@
           (is (= {0 :function 7 :traced 14 [[0 4 :class]]} (#'editor/marks styles lexed named)))))
       (is (= "\u001b[9mx\u001b[0m"
              (.toAnsi (AttributedString. "x" ^AttributedStyle (:deprecated (#'editor/theme-styles "terminal" nil))))))))
+  (testing "the symbols that name nothing where the REPL is"
+    (let [kinds {:names {"map" :function "inc" :function "String" :class "when-let" :macro}
+                 :aliases {"str" {"join" :function}}}
+          ;; The cursor's the | in the code, or at its start.
+          unresolved (fn [code]
+                       (let [at (max 0 (.indexOf ^String code "|"))
+                             code (str/replace code "|" "")
+                             lexed (lexer/lex code)]
+                         (->> (#'editor/semantic-marks lexed kinds #{:unresolved} at)
+                              (map (fn [[start]] (re-find #"^[^\s()\[\]]+" (subs code start))))
+                              sort)))]
+      (is (= ["mapp" "str/joi"] (unresolved "(mapp inc (str/joi [1]))")))
+      (testing "but not what the namespace maps, special forms, or what the code binds or defines"
+        (is (= [] (unresolved "(map inc (str/join (when-let [x 1] (if x (recur x) x))))")))
+        (is (= [] (unresolved "(defn twice [n & more] (twice n))")))
+        (is (= [] (unresolved "(defrecord P [a]) (->P 1) (map->P {})")))
+        (is (= [] (unresolved "(fn [{:keys [a b]}] (map a b))"))))
+      (testing "nor what it can't tell about: classes, methods, other namespaces, #() arguments"
+        (is (= [] (unresolved "(java.util.Date.) (.trim s|) (clojure.set/union) (Math/abs 1) #(inc %) #(map %1 %&)")))
+        (is (= ["s"] (unresolved "(.trim s)"))))
+      (testing "nor what's quoted, or in an ns form"
+        (is (= [] (unresolved "'(a b) `(c ~d) (quote e|) (ns foo.bar (:require [baz :as b]))")))
+        (is (= ["x"] (unresolved "'(a b) x"))))
+      (testing "nor the names of methods, in the forms that have them"
+        (is (= [] (unresolved "(.. String getName) (. String getName) (reify String (length [this] 1)) (defprotocol P (area [p]))")))
+        (is (= [] (unresolved "(defrecord R [a] String (length [this] a)) (extend-type String P (area [s] 1))"))))
+      (testing "nor anything when the server didn't say what the namespace maps"
+        (is (= {} (#'editor/semantic-marks (lexer/lex "(mapp 1)") {:names {} :aliases {}} #{:unresolved} 0))))
+      (testing "nor the one being typed"
+        (is (= [] (unresolved "(mapp|")))
+        (is (= ["mapp"] (unresolved "(mapp |"))))
+      (testing "and only with a cursor, as code that's printed can be from anywhere"
+        (is (= {} (#'editor/semantic-marks (lexer/lex "(mapp 1)") kinds #{:unresolved} nil))))
+      (testing "what a symbol names saying more"
+        (is (= {1 :function 5 :unresolved}
+               (#'editor/semantic-marks (lexer/lex "(map incc)") kinds #{:function :unresolved} 0))))))
   (testing "what the code's shape says"
     (let [highlighted (fn [features code]
                         (.toAnsi ^AttributedString (#'editor/highlight (#'editor/theme-styles "terminal" nil {:features features}) code)))]
@@ -1119,6 +1155,14 @@
              (is (re-find #"\u001b\[95[;0-9]*m\*ns\*" out))
              (is (not (re-find #"\u001b\[34[;0-9]*mname" out)))
              (is (not (str/includes? out "\u001b[34;1mand")))))))
+      (testing "the ones that name nothing, when the config asks, but not a command's words"
+        (call-with-temp-dir
+         (fn [dir]
+           (let [file (test-server/spit-file dir "config.edn" "{:highlight {:unresolved true}}")]
+             (let [out (typed {:settings-file file} "(mapp inc [1]) ")]
+               (is (re-find #"\u001b\[(3;31|31;3)[;0-9]*mmapp" out))
+               (is (not (re-find #"\u001b\[3;31[;0-9]*minc" out))))
+             (is (not (re-find #"\u001b\[3;31" (typed {:settings-file file} ",set theme dracula "))))))))
       (testing "in the code a command prints too, but not in a value, which is data"
         (let [out (:out (call-with-repl {:color true}
                           (fn [type screen]

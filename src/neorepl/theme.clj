@@ -61,6 +61,8 @@
    :deprecated "strikethrough"
    :traced "underline"
    :breakpoint "underline red"
+   ;; A symbol that names nothing, a typo more often than not.
+   :unresolved "italic red"
    ;; The name a def of some sort gives what it defines.
    :definition "blue"
    :docstring "italic green"
@@ -108,7 +110,7 @@
    :special (str "bold " special) :command (str "bold " special)
    :macro macro :function function :var var :class class :definition function
    :docstring (str "italic " string) :escape number :method function
-   :breakpoint (str "underline " err)
+   :breakpoint (str "underline " err) :unresolved (str "italic " err)
    :reader-macro reader :macro-char reader
    :out out :err err :success success
    :delimiter-dim comment

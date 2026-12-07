@@ -191,6 +191,7 @@ function on` (or `off`) changes one while the REPL runs:
 | `macro` | symbols that name macros | on |
 | `traced` | functions that are traced | on |
 | `type-hint` | type hints, as classes | on |
+| `unresolved` | symbols that name nothing where the REPL is | off |
 | `var` | symbols that name other vars | off |
 
 The config file has what they start as under `:highlight`, which only needs
@@ -206,6 +207,14 @@ the server. So do `breakpoint`, `traced` and `deprecated`, which show what's
 up with a var instead of its kind: underlined after `,trace` or `,break`,
 and struck through when its metadata says it's deprecated. The `semantic`
 setting turns all of those off at once.
+
+`unresolved` goes by the same names to show the symbols that aren't any of
+them, which is a typo more often than not: `(mapp inc xs)` has `mapp` in
+italic red before you press Enter. It only marks what it can tell about, so
+classes, methods, anything after a namespace that isn't an alias, quoted
+forms and the symbol you're still typing are left alone. It's off by
+default, because a macro that binds names of its own, like `core.match`'s
+or a `deftest`-style DSL's, gets them marked.
 Functions and vars are off by default, since together they're about a third
 of the symbols in most code. A name you bind yourself in what you're typing
 (e.g. a parameter called `name`, or `type` in a `let`) is a local and stays
@@ -259,6 +268,7 @@ many colors gets the nearest it has. Here are the styles:
 | `special` | special forms, and the macros that read like them |
 | `macro`, `function`, `var`, `class` | symbols, by what they name |
 | `breakpoint`, `traced`, `deprecated` | symbols, by what's up with what they name |
+| `unresolved` | symbols that name nothing |
 | `definition` | the name after `def`, `defn` and the like |
 | `docstring`, `escape` | docstrings, and escapes in strings and regexes |
 | `method`, `local` | Java's methods, and the names the input binds |
