@@ -26,7 +26,9 @@ and a macro's, like `defn`'s, matched by their shape. Commands work the same
 way: TAB completes their names, and the settings and features `,set` and
 `,highlight` take, and while you type one you see its argument and what it
 does under the input. `,keys` lists the keys below with what they do, as
-they're bound right now, so it shows what your inputrc changed too. C-x C-d shows the
+they're bound right now, so it shows what your inputrc changed too, and
+after them the line editor's own that are worth knowing, like the ones
+that search the history, undo and yank. C-x C-d shows the
 documentation of what's at the cursor, C-x C-s its source and C-x C-a the
 vars whose names have it in them. C-x C-e opens what you've typed in your
 `$EDITOR`, as it does in bash, and brings back what you save, and C-x Enter

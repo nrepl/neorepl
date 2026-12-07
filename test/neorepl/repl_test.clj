@@ -306,7 +306,12 @@
         (type ",keys\r")
         (is (screen #"\nC-x C-d +Show the documentation of what's at the cursor\n"))
         (is (screen #"\nC-M-f +Move forward over a form\n"))
-        (is (screen #"\nC-x \) +Slurp the next form into the list the cursor's in\n")))))
+        (is (screen #"\nC-x \) +Slurp the next form into the list the cursor's in\n"))
+        (testing "and the line editor's own worth knowing, after them, without what a terminal sends for an arrow"
+          (is (screen #"\nTAB +Complete the word at the cursor\n"))
+          (is (screen #"\nC-r +Search the history backward\n"))
+          (is (screen #"(?s)Move forward over a form\n.*\nC-y +Yank what was killed last\n"))
+          (is (screen #"\nC-p +Go up a line, or to the input before\n"))))))
   (testing "which takes a terminal"
     (is (str/includes? (with-out-str
                          (with-in-str ",keys\n"
