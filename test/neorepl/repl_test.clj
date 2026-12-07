@@ -1097,6 +1097,10 @@
       (is (= {"old" :deprecated} (marks #{:deprecated} "(old (f))")))
       (testing "but not a local's"
         (is (= {} (marks #{:deprecated} "(fn [old] old)"))))
+      (testing "but a type hint is a class, whatever else its name is"
+        (let [styles (#'editor/theme-styles "terminal" nil {:features #{:type-hint :function}})
+              lexed (lexer/lex "(fn [^long n] (long n))")]
+          (is (= {6 :class 15 :function} (#'editor/marks styles lexed {6 :function 15 :function})))))
       (testing "winning over what a token's shape says, as with an alias that looks like a class"
         (let [styles (#'editor/theme-styles "terminal" nil {:features #{:interop :dynamic :function :traced}})
               named {0 :function 7 :traced}
@@ -1130,6 +1134,16 @@
       (testing "nor the names of methods, in the forms that have them"
         (is (= [] (unresolved "(.. String getName) (. String getName) (reify String (length [this] 1)) (defprotocol P (area [p]))")))
         (is (= [] (unresolved "(defrecord R [a] String (length [this] a)) (extend-type String P (area [s] 1))"))))
+      (testing "nor what's declared, imported, a case's test, or a type hint"
+        (is (= [] (unresolved "(declare helper) (defn f [] (helper))")))
+        (is (= [] (unresolved "(case 1 foo 1 (bar baz) 2 3)")))
+        (is (= [] (unresolved "(import (java.util Date UUID))")))
+        (is (= [] (unresolved "(fn [^objects xs] xs)"))))
+      (testing "nor the names a fn, a letfn's arities and :keys with keywords bind"
+        (is (= [] (unresolved "(fn foo [n] (foo n))")))
+        (is (= [] (unresolved "(letfn [(f ([x] x) ([x y] (f y)))] (f 1))")))
+        (is (= [] (unresolved "(fn [{:keys [a/b ::c :d]}] [b c d])")))
+        (is (= ["areduce"] (unresolved "(areduce [1] i ret 0 (inc ret i))"))))
       (testing "nor anything when the server didn't say what the namespace maps"
         (is (= {} (#'editor/semantic-marks (lexer/lex "(mapp 1)") {:names {} :aliases {}} #{:unresolved} 0))))
       (testing "nor the one being typed"
@@ -1145,6 +1159,8 @@
                   (let [at (.indexOf ^String code "|")]
                     (#'editor/occurrence-marks (lexer/lex (str/replace code "|" "")) at)))]
       (is (= {14 :occurrence 19 :occurrence} (marks "(let [x| 1] (+ x 2) x)")))
+      (testing "but for the ones #_ discards"
+        (is (= {} (marks "(foo x| #_x)"))))
       (testing "from in it or right after it, not from before it"
         (is (= {6 :occurrence} (marks "(let [x 1] (+ |x 2))")))
         (is (= {} (marks "(let [x 1] (+| x 2))"))))

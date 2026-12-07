@@ -72,13 +72,15 @@
 (def ^:private semantic-features
   "The highlight features that go by what a symbol names: the kinds of
   thing it can be, and what can be up with it."
-  #{:class :macro :function :var :breakpoint :traced :deprecated :unresolved})
+  (into #{} (comp (filter :semantic?) (map :name)) settings/highlight-features))
 
 (def ^:private naming
   "The heads of the forms unresolved leaves alone, whose symbols are names
   being given, or methods', which no namespace maps."
   #{"ns" "." ".." "reify" "proxy" "defprotocol" "definterface" "deftype" "defrecord" "extend-type"
-    "extend-protocol" "extend" "gen-class" "gen-interface" "memfn"})
+    "extend-protocol" "extend" "gen-class" "gen-interface" "memfn" "import" "quote" "declare"
+    ;; Whose tests are symbols as they're written.
+    "case"})
 
 (defn- unresolved
   "Where the symbols of the lexed code start that name nothing where the
@@ -88,29 +90,49 @@
   out what has a dot in it, like a class or a method, what's after a
   namespace that's no alias, what the code defines itself, what's quoted
   or in an ns form, what's in a form that names methods, like reify's or
-  a protocol's, and the symbol the cursor's in, which is still being
-  typed. Nothing at all when the namespace maps no names, as far as kinds
+  a protocol's, or in a case, type hints, and the symbol the cursor's in,
+  which is still being typed. Nothing at all when the namespace maps no names, as far as kinds
   knows, which is a server that didn't say. A macro that binds names of
   its own gets them marked."
   [{:keys [^String text tokens] :as lexed} {:keys [names aliases]} locals cursor]
-  (let [word #(subs text (:start %) (:end %))
+  (let [word #(lexer/text text %)
         defines (lexer/definitions lexed)
+        hints (lexer/type-hints lexed)
+        ;; Where the symbols start that are quoted, or in a form where
+        ;; symbols are names to be, or methods', and the names declare
+        ;; has, in one pass: the lists the token's in, innermost first,
+        ;; and whether a quote's waiting for its form.
+        {:keys [apart declared]}
+        (reduce (fn [{:keys [lists quoted?] :as state} [{:keys [type start] :as token} after]]
+                  (let [in (first lists)]
+                    (case type
+                      :open (assoc state
+                                   :quoted? false
+                                   :lists (conj lists {:apart? (or quoted? (:apart? in)
+                                                                   (and (= :symbol (:type after))
+                                                                        (contains? naming (word after))))
+                                                       :declare? (and (= :symbol (:type after))
+                                                                      (= "declare" (word after)))}))
+                      :close (assoc state :quoted? false :lists (rest lists))
+                      :macro-char (cond-> state (#{"'" "`"} (word token)) (assoc :quoted? true))
+                      (:reader-macro :discard :comment) state
+                      :symbol (cond-> (assoc state :quoted? false)
+                                (or quoted? (:apart? in)) (update :apart conj start)
+                                (:declare? in) (update :declared conj (word token)))
+                      (assoc state :quoted? false))))
+                {:lists () :quoted? false :apart #{} :declared #{}}
+                (partition 2 1 (concat tokens [nil])))
         ;; With the constructors a record or a type of that name has.
-        defined (into #{} (comp (filter #(defines (:start %))) (map word) (mapcat (juxt identity #(str "->" %) #(str "map->" %))))
-                      tokens)
-        ;; What's quoted, and the forms where symbols are names to be,
-        ;; or methods'.
-        apart (keep (fn [[{:keys [type start] :as token} after]]
-                      (when (or (and (= :macro-char type) (#{"'" "`"} (word token)))
-                                (and (= :open type) (= :symbol (:type after)) (naming (word after))))
-                        [start (or (lexer/forward lexed start) (count text))]))
-                    (partition 2 1 (concat tokens [nil])))]
+        defined (into declared
+                      (comp (filter #(defines (:start %))) (map word) (mapcat (juxt identity #(str "->" %) #(str "map->" %))))
+                      tokens)]
     (into #{}
           (keep (fn [{:keys [type start end] :as token}]
                   (when (and (= :symbol type)
                              (seq names)
                              (not (<= start cursor end))
-                             (not-any? (fn [[from to]] (< from start to)) apart))
+                             (not (apart start))
+                             (not (hints start)))
                     (let [^String name (word token)
                           slash (.indexOf name "/")]
                       (when (if (pos? slash)
@@ -204,8 +226,8 @@
 (defn- shape-marks
   "The marks for styled that go by the shape of a token alone in the lexed
   code, for the highlight features in features, a set: escapes in strings,
-  Java's methods and classes, *earmuffed* names and type hints, the later
-  ones winning. What a symbol names, where that's known, says more."
+  Java's methods and classes and *earmuffed* names, the later ones
+  winning. What a symbol names, where that's known, says more."
   [{:keys [^String text tokens] :as lexed} features]
   (let [features (or features #{})
         marked (fn [starts k] (zipmap starts (repeat k)))]
@@ -218,18 +240,19 @@
                            :when (and (= :symbol type) (re-matches #"\*[^*/]+\*" (subs text start end)))]
                        start)
                      :var))
-           (when (:type-hint features)
-             (marked (lexer/type-hints lexed) :class)))))
+)))
 
 (defn- form-marks
   "The marks for styled that go by where a token is in the lexed code, for
-  the highlight features in features, a set: the names the code binds,
-  docstrings and the names it defines, the later ones winning, and,
+  the highlight features in features, a set: type hints, which are classes
+  whatever else they'd name, the names the code binds, docstrings and the names it defines, the later ones winning, and,
   whatever the features, the forms #_ discards, which aren't code."
   [{:keys [^String text tokens] :as lexed} features]
   (let [features (or features #{})
         marked (fn [starts k] (zipmap starts (repeat k)))]
-    (merge (when (:local features)
+    (merge (when (:type-hint features)
+             (marked (lexer/type-hints lexed) :class))
+           (when (:local features)
              (let [locals (lexer/locals lexed)]
                (marked (for [{:keys [type start end]} tokens
                              :when (and (= :symbol type) (locals (subs text start end)))]
@@ -269,16 +292,19 @@
 (defn- occurrence-marks
   "The marks for styled that show where else the symbol at the cursor is
   in the lexed code, the one it's in or right after: each of the others
-  an :occurrence. Nothing for a symbol that's there once."
-  [{:keys [^String text tokens]} cursor]
-  (let [word #(subs text (:start %) (:end %))]
+  an :occurrence, but for the discarded ones. Nothing for a symbol that's
+  there once."
+  [{:keys [^String text tokens] :as lexed} cursor]
+  (let [word #(lexer/text text %)]
     (if-let [at (some #(when (and (= :symbol (:type %)) (<= (:start %) cursor (:end %))) %) tokens)]
-      (into {} (for [token tokens
-                     :when (and (= :symbol (:type token)) (not= token at) (= (word at) (word token)))]
-                 [(:start token) :occurrence]))
+      (let [discarded (lexer/discarded lexed)]
+        (into {} (for [token tokens
+                       :when (and (= :symbol (:type token)) (not= token at) (= (word at) (word token))
+                                  (not (discarded (:start token))))]
+                   [(:start token) :occurrence])))
       {})))
 
-(defn- chars
+(defn- char-offset
   "Where the cursor JLine has at points is in text, counted in chars as
   the lexer counts, where JLine counts code points, so an emoji once."
   [^String text points]
@@ -289,7 +315,7 @@
   before the cursor of the symbol or keyword it's in. It's a
   CompletingParsedLine, without which JLine warns."
   [^String line cursor]
-  (let [at (chars line cursor)
+  (let [at (char-offset line cursor)
         start (or (:start (lexer/symbol-at (lexer/lex line) at)) at)
         word (subs line start at)]
     (reify CompletingParsedLine
@@ -430,9 +456,11 @@
         (AttributedString. buffer)
         (let [^LineReader reader reader
               styles (styles)
-              cursor (chars buffer (.cursor (.getBuffer reader)))
+              cursor (char-offset buffer (.cursor (.getBuffer reader)))
               lexed (lexer/lex buffer)
-              reading? (.isReading reader)]
+              reading? (.isReading reader)
+              ;; A command's words are no symbols.
+              code? (not (re-find #"^\s*," buffer))]
           (when eldoc
             (show-under reader under buffer
                         (when-let [pieces (when (and reading? (eldoc?)) (eldoc buffer cursor #(redisplay reader)))]
@@ -442,10 +470,8 @@
           (cond-> (command-styled styles commands buffer
                                   (styled styles lexed
                                           (merge (marks styles lexed (named-marks styles lexed kinds #(redisplay reader)
-                                                                           ;; A command's words are no symbols.
-                                                                           (when-not (re-find #"^\s*," buffer)
-                                                                             cursor)))
-                                                 (when (and reading? (:occurrences (:features styles)))
+                                                                           (when code? cursor)))
+                                                 (when (and reading? code? (:occurrences (:features styles)))
                                                    (occurrence-marks lexed cursor))
                                                  (when reading?
                                                    (delimiter-marks (lexer/delimiter-match lexed cursor))))))
@@ -478,7 +504,7 @@
   (reify Completer
     (complete [_ _ line candidates]
       (doseq [{:keys [candidate] :as completion} (let [line ^ParsedLine line]
-                                                   (complete (.word line) (.line line) (chars (.line line) (.cursor line))))]
+                                                   (complete (.word line) (.line line) (char-offset (.line line) (.cursor line))))]
         (.add ^List candidates (Candidate. candidate candidate nil (description completion) nil nil false))))))
 
 (defn- puts [^Terminal terminal capability]
@@ -763,7 +789,7 @@
                   (widget #(let [buffer (.getBuffer reader)
                                  text (str buffer)]
                              (if (and (not @raw?) (incomplete? text))
-                               (.write buffer ^CharSequence (apply str "\n" (repeat (lexer/indentation (subs text 0 (chars text (.cursor buffer)))) \space)))
+                               (.write buffer ^CharSequence (apply str "\n" (repeat (lexer/indentation (subs text 0 (char-offset text (.cursor buffer)))) \space)))
                                ;; JLine's own.
                                (.callWidget reader (str "." LineReader/ACCEPT_LINE)))
                              true)))
@@ -781,7 +807,7 @@
                                 ;; In code points, as JLine counts.
                                 cursor (.cursor buffer)]
                             (when-let [[start end] (when-not @raw?
-                                                     (lexer/form-at (lexer/lex text) (chars text cursor)))]
+                                                     (lexer/form-at (lexer/lex text) (char-offset text cursor)))]
                               (reset! (:put-back editor) {:text text :cursor cursor})
                               (.clear buffer)
                               (.write buffer ^CharSequence (subs text start end))
@@ -801,7 +827,7 @@
                   meta-ctrl #(str "\u001b" (KeyMap/ctrl %))
                   moving (fn [move] #(some->> (move (lexer/lex %1) %2) (vector %1)))
                   at #(let [text (str (.getBuffer reader))]
-                        [text (chars text (.cursor (.getBuffer reader)))])
+                        [text (char-offset text (.cursor (.getBuffer reader)))])
                   go (fn [^String text to]
                        (.cursor (.getBuffer reader) (.codePointCount text 0 (int to))))]
               (doseq [[name emacs-key vi-key edit]
@@ -852,7 +878,7 @@
             ;; knows by their names what to type into a history search,
             ;; and what to delete from one.
             (let [at #(let [text (str (.getBuffer reader))]
-                        [(lexer/lex text) (chars text (.cursor (.getBuffer reader)))])
+                        [(lexer/lex text) (char-offset text (.cursor (.getBuffer reader)))])
                   pairing? #(and (:autopair @settings) (not @raw?))
                   wrapped (fn [name handled?]
                             (.put (.getWidgets reader) name
@@ -901,7 +927,7 @@
                     :when f]
               (bind-widget reader (str "neorepl-" (name k)) (str (KeyMap/ctrl \X) (KeyMap/ctrl key))
                            #(let [buffer (.getBuffer reader)]
-                              (when-let [text (f (str buffer) (chars (str buffer) (.cursor buffer)) (width editor))]
+                              (when-let [text (f (str buffer) (char-offset (str buffer) (.cursor buffer)) (width editor))]
                                 ;; Straight to JLine: widgets run with its lock held,
                                 ;; and print-text would take the editor's on top.
                                 (.printAbove reader ^AttributedString (if code?
