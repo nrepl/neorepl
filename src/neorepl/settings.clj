@@ -68,7 +68,7 @@
    {:name :dynamic :default true
     :help "*earmuffed* names, as vars"}
    {:name :escape :default true
-    :help "Escapes like \\n in strings and regexes"}
+    :help "Escapes like \\n, a regex's syntax and format's directives"}
    {:name :function :default false :semantic? true
     :help "Symbols that name functions"}
    {:name :interop :default true

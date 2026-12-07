@@ -192,7 +192,7 @@ function on` (or `off`) changes one while the REPL runs:
 | `deprecated` | deprecated vars, struck through | on |
 | `docstring` | docstrings, apart from other strings | on |
 | `dynamic` | `*earmuffed*` names, as vars | on |
-| `escape` | escapes like `\n` in strings and regexes | on |
+| `escape` | escapes like `\n` in strings and regexes, what's special in a regex, and the directives of a `format` string | on |
 | `function` | symbols that name functions | off |
 | `interop` | Java's methods and classes, as in `.trim`, `Foo.` and `Math/PI` | on |
 | `local` | the names the input binds, like parameters | off |
@@ -284,7 +284,7 @@ many colors gets the nearest it has. Here are the styles:
 | `unresolved` | symbols that name nothing |
 | `occurrence` | the other places the symbol at the cursor is in the input |
 | `definition` | the name after `def`, `defn` and the like |
-| `docstring`, `escape` | docstrings, and escapes in strings and regexes |
+| `docstring`, `escape` | docstrings, and what's special in a string or a regex: escapes, a regex's groups and quantifiers, `format`'s directives |
 | `method`, `local` | Java's methods, and the names the input binds |
 | `reader-macro`, `macro-char` | `#(`, `#'` and the like, and quotes, `@` and `^` |
 | `delimiter`, `delimiter-dim` | parentheses, brackets and braces, and how they look when dim |

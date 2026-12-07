@@ -437,26 +437,44 @@
                   (:start hint))))
         (partition 2 1 tokens)))
 
+(def ^:private string-escape "\\\\(?:u[0-9a-fA-F]{4}|[0-7]{1,3}|.)")
+
+(def ^:private format-directive
+  "A directive of java.util.Formatter's, like %s, %5.2f, %1$tY, %<tm and %%."
+  "%(?:\\d+\\$|<)?[-#+ 0,(]*\\d*(?:\\.\\d+)?(?:[tT][a-zA-Z]|[a-zA-Z%])")
+
 (defn escapes
-  "The escapes in the strings and regexes of the lexed text, by where the
-  token starts, each as [from to], counted from there: a backslash and what
-  it takes, in a string a character, a Unicode one's four digits or an
-  octal one's, and in a regex whatever comes next."
+  "What's special in the strings and regexes of the lexed text, by where
+  the token starts, each as [from to], counted from there: a backslash and
+  what it takes, in a string a character, a Unicode one's four digits or an
+  octal one's, and in a regex whatever comes next. In a regex, what groups,
+  repeats, anchors and alternates too, by the character alone, so a class
+  has its own marked. And in the string format or printf is called with,
+  its directives."
   [{s :text :keys [tokens]}]
-  (into {}
-        (keep (fn [{:keys [type start] :as token}]
-                (when-let [escape (case type
-                                    (:string :open-string) #"(?s)\\(?:u[0-9a-fA-F]{4}|[0-7]{1,3}|.)"
-                                    :regex #"(?s)\\."
-                                    nil)]
-                  (let [matcher (re-matcher escape (text s token))
-                        found (loop [found []]
-                                (if (.find matcher)
-                                  (recur (conj found [(.start matcher) (.end matcher)]))
-                                  found))]
-                    (when (seq found)
-                      [start found])))))
-        tokens))
+  (let [string (re-pattern (str "(?s)" string-escape))
+        format-string (re-pattern (str "(?s)" string-escape "|" format-directive))
+        regex #"(?s)\\.|[\[\]()|^$.*+?{}]"
+        formats? (fn [i]
+                   (and (> i 1)
+                        (= :open (:type (tokens (- i 2))))
+                        (= :symbol (:type (tokens (dec i))))
+                        (re-find #"(?:^|/)(?:format|printf)$" (text s (tokens (dec i))))))]
+    (into {}
+          (keep (fn [i]
+                  (let [{:keys [type start] :as token} (tokens i)]
+                    (when-let [special (case type
+                                         (:string :open-string) (if (formats? i) format-string string)
+                                         :regex regex
+                                         nil)]
+                      (let [matcher (re-matcher special (text s token))
+                            found (loop [found []]
+                                    (if (.find matcher)
+                                      (recur (conj found [(.start matcher) (.end matcher)]))
+                                      found))]
+                        (when (seq found)
+                          [start found]))))))
+          (range (count tokens)))))
 
 (defn call-at
   "The call the cursor's in, that of the innermost list around it, as a map
