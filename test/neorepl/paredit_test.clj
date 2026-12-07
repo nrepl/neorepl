@@ -155,6 +155,45 @@
       "(a b|)"
       "(|a b)")))
 
+(deftest prefixes-and-comments-test
+  (testing "a prefix is part of its form, with a space after it or not"
+    (are [op from to] (= to (edited op from))
+      paredit/barf-forward "(a ^:m b|)" "(a|) ^:m b"
+      paredit/barf-forward "(a #inst \"x\"|)" "(a|) #inst \"x\""
+      paredit/transpose "#inst \"x\"| b" "b #inst \"x\"|"
+      paredit/transpose "a| ^:m b" "^:m b a|"
+      paredit/slurp-backward "^:m a (|b)" "(^:m a |b)"
+      paredit/raise "(x |^:m a)" "|^:m a"
+      paredit/toggle-discard "|^:m a b" "#_|^:m a b"
+      paredit/toggle-discard "#_ |a" " |a"))
+  (testing "and so is one the cursor's in the middle of"
+    (are [op from to] (= to (edited op from))
+      paredit/raise "(a #|_b c)" "#|_b"
+      paredit/raise "(a #|?(:clj x) c)" "#|?(:clj x)"
+      paredit/wrap "x #|?(:clj a)" "x (|#?(:clj a))")
+    (is (nil? (edited paredit/join "(a)#|?(:clj b)"))))
+  (testing "what a barf leaves out doesn't run into what's after the list"
+    (are [from to] (= to (edited paredit/barf-forward from))
+      "(a b|)c" "(a|) b c"
+      "(a|)b" "(|) a b"
+      "(a b|)'c" "(a|) b 'c"))
+  (testing "a split keeps the line break, and isn't one where it would break a form or end in a comment"
+    (is (= "(a)\n |(b)" (edited paredit/split "(a\n |b)")))
+    (are [from] (nil? (edited paredit/split from))
+      "(a ;c\n |b)"
+      "(a '|b)"
+      "(a #_|b)"
+      "(a ~|@b)"))
+  (testing "a splice takes a reader conditional's prefix and a namespaced map's along, and leaves a quote"
+    (are [from to] (= to (edited paredit/splice from))
+      "#?(:clj| a)" ":clj| a"
+      "#:ns{:a| 1}" ":a| 1"
+      "'(a| b)" "'a| b"))
+  (testing "nothing's wrapped in a comment, and #_ doesn't run into the token before it"
+    (is (nil? (edited paredit/wrap "(a) ;c|")))
+    (is (nil? (edited paredit/wrap "a ;|c")))
+    (is (= "a #_|(b)" (edited paredit/toggle-discard "a|(b)")))))
+
 (deftest toggle-discard-test
   (testing "#_ in front of the form at the cursor"
     (are [from to] (= to (edited paredit/toggle-discard from))

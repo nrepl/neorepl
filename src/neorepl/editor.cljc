@@ -829,8 +829,13 @@
                 (.bind vi (Reference. name) ^CharSequence vi-key))
               ;; Killing goes through JLine's own widgets, for its kill ring.
               (bind-widget reader "neorepl-kill-sexp" nil
-                           #(let [[text cursor] (at)]
-                              (when-let [to (and (not @raw?) (lexer/forward (lexer/lex text) cursor))]
+                           #(let [[text cursor] (at)
+                                  {:keys [tokens] :as lexed} (lexer/lex text)
+                                  ahead (some (fn [{:keys [type end]}]
+                                                (when (and (< cursor end) (not= :comment type)) type))
+                                              tokens)]
+                              ;; Not the closer of the list the cursor's at the end of.
+                              (when-let [to (and (not @raw?) (not= :close ahead) (lexer/forward lexed cursor))]
                                 (.callWidget reader LineReader/SET_MARK_COMMAND)
                                 (go text to)
                                 (.callWidget reader LineReader/KILL_REGION))

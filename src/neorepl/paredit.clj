@@ -31,13 +31,22 @@
 
 (defn- next-form
   "Where the form at or after position starts and ends, the one position's
-  in the middle of if it's in one, as [start end], without leaving the list
-  whose opener is open, if there's one."
+  in if it's in one, as [start end], among the ones right in the list open
+  opens, or at the top level without one."
   [lexed position open]
-  (when-let [end (lexer/forward lexed position)]
-    (when-let [start (lexer/backward lexed end)]
-      (when (>= start (:end open 0))
-        [start end]))))
+  (some (fn [[_ end :as form]] (when (< position end) form)) (lexer/siblings lexed open)))
+
+(defn- prev-form
+  "Where the form that ends at or before position starts and ends, as
+  [start end], among the ones right in the list open opens, or at the top
+  level without one."
+  [lexed position open]
+  (last (take-while (fn [[_ end]] (<= end position)) (lexer/siblings lexed open))))
+
+(defn- in-comment?
+  "Whether position in the lexed text is in a comment, or right after one."
+  [{:keys [tokens]} position]
+  (some #(and (= :comment (:type %)) (< (:start %) position) (<= position (:end %))) tokens))
 
 (defn- gap
   "A space when the token that ends at left in the lexed text and the one
@@ -75,7 +84,7 @@
           [(str (subs text 0 (:start close))
                 (gap lexed (:start close) (:end close))
                 (subs text (if bare? start (:end close)) end)
-                (subs text (:start close) (:end close))
+                (lexer/text text close)
                 (subs text end))
            cursor])))))
 
@@ -86,27 +95,32 @@
   [text cursor]
   (let [lexed (lexer/lex text)]
     (when-let [[open close] (around lexed cursor)]
-      (when-let [start (lexer/backward lexed (:start close))]
-        (when (>= start (:end open))
-          (let [to (->> (:tokens lexed)
-                        (filter #(and (not= :comment (:type %)) (<= (:end open) (:start %)) (<= (:end %) start)))
-                        last
-                        :end)
-                to (or to (:end open))]
-            [(str (subs text 0 to)
-                  (subs text (:start close) (:end close))
-                  (when (= to start) " ")
-                  (subs text to (:start close))
-                  (subs text (:end close)))
-             (min cursor to)]))))))
+      (when-let [[start] (last (lexer/siblings lexed open))]
+        (let [to (->> (:tokens lexed)
+                      (filter #(and (not= :comment (:type %)) (<= (:end open) (:start %)) (<= (:end %) start)))
+                      last
+                      :end)
+              to (or to (:end open))]
+          [(str (subs text 0 to)
+                (lexer/text text close)
+                (when (= to start) " ")
+                (subs text to (:start close))
+                (gap lexed (:start close) (:end close))
+                (subs text (:end close)))
+           (min cursor to)])))))
 
 (defn splice
   "Takes away the delimiters of the list the cursor's in, leaving what's in
-  it where the list was."
+  it where the list was, and with them a prefix that only goes with a
+  list, a reader conditional's or a namespaced map's."
   [text cursor]
   (let [lexed (lexer/lex text)]
     (when-let [[open close] (around lexed cursor)]
-      (let [[spliced start] (put lexed text [(:start open) (:end close)] [(:end open) (:start close)])]
+      (let [prefix (some #(when (and (= :reader-macro (:type %)) (= (:end %) (:start open))
+                                     (re-find #"^#[?:]" (lexer/text text %)))
+                            %)
+                         (:tokens lexed))
+            [spliced start] (put lexed text [(:start (or prefix open)) (:end close)] [(:end open) (:start close)])]
         [spliced (+ start (- cursor (:end open)))]))))
 
 (defn raise
@@ -121,23 +135,15 @@
 
 (defn wrap
   "Puts parentheses around the form at the cursor, or an empty pair where
-  there's no form, with the cursor after the opening one."
+  there's no form, with the cursor after the opening one. Nothing in a
+  comment."
   [text cursor]
   (let [lexed (lexer/lex text)
         [start end] (or (next-form lexed cursor (first (around lexed cursor)))
                         [cursor cursor])]
-    [(str (subs text 0 start) "(" (subs text start end) ")" (subs text end))
-     (inc start)]))
-
-(defn- prev-form
-  "Where the form that ends at or before position starts and ends, as
-  [start end], without leaving the list whose opener is open, if there's
-  one."
-  [lexed position open]
-  (when-let [start (lexer/backward lexed position)]
-    (when-let [end (lexer/forward lexed start)]
-      (when (and (>= start (:end open 0)) (<= end position))
-        [start end]))))
+    (when-not (in-comment? lexed start)
+      [(str (subs text 0 start) "(" (subs text start end) ")" (subs text end))
+       (inc start)])))
 
 (defn slurp-backward
   "Moves the opener of the list the cursor's in, with its prefixes, before
@@ -179,9 +185,10 @@
         close (last (filter #(<= (:end %) cursor) tokens))
         open (first (filter #(>= (:start %) cursor) tokens))]
     (when (and (= :close (:type close)) (= :open (:type open))
-               (= (subs text (:start close) (:end close)) (lexer/closer text open))
+               (not-any? #(< (:start %) cursor (:end %)) tokens)
+               (= (lexer/text text close) (lexer/closer text open))
                ;; The same opener as the first one's, a set's being no map's.
-               (= (subs text (:start open) (:end open))
+               (= (lexer/text text open)
                   (some->> (around lexed (:start close)) first (#(subs text (:start %) (:end %))))))
       (let [space (if (= (:end close) (:start open)) " " "")]
         [(str (subs text 0 (:start close)) (subs text (:end close) (:start open)) space (subs text (:end open)))
@@ -189,19 +196,22 @@
 
 (defn split
   "Makes two lists of the one the cursor's in, of what's before it and
-  what's after."
+  what's after, with the space there was between them. Nothing in the
+  middle of a token, between a prefix and its form, or after a comment,
+  which the closer would be in."
   [text cursor]
-  (let [lexed (lexer/lex text)]
+  (let [{:keys [tokens] :as lexed} (lexer/lex text)]
     (when-let [[open close] (around lexed cursor)]
-      ;; Not in the middle of a token, which would make two of it.
-      (when-not (some #(< (:start %) cursor (:end %)) (:tokens lexed))
-        (let [before (str/trimr (subs text 0 cursor))]
-          [(str before
-                (subs text (:start close) (:end close))
-                " "
-                (subs text (:start open) (:end open))
-                (str/triml (subs text cursor)))
-           (+ (count before) (- (:end close) (:start close)) 1)])))))
+      (let [before (last (filter #(<= (:end %) cursor) tokens))]
+        (when-not (or (some #(< (:start %) cursor (:end %)) tokens)
+                      (= :comment (:type before))
+                      (and (lexer/prefix-types (:type before)) (not= before open)))
+          (let [left (str/trimr (subs text 0 cursor))
+                right (str/triml (subs text cursor))
+                between (subs text (count left) (- (count text) (count right)))
+                closer (lexer/text text close)]
+            [(str left closer (if (= "" between) " " between) (lexer/text text open) right)
+             (+ (count left) (count closer) (max 1 (count between)))]))))))
 
 (defn transpose
   "Swaps the form before the cursor with the one after it, in the same
@@ -235,5 +245,6 @@
            (>= cursor (:end discard)) (- cursor (- (:end discard) (:start discard)))
            (> cursor (:start discard)) (:start discard)
            :else cursor)]
-        [(str (subs text 0 start) "#_" (subs text start))
-         (cond-> cursor (>= cursor start) (+ 2))]))))
+        (let [lead (gap lexed start start)]
+          [(str (subs text 0 start) lead "#_" (subs text start))
+           (cond-> cursor (>= cursor start) (+ 2 (count lead)))])))))
