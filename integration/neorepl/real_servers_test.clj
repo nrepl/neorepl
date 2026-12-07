@@ -435,10 +435,15 @@
 (deftest debugger-test
   (on-each-server
    (fn [server]
-     (let [{:keys [status out]} (run-with server (str ",break demo.core/greet\n(demo.core/greet \"d\")\nl\nc\n"
+     (let [line #(str/trim (:out (run server "eval" "(:line (meta (requiring-resolve 'demo.core/greet)))")))
+           before (line)
+           {:keys [status out]} (run-with server (str ",break demo.core/greet\n(demo.core/greet \"d\")\nl\nc\n"
                                                       ",unbreak demo.core/greet\n(demo.core/greet \"e\")\n")
                                           "repl")]
        (is (= 0 status))
+       (testing "leaving the function at the line it's defined at, which the next ,break goes by"
+         (is (re-matches #"\d+" before))
+         (is (= before (line))))
        ;; bb's server has the debugger since 1.13.230.
        (if (old-bb? server)
          (is (str/includes? out "The debugger takes cider-nrepl, or babashka 1.13.230 or later, on the server"))
