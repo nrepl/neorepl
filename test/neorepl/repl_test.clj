@@ -388,8 +388,19 @@
   (testing "with the setting on, openers and quotes come with what closes them"
     (call-with-repl {:autopair true}
       (fn [type screen]
-        (type "(str \"a\r")
+        (type "(str \"a\")\r")
         (is (screen #"\n\"a\"\nuser=> $"))
+        (testing "and Enter before them goes on to a new line, as in a form that's unfinished"
+          (type "(str \"b\"\r")
+          (is (screen #"\n +#_=> +\)\x08$"))
+          (type "\"c\"\r")
+          (is (screen #"c\n +#_=> +\)\x08$"))
+          (testing "until the cursor's past them"
+            (type ")\r")
+            (is (screen #"\n\"bc\"\nuser=> $")))
+          (testing "but not with a form after the cursor, one that was typed"
+            (type "(str 1 2)\u0002\u0002\u0002\r")
+            (is (screen #"\n\"12\"\nuser=> $"))))
         (testing "which typing it steps over"
           (type "[1 (inc 1)] \"b\" 3\r")
           (is (screen #"\n\[1 2\]\n\"b\"\n3\nuser=> $")))
@@ -397,7 +408,7 @@
           (type "(\u007f[\b\"\u007f7\r")
           (is (screen #"\n7\nuser=> $")))
         (testing "but not in a string"
-          (type "\"(\r")
+          (type "\"(\"\r")
           (is (screen #"\n\"\(\"\nuser=> $")))
         (testing "until it's off"
           (type ",set autopair off\r")
@@ -406,6 +417,25 @@
           (is (screen #"#_=> +$"))
           (type ")\r")
           (is (screen #"\n2\nuser=> $"))))))
+  (testing "M-Enter goes on to a new line where Enter would evaluate, the setting on or off"
+    (doseq [autopair [true false]]
+      (call-with-repl {:autopair autopair}
+        (fn [type screen]
+          (type "(str 1)\u001b\r")
+          (is (screen #"\n +#_=> +$"))
+          (type "2\u001b\r")
+          (is (screen #"#_=> +2\n +#_=> +$"))
+          (type "3\r")
+          (is (screen #"\n\"1\"\n2\n3\nuser=> $"))))))
+  (testing "Enter evaluates in vi's command mode, where the cursor's on the last closer"
+    (call-with-temp-dir
+     (fn [dir]
+       (call-with-repl {:autopair true :inputrc (test-server/spit-file dir "vi" "set editing-mode vi\n")}
+         (fn [type screen]
+           (type "(inc 1)\u001b")
+           (Thread/sleep 300)
+           (type "\r")
+           (is (screen #"\n2\nuser=> $")))))))
   (testing "which it is to start with"
     (call-with-repl {}
       (fn [type screen]

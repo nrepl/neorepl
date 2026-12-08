@@ -31,7 +31,9 @@ C-x C-d shows the documentation of what's at the cursor, C-x C-s its source
 and C-x C-a the vars whose names have it in them. C-x C-e opens what you've
 typed in your `$EDITOR`, as it does in bash, and brings back what you save,
 and C-x Enter evaluates only the form at the cursor, or the one right before
-it, then brings back what you'd typed. After an evaluation, the prompt shows
+it, then brings back what you'd typed. Enter in a form that isn't finished
+goes on to a new line, and M-Enter does that anywhere, in one that's
+finished too. After an evaluation, the prompt shows
 at its right whether it worked, `✓` or `✗`, and how long it took, until you
 press Enter.
 
@@ -77,7 +79,18 @@ With the `autopair` setting on, typing `(`, `[`, `{` or `"` puts in what
 closes it too, typing the closer steps over the one that's already there,
 and Backspace on an empty pair deletes both. None of that happens inside a
 string or a comment, or right before another form, where you're more likely
-wrapping what's there. It's off by default: `,set autopair on` turns it on,
+wrapping what's there.
+
+A form that closes itself is finished as soon as it's opened, so with
+`autopair` on Enter also goes on to a new line when there's a form open at
+the cursor and only closers after it, as right after typing `(defn f [x]`.
+It evaluates once the cursor's past them, which typing them or C-e gets you.
+That's what rebel-readline does, and
+what `ielm-dynamic-return` and `geiser-repl-send-on-return-p` are there for
+in Emacs. vi's command mode, where the cursor sits on the last closer,
+evaluates as it always did.
+
+It's off by default: `,set autopair on` turns it on,
 and `{:autopair true}` in the config file keeps it on.
 
 ## Commands
