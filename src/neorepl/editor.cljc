@@ -329,6 +329,14 @@
       (rawWordCursor [_] (count word))
       (rawWordLength [_] (count word)))))
 
+(defn- open-at-cursor?
+  "Whether text, complete, is still being typed at the cursor: what's before
+  it is (incomplete? ...), and only closers come after, as pairing leaves
+  them."
+  [incomplete? text cursor]
+  (boolean (and (re-matches #"[\s)\]}\"]*" (subs text cursor))
+                (incomplete? (subs text 0 cursor)))))
+
 (defn- parser
   "Tells JLine to keep reading while (incomplete? line), unless it's reading
   a raw line."
@@ -560,6 +568,7 @@
    ["neorepl-apropos" "Show the vars whose names have it in them"]
    ["neorepl-eval-form" "Evaluate the form at the cursor, or the one before it"]
    ["neorepl-edit" "Edit the input in $EDITOR"]
+   ["neorepl-newline" "Go on to a new line, where Enter would evaluate"]
    ["neorepl-forward-sexp" "Move forward over a form"]
    ["neorepl-backward-sexp" "Move backward over a form"]
    ["neorepl-backward-up-list" "Move up to the start of the form the cursor's in"]
@@ -784,15 +793,29 @@
                         :right right
                         :system? (nil? input)}]
             ;; Enter in an unfinished form goes on to a line indented for it,
-            ;; rather than to JLine's, which starts at the margin.
-            (.put (.getWidgets reader) LineReader/ACCEPT_LINE
-                  (widget #(let [buffer (.getBuffer reader)
-                                 text (str buffer)]
-                             (if (and (not @raw?) (incomplete? text))
-                               (.write buffer ^CharSequence (apply str "\n" (repeat (lexer/indentation (subs text 0 (char-offset text (.cursor buffer)))) \space)))
-                               ;; JLine's own.
-                               (.callWidget reader (str "." LineReader/ACCEPT_LINE)))
-                             true)))
+            ;; rather than to JLine's, which starts at the margin, and so it
+            ;; does in one that pairing finished, before the closers. M-Enter
+            ;; always does.
+            (let [break #(let [buffer (.getBuffer reader)
+                               text (str buffer)]
+                           (.write buffer ^CharSequence (apply str "\n" (repeat (lexer/indentation (subs text 0 (char-offset text (.cursor buffer)))) \space)))
+                           true)
+                  accept #(.callWidget reader (str "." LineReader/ACCEPT_LINE))]
+              (.put (.getWidgets reader) LineReader/ACCEPT_LINE
+                    (widget #(let [buffer (.getBuffer reader)
+                                   text (str buffer)]
+                               (if (and (not @raw?)
+                                        (or (incomplete? text)
+                                            ;; vi's command mode has the cursor on the last closer.
+                                            (and (:autopair @settings)
+                                                 (not= LineReader/VICMD (.getKeyMap reader))
+                                                 (open-at-cursor? incomplete? text (char-offset text (.cursor buffer))))))
+                                 (break)
+                                 (accept))
+                               true)))
+              ;; Not C-j, CIDER's key for it: that's the line feed an Enter
+              ;; typed ahead of the prompt comes as.
+              (bind-widget reader "neorepl-newline" (str "\u001b" (KeyMap/ctrl \M)) #(if @raw? (do (accept) true) (break))))
             ;; JLine puts the cursor at the end of the text a read starts
             ;; with, before it calls this.
             (.put (.getWidgets reader) LineReader/CALLBACK_INIT
