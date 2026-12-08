@@ -103,6 +103,10 @@
   (testing "the settings on or off, but for autoreload"
     (is (= [:autopair :color :eldoc :hints :outcome :pretty :quiet :semantic :server-output :taps :tooling] (map :name settings/toggles)))))
 
+(deftest defaults-test
+  (testing "pairs close themselves to start with"
+    (is (true? (:autopair settings/defaults)))))
+
 (deftest highlighted-test
   (let [on (settings/highlighted settings/defaults)]
     (is (every? on [:class :definition :macro :docstring]))

@@ -304,7 +304,7 @@
                               ["\u0018\u0010" "Turn the pretty setting on or off"]])))))
 
 (deftest settings-text-test
-  (is (= (str "autopair       off       Close brackets and quotes as they're typed\n"
+  (is (= (str "autopair       on        Close brackets and quotes as they're typed\n"
               "autoreload     off       Reload what changed before each evaluation\n"
               "color          on        Colors, unless NO_COLOR is set\n"
               "delimiters     plain     How brackets look: plain, dim or rainbow\n"

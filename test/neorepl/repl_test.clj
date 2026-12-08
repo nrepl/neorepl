@@ -51,7 +51,8 @@
   true, and colors unless they say :color true, since showing the
   delimiter that pairs with the one at the cursor redraws the line. And the
   hints after errors unless they say :hints true, since they'd follow an
-  error's message."
+  error's message, and pairs don't close themselves unless they say
+  :autopair true, since most of what's typed here is typed whole."
   [opts f]
   (call-with-temp-dir
    (fn [dir]
@@ -64,7 +65,7 @@
                                      :history-dir (io/file dir "history")
                                      :editor-command (:editor-command opts)
                                      :settings-file (:settings-file opts)
-                                     :settings (merge {:eldoc false :color false :outcome false :hints false}
+                                     :settings (merge {:eldoc false :color false :outcome false :hints false :autopair false}
                                                       (select-keys opts setting-names))
                                      :terminal (merge {:input in :output out :width 80}
                                                       (apply dissoc opts :sessions-file :editor-command :settings-file
@@ -436,8 +437,8 @@
            (Thread/sleep 300)
            (type "\r")
            (is (screen #"\n2\nuser=> $")))))))
-  (testing "which it is to start with"
-    (call-with-repl {}
+  (testing "off, a form's unfinished until its closer's typed"
+    (call-with-repl {:autopair false}
       (fn [type screen]
         (type "[1\r")
         (is (screen #"#_=> +$"))
