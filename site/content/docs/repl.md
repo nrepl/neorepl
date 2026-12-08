@@ -90,8 +90,8 @@ what `ielm-dynamic-return` and `geiser-repl-send-on-return-p` are there for
 in Emacs. vi's command mode, where the cursor sits on the last closer,
 evaluates as it always did.
 
-It's off by default: `,set autopair on` turns it on,
-and `{:autopair true}` in the config file keeps it on.
+`,set autopair off` turns all of that off, and `{:autopair false}` in the
+config file keeps it off.
 
 ## Commands
 
@@ -159,7 +159,7 @@ and `,set NAME VALUE` sets it:
 
 | Setting | | Starts |
 |---|---|---|
-| `autopair` | Close parentheses, brackets, braces and quotes as you type | off |
+| `autopair` | Close parentheses, brackets, braces and quotes as you type | on |
 | `autoreload` | Reload what changed before each evaluation | off |
 | `color` | Colors | on |
 | `delimiters` | How parentheses and the like look: `plain`, `dim` or `rainbow` | `plain` |
