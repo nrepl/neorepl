@@ -21,7 +21,7 @@ does there:
 | `,inspect` | yes | no | the value, read back as data |
 | `,test` | yes | the namespaces you name | yes |
 | `,retest` | yes | no | yes |
-| `,reload` | yes, and what changed | the namespaces you name | Clojure's only |
+| `,reload` | yes, and what changed, keeping what `defonce` defined | the namespaces you name | Clojure's only |
 | `,autoreload` | yes | no | no |
 | `,break`, `,break-at`, `,debug` | yes | no | no |
 | `,trace`, `,profile` | yes | no | no |

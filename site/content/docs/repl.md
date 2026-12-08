@@ -114,8 +114,8 @@ an Enter typed ahead of the prompt comes as.
 
 Commands start with a comma, the CIDER way: `,doc`, `,source`, `,apropos`,
 `,macroexpand`, `,pst` for the last error's stack trace, `,stacktrace` to
-browse it, `,reload`, `,autoreload` to reload what changed before each
-evaluation, `,test`, `,inspect`, `,trace`, `,profile`, `,edit` to open a
+browse it, `,reload` for what changed, with `--all` for everything,
+`,autoreload` to reload what changed before each evaluation, `,test`, `,inspect`, `,trace`, `,profile`, `,edit` to open a
 definition in your `$EDITOR`, a copy of it for one in a jar, or with
 cider-nrepl, the namespace's file without a name, `,ns` to switch namespaces,
 loading the one you name if it isn't yet, or without a name, to browse them,
@@ -187,6 +187,7 @@ and `,set NAME VALUE` sets it:
 | `print-length` | How many items of a collection a value shows: a number, or `off` | off |
 | `print-level` | How deep into collections a value goes: a number, or `off` | off |
 | `quiet` | Leave out server output, taps and trace events for a while | off |
+| `reload-tool` | What `,reload` reloads what changed with: `clj-reload` or `tools.namespace`, as [Reloading code]({{< relref "command-line#reloading-code" >}}) tells apart | `clj-reload` |
 | `semantic` | Symbols colored by what they name | on |
 | `server-output` | What the server's System/out and System/err get | on |
 | `taps` | The values sent to `tap>`, above the prompt | on |

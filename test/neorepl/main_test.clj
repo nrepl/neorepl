@@ -684,10 +684,21 @@
   (let [{:keys [status err]} (run-command "reload" "no.such.ns")]
     (is (= 1 status))
     (is (str/includes? err "Could not locate no/such/ns")))
-  (testing "what changed takes cider-nrepl"
-    (let [{:keys [status err]} (run-command "reload")]
-      (is (= 1 status))
-      (is (str/includes? err "takes cider-nrepl")))))
+  (testing "what changed, with cider-nrepl's clj-reload"
+    (is (= {:status 0 :out "Reloaded 1 namespace\n" :err ""} (run-command "reload")))
+    (is (= {:status 0 :out "{:count 3}\n" :err ""} (run-command "reload" "--all" "--format" "edn")))
+    (is (= {:status 0 :out "Reloaded 1 namespace\n" :err ""} (run-command "reload" "--clear")))
+    (testing "or its refresh, which is tools.namespace's and says which"
+      (is (= {:status 0 :out "Reloaded neorepl.reloaded, neorepl.other\n" :err ""}
+             (run-command "reload" "--all" "--with" "tools.namespace"))))
+    (testing "saying why not"
+      (let [{:keys [status err]} (test-server/answering-reloads :error #(run-command "reload"))]
+        (is (= 1 status))
+        (is (str/includes? err "Syntax error compiling at (demo/core.clj:5:19)")))))
+  (testing "options that don't go with namespaces, or aren't a tool"
+    (is (= {:status 2 :out "" :err "neorepl: --all, --clear and --with don't go with namespaces\nRun neorepl reload --help for usage.\n"}
+           (run-command "reload" "--with" "tools.namespace" "clojure.set")))
+    (is (= 2 (:status (run-command "reload" "--with" "nope"))))))
 
 (deftest trace-test
   ;; In a session of its own, which the ns form moves.
@@ -874,7 +885,13 @@
       (is (= "user=> Reloaded clojure.set\nuser=> \n" (repl ",reload clojure.set\n")))
       (testing "which leaves *1 as it was"
         (is (= "user=> 3\nuser=> Reloaded clojure.set\nuser=> 3\nuser=> \n"
-               (repl "(+ 1 2)\n,reload clojure.set\n*1\n")))))
+               (repl "(+ 1 2)\n,reload clojure.set\n*1\n"))))
+      (testing "what changed, or everything, with the tool the setting names"
+        (is (= (str "user=> Reloaded 1 namespace\nuser=> Reloaded 3 namespaces\n"
+                    "user=> reload-tool tools.namespace\nuser=> Reloaded neorepl.reloaded\n"
+                    "user=> No option called --nope for ,reload, which takes --all, --clear\n"
+                    "user=> Reloading everything, or clearing first, doesn't go with namespaces\nuser=> \n")
+               (repl ",reload\n,reload --all\n,set reload-tool tools.namespace\n,reload --clear\n,reload --nope\n,reload --all clojure.set\n")))))
     (testing "help, mistakes and quitting"
       (is (str/includes? (repl ",help\n") ",doc SYM"))
       (is (= "user=> Usage: ,doc SYM\nuser=> \n" (repl ",doc\n")))

@@ -918,8 +918,18 @@
                 (if (and (:clojure? command) (quietly #(features/clojurescript? client (:session state) {:timeout-ms 2000})))
                   (out features/clojure-only)
                   (run state arg))
-                (let [ctx (assoc state :tooling? (some-> (:settings state) deref :tooling))
-                      {:keys [found text none]} (quietly #(lookups/run name client ctx (if args? (some-> arg (str/split #"\s+")) arg)))]
+                (let [{:keys [tooling reload-tool]} (some-> (:settings state) deref)
+                      args (when args? (some-> arg (str/split #"\s+")))
+                      ;; A lookup's options, which it takes in its context.
+                      flags (:flags command)
+                      {given true args false} (group-by #(boolean (and flags (str/starts-with? % "--"))) args)
+                      _ (when-let [unknown (first (remove flags given))]
+                          (throw (ex-info (str "No option called " unknown " for ," name
+                                               ", which takes " (str/join ", " (sort (keys flags))))
+                                          {})))
+                      ctx (merge (assoc state :tooling? tooling :reload-tool reload-tool)
+                                 (zipmap (map flags given) (repeat true)))
+                      {:keys [found text none]} (quietly #(lookups/run name client ctx (if args? (seq args) arg)))]
                   (some-> (follow-ups name) (apply [state found]))
                   (cond
                     none (out none)

@@ -227,13 +227,22 @@
            (run :bb "refs" "demo.core/greet")))))
 
 (deftest reload-test
-  (let [file (io/file (project-dir :clojure) "src" "demo" "core.clj")]
+  (let [file (io/file (project-dir :clojure) "src" "demo" "core.clj")
+        ;; Newer than clj-reload's last look, as in eval-reload-test.
+        save! (fn [text]
+                (spit file text :append true)
+                (.setLastModified file (System/currentTimeMillis)))
+        state #(:out (run :clojure "eval" "@demo.core/state"))]
     (run :clojure "reload")
     (try
       (run :clojure "eval" "-s" "refreshing" "(require '[demo.core :as c])")
-      (spit file "\n(defn added [] :added)\n" :append true)
-      (is (= {:status 0 :out "Reloaded demo.core, demo.core-test\n" :err ""} (run :clojure "reload")))
-      (is (= ":added\n" (:out (run :clojure "eval" "(demo.core/added)"))))
+      (save! "\n(defonce state (atom (rand)))\n(defn added [] :added)\n")
+      (testing "what changed, with clj-reload, which says how many namespaces"
+        (let [{:keys [status out err]} (run :clojure "reload")]
+          (is (= [0 ""] [status err]))
+          (is (re-matches #"Reloaded \d namespaces?\n" out)))
+        (is (= ":added\n" (:out (run :clojure "eval" "(demo.core/added)"))))
+        (is (= {:status 0 :out "Nothing changed\n" :err ""} (run :clojure "reload"))))
       (testing "with the aliases of a namespace it left alone on the one it made anew"
         (is (= {:status 0 :out ":added\n" :err ""} (run :clojure "eval" "-s" "refreshing" "(c/added)"))))
       (testing "and the session it reloads in back in its namespace, made anew"
@@ -241,11 +250,38 @@
           (let [session (nrepl/clone-session client)
                 values #(keep :value (nrepl/request client {:op "eval" :session session :code %}))]
             (values "(in-ns 'demo.core)")
-            (spit file "\n(defn more [] :more)\n" :append true)
-            (is (= ["demo.core" "demo.core-test"] (:reloaded (features/reload client [] {:session session} {}))))
+            (save! "\n(defn more [] :more)\n")
+            (is (pos? (:count (features/reload client [] {:session session} {}))))
             (is (= [":more"] (values "(more)"))))))
+      (testing "keeping what defonce defined, however it reloads"
+        (let [before (state)]
+          (save! "\n")
+          (run :clojure "reload")
+          (is (= before (state)))
+          (save! "\n")
+          (run :clojure "eval" "--reload" "1")
+          (is (= before (state)))
+          (run :clojure "reload" "demo.core")
+          (is (= before (state)))
+          (testing "everything, loaded before or not"
+            (run :clojure "eval" "(remove-ns 'demo.core-test)")
+            (let [{:keys [status out]} (run :clojure "reload" "--all")]
+              (is (= 0 status))
+              (is (re-matches #"Reloaded \d+ namespaces\n" out)))
+            (is (= "true\n" (:out (run :clojure "eval" "(some? (find-ns 'demo.core-test))"))))
+            (is (= before (state)))
+            (is (= 0 (:status (run :clojure "reload" "--clear")))))
+          (testing "but with tools.namespace, which defines everything again and says which namespaces"
+            (save! "\n")
+            (let [{:keys [status out]} (run :clojure "reload" "--with" "tools.namespace")]
+              (is (= 0 status))
+              (is (re-matches #"Reloaded (\S+, )*demo\.core(, \S+)*\n" out)))
+            (is (not= before (state)))
+            (is (str/starts-with? (:out (run :clojure "reload" "--all" "--with" "tools.namespace")) "Reloaded demo.core"))
+            (is (= 0 (:status (run :clojure "reload" "--clear" "--with" "tools.namespace")))))))
       (finally
         (spit file servers/core)
+        (.setLastModified file (System/currentTimeMillis))
         (run :clojure "reload")))))
 
 (deftest eval-reload-test

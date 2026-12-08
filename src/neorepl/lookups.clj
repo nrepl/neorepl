@@ -2,8 +2,7 @@
   "The lookups neorepl's commands and the REPL's have in common, so both
   work and read the same: what each takes, how it finds its answer, how that
   reads as text and what it says when there's nothing to find."
-  (:require [clojure.string :as str]
-            [neorepl.features :as features]
+  (:require [neorepl.features :as features]
             [neorepl.nrepl :as nrepl]
             [neorepl.render :as render]))
 
@@ -19,8 +18,10 @@
   be left out. Its :find takes the client, a context with the :ns to look in,
   the :session and the session's :session-name, if it has one, as
   neorepl.features has it, how long to wait for a reload, its :timeout-ms,
-  and :tooling? true for apropos to keep the REPL tooling's vars, and the
-  argument. :text turns what it finds into text, code when :code? says so,
+  what to reload with, its :reload-tool, and whether to reload :all? and
+  :clear? first, and :tooling? true for apropos to keep the REPL tooling's vars, and the
+  argument. Its :flags are the options it takes in the REPL, among its
+  arguments, each with the key it has in the context when it's there. :text turns what it finds into text, code when :code? says so,
   and :pieces into text in pieces with their styles, for a terminal,
   fitted to as many columns as the context's :columns function says, the
   terminal's, when :width? says it takes them and there's a terminal, and
@@ -66,14 +67,11 @@
     :text render/references-text
     :none (fn [_ sym] (str sym " uses no functions"))}
    {:name "reload" :arg "NS..." :args? true :optional? true
-    :help "Reload the namespaces NS, or the ones that changed"
-    :find (fn [client {:keys [timeout-ms] :as ctx} nses]
-            (features/reload client nses ctx {:timeout-ms timeout-ms}))
-    :text (fn [{:keys [reloaded output]}]
-            (str (some-> output str/trimr (str "\n"))
-                 (if (seq reloaded)
-                   (str "Reloaded " (str/join ", " reloaded))
-                   "Nothing changed")))}
+    :help "Reload the namespaces NS, or the ones that changed, or --all"
+    :flags {"--all" :all? "--clear" :clear?}
+    :find (fn [client {:keys [timeout-ms reload-tool all? clear?] :as ctx} nses]
+            (features/reload client nses ctx {:timeout-ms timeout-ms :tool reload-tool :all? all? :clear? clear?}))
+    :text render/reload-text}
    {:name "trace" :arg "SYM..." :args? true :optional? true
     :help "Trace the functions SYM, or a namespace's, or list what's traced"
     :find (fn [client ctx syms]
