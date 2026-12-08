@@ -5,25 +5,18 @@
 ### Features
 
 - [#109](https://github.com/nrepl/neorepl/pull/109): The REPL's colors are themable: the `theme` setting picks one of `catppuccin-mocha`, `dracula`, `gruvbox`, `nord`, `solarized-dark`, `solarized-light` and `tokyo-night` instead of the terminal's own colors, and `:colors` in the config file changes single styles.
-- [#110](https://github.com/nrepl/neorepl/pull/110): The REPL colors symbols by what they name where it is, macros and classes to start with, and the `semantic` setting turns that off.
-- [#111](https://github.com/nrepl/neorepl/pull/111): What an evaluation prints to stdout has a style of its own in the REPL, `out`, cyan by default, and `,doc` shows the name in bold and the arglists highlighted.
-- [#112](https://github.com/nrepl/neorepl/pull/112): Parentheses, brackets and braces have a style of their own, `delimiter`, for the config file's `:colors` to change, as in `{:delimiter "faint"}`.
-- [#114](https://github.com/nrepl/neorepl/pull/114): The name a `def`, a `defn` or anything named like them defines has a style of its own in the REPL, `definition`, the color of functions in each theme.
-- [#116](https://github.com/nrepl/neorepl/pull/116): The `delimiters` setting dims parentheses, brackets and braces with `dim`, or colors them by how deep they're nested with `rainbow`.
-- [#116](https://github.com/nrepl/neorepl/pull/116): What the REPL highlights past the tokens themselves comes as features to turn on and off, with `,highlight` and under `:highlight` in the config file, `function` and `var` among those that start off.
-- [#116](https://github.com/nrepl/neorepl/pull/116): The REPL highlights Java's methods and classes, type hints, docstrings, `*earmuffed*` names and the escapes in strings, and with the `local` feature on, the names the input binds.
-- [#116](https://github.com/nrepl/neorepl/pull/116): Deprecated vars show struck through in the REPL, and the functions that are traced or that the debugger stops in underlined.
-- [#116](https://github.com/nrepl/neorepl/pull/116): The code `,source`, `,macroexpand` and `,macroexpand-all` print has its symbols colored by what they name, as the input does.
-- [#117](https://github.com/nrepl/neorepl/pull/117): C-M-f, C-M-b, C-M-u and C-M-d move forward, backward, up and down by form in the REPL, and C-M-k kills the form after the cursor.
+- [#110](https://github.com/nrepl/neorepl/pull/110), [#116](https://github.com/nrepl/neorepl/pull/116): The REPL colors symbols by what they name where it is: macros and classes to start with, and functions, vars, the names the input binds and Java's methods as features that `,highlight` and `:highlight` in the config file turn on and off.
+- [#116](https://github.com/nrepl/neorepl/pull/116), [#128](https://github.com/nrepl/neorepl/pull/128): It highlights type hints, docstrings and `*earmuffed*` names too, and what's special in a string: its escapes, a regex's syntax and the directives of `format`.
+- [#116](https://github.com/nrepl/neorepl/pull/116): Deprecated vars show struck through, and the functions that are traced or that the debugger stops in underlined.
+- [#124](https://github.com/nrepl/neorepl/pull/124), [#127](https://github.com/nrepl/neorepl/pull/127): The `unresolved` and `occurrences` highlight features, both off by default, show the symbols that name nothing, like a typo, and where else the symbol at the cursor is.
+- [#112](https://github.com/nrepl/neorepl/pull/112), [#114](https://github.com/nrepl/neorepl/pull/114), [#116](https://github.com/nrepl/neorepl/pull/116): Delimiters and the names a `def` or a `defn` defines have styles of their own, `delimiter` and `definition`, and the `delimiters` setting dims the delimiters or colors them by how deep they're nested.
+- [#111](https://github.com/nrepl/neorepl/pull/111), [#116](https://github.com/nrepl/neorepl/pull/116): What an evaluation prints to stdout has a style of its own, `out`, and the code `,doc`, `,source` and `,macroexpand` print is highlighted as the input is.
+- [#117](https://github.com/nrepl/neorepl/pull/117), [#120](https://github.com/nrepl/neorepl/pull/120), [#123](https://github.com/nrepl/neorepl/pull/123), [#125](https://github.com/nrepl/neorepl/pull/125): The REPL edits by form, with Emacs's keys and in vi's command mode:
+  - C-M-f, C-M-b, C-M-u and C-M-d move by form, and C-M-k kills the one after the cursor.
+  - paredit's slurp and barf, forward and backward, splice, raise, wrap, split, join and transpose.
+  - M-; puts `#_` in front of the form at the cursor, or takes it away.
 - [#118](https://github.com/nrepl/neorepl/pull/118): With the `autopair` setting on, the REPL closes parentheses, brackets, braces and quotes as they're typed, steps over a closer that's there and deletes an empty pair whole.
-- [#120](https://github.com/nrepl/neorepl/pull/120): The REPL has paredit's slurp and barf, on `C-x )` and `C-x }`, splice on M-s, raise on M-r and wrap on M-(.
-- [#121](https://github.com/nrepl/neorepl/pull/121): TAB completes the REPL's commands, and what `,set` and `,highlight` take, a command's argument and what it does show under the input as it's typed, and `,keys` lists the keys neorepl adds to the line editor.
-- [#123](https://github.com/nrepl/neorepl/pull/123): vi's command mode has keys for moving by form and for the paredit edits, and M-; (`\c` in vi) puts `#_` in front of the form at the cursor or takes it away.
-- [#124](https://github.com/nrepl/neorepl/pull/124): The `unresolved` highlight feature, off by default, shows the symbols that name nothing where the REPL is, like a typo, before the input's evaluated.
-- [#125](https://github.com/nrepl/neorepl/pull/125): The REPL has paredit's backward slurp and barf, on `C-x (` and `C-x {`, split on M-S, join on M-J and transpose on C-M-t, with keys in vi's command mode too.
-- [#126](https://github.com/nrepl/neorepl/pull/126): `,keys` lists the line editor's own keys worth knowing after neorepl's, like the ones that complete, search the history, undo and yank.
-- [#127](https://github.com/nrepl/neorepl/pull/127): The `occurrences` highlight feature, off by default, shows where else the symbol at the cursor is in the input.
-- [#128](https://github.com/nrepl/neorepl/pull/128): The `escape` highlight feature also shows what's special in a regex, like its groups and quantifiers, and the directives in the string `format` or `printf` is called with.
+- [#121](https://github.com/nrepl/neorepl/pull/121), [#126](https://github.com/nrepl/neorepl/pull/126): TAB completes the REPL's commands and what they take, a command's argument and what it does show under the input, and `,keys` lists the REPL's keys and the line editor's worth knowing.
 
 ### Changes
 
@@ -31,10 +24,10 @@
 
 ### Bug fixes
 
+- [#113](https://github.com/nrepl/neorepl/pull/113): A form `#_` discards shows as discarded in the REPL, all of it, not only the `#_` before it.
 - [#119](https://github.com/nrepl/neorepl/pull/119): The REPL waits until the server has it as its debugger's client before going on, where a breakpoint reached first failed with "Debugger not initialized!", or waited on the client before.
 - [#119](https://github.com/nrepl/neorepl/pull/119): `,break` and `,unbreak` leave a function at the line it's defined at on babashka, where each of them moved it up a line, until `,break` couldn't find it and calling it waited for good.
 - [#129](https://github.com/nrepl/neorepl/pull/129): With an emoji before the cursor, the arglists under the input, C-x C-d and its like, and a new line's indentation go by where the cursor is, not two characters before it.
-- [#113](https://github.com/nrepl/neorepl/pull/113): A form `#_` discards shows as discarded in the REPL, all of it, not only the `#_` before it.
 
 ## 0.6.0 (2026-11-28)
 
