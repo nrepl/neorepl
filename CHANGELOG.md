@@ -21,6 +21,10 @@
 
 ### Changes
 
+- [#105](https://github.com/nrepl/neorepl/issues/105), [#132](https://github.com/nrepl/neorepl/pull/132): `neorepl reload`, `,reload` and the MCP tool reload what changed with clj-reload, as `eval --reload` does, so they keep what `defonce` defined and leave alone the namespaces nothing loaded.
+  - `--all`, `all` for the MCP tool, reloads everything, loaded before or not.
+  - `--with tools.namespace` and the REPL's `reload-tool` setting reload the way they did, where `--clear` forgets what's loaded first.
+  - clj-reload says how many namespaces it reloaded, not which: `count` in edn and JSON, with `reloaded` only when they're named.
 - [#116](https://github.com/nrepl/neorepl/pull/116): Input stays highlighted, with arglists and undo, up to 10000 characters, where JLine's own limit is 1000.
 
 ### Bug fixes

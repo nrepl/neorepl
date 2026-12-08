@@ -232,7 +232,14 @@
        (send (tool-call 1 "reload" {:namespaces ["neorepl.sample-sleepy"] :timeout 0.5}))
        (let [{{:keys [isError] :as result} :result} (receive)]
          (is isError)
-         (is (= "Gave up waiting after 0.5s, while the server may still be reloading" (text {:result result}))))))))
+         (is (= "Gave up waiting after 0.5s, while the server may still be reloading" (text {:result result})))))
+     (testing "what changed, or everything"
+       (send (tool-call 2 "reload" {}))
+       (is (= "Reloaded 1 namespace" (text (receive))))
+       (send (tool-call 3 "reload" {:all true}))
+       (let [response (receive)]
+         (is (= "Reloaded 3 namespaces" (text response)))
+         (is (= {:count 3} (get-in response [:result :structuredContent]))))))))
 
 (deftest ports-test
   (call-with-mcp

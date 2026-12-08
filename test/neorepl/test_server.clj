@@ -462,30 +462,60 @@
       (refer 'clojure.core))
     (intern n (symbol (str "reloaded-" @reloads)) true)))
 
+(def reload-requests
+  "The ops wrap-fake-reload got, with whether each named a session."
+  (atom []))
+
+(def ^:private reload-ops
+  #{"cider.clj-reload/reload" "cider.clj-reload/reload-all" "cider.clj-reload/reload-clear"})
+
 (defn wrap-fake-reload
   "cider-nrepl's cider.clj-reload/reload, answering as reload-answer says,
   with what cider-nrepl 0.64.0 sends, which doesn't put the session back.
-  It reloads neorepl.reloaded."
+  It reloads neorepl.reloaded, and with reload-all two namespaces more.
+  reload-clear only unloads. In :clojure-only it's only the ops that name
+  a session it won't do, as there the server's default one is Clojure's."
   [handler]
   (fn [{:keys [op] :as msg}]
-    (if (= "cider.clj-reload/reload" op)
-      (case @reload-answer
-        :ok (do (swap! reloads inc)
-                (remake-reloaded!)
-                (transport/respond-to msg :progress "Reloading 1 namespaces...")
-                (transport/respond-to msg :progress "Reloaded 1 namespaces in 3 ms")
-                (transport/respond-to msg :status "ok")
-                (transport/respond-to msg :status "done"))
-        :error (do (transport/respond-to msg :progress "Reloading 1 namespaces...")
-                   (transport/respond-to msg :progress "  failed to load demo.core Syntax error compiling at (demo/core.clj:5:19).")
-                   (transport/respond-to msg :status "error" :error [])
-                   (transport/respond-to msg :err "Syntax error compiling at (demo/core.clj:5:19).\nUnable to resolve symbol: whom in this context\n")
-                   (transport/respond-to msg :status "done"))
-        :clojure-only (transport/respond-to msg :status ["done" "clojure-only"]
-                                            :err "The \"cider.clj-reload/reload\" op is Clojure-only and isn't available in a ClojureScript REPL.\n"))
+    (if (reload-ops op)
+      (let [named? (contains? msg :session)
+            n (if (= "cider.clj-reload/reload-all" op) 3 1)]
+        (swap! reload-requests conj [op named?])
+        (case (if (and (= :clojure-only @reload-answer) (not named?)) :ok @reload-answer)
+          :ok (do (transport/respond-to msg :progress (str "Reloading " n " namespaces..."))
+                  (when-not (= "cider.clj-reload/reload-clear" op)
+                    (swap! reloads inc)
+                    (remake-reloaded!)
+                    (transport/respond-to msg :progress (str "Reloaded " n " namespaces in 3 ms")))
+                  (transport/respond-to msg :status "ok")
+                  (transport/respond-to msg :status "done"))
+          :error (do (transport/respond-to msg :progress "Reloading 1 namespaces...")
+                     (transport/respond-to msg :progress "  failed to load demo.core Syntax error compiling at (demo/core.clj:5:19).")
+                     (transport/respond-to msg :status "error" :error [])
+                     (transport/respond-to msg :err "Syntax error compiling at (demo/core.clj:5:19).\nUnable to resolve symbol: whom in this context\n")
+                     (transport/respond-to msg :status "done"))
+          :clojure-only (transport/respond-to msg :status ["done" "clojure-only"]
+                                              :err (str "The \"" op "\" op is Clojure-only and isn't available in a ClojureScript REPL.\n"))))
       (handler msg))))
 
-(middleware/set-descriptor! #'wrap-fake-reload {:handles {"cider.clj-reload/reload" {}}})
+;; Before the session middleware, to see whether a message names a session.
+(middleware/set-descriptor! #'wrap-fake-reload {:expects #{"clone"}
+                                                :handles (zipmap reload-ops (repeat {}))})
+
+(defn wrap-fake-refresh
+  "cider-nrepl's refresh, tools.namespace's, which says what it reloads:
+  neorepl.reloaded, and with refresh-all neorepl.other too."
+  [handler]
+  (fn [{:keys [op] :as msg}]
+    (case op
+      "refresh-clear" (transport/respond-to msg :status "done")
+      ("refresh" "refresh-all") (do (transport/respond-to msg :reloading (cond-> ["neorepl.reloaded"]
+                                                                           (= "refresh-all" op) (conj "neorepl.other")))
+                                    (transport/respond-to msg :status "ok")
+                                    (transport/respond-to msg :status "done"))
+      (handler msg))))
+
+(middleware/set-descriptor! #'wrap-fake-refresh {:handles {"refresh" {} "refresh-all" {} "refresh-clear" {}}})
 
 (def ^:private forwarding
   "The last forward-system-output message, which wrap-fake-system-output
@@ -631,14 +661,14 @@
 (defn fixture
   "A :once fixture that runs the tests with an nREPL server listening on
   *port*, with wrap-stuck, wrap-fake-inspector, wrap-fake-tracer,
-  wrap-fake-profiler, wrap-fake-reload, wrap-fake-system-output,
+  wrap-fake-profiler, wrap-fake-reload, wrap-fake-refresh, wrap-fake-system-output,
   wrap-fake-taps, wrap-fake-resolve and wrap-fake-debugger unless opts, which go to nrepl.server/start-server, give
   it a :handler."
   [& opts]
   (fn [f]
     @builtin-sources
     (let [srv (apply server/start-server :port 0 :handler (server/default-handler #'wrap-stuck #'wrap-fake-inspector #'wrap-fake-tracer
-                                                                                  #'wrap-fake-profiler #'wrap-fake-reload
+                                                                                  #'wrap-fake-profiler #'wrap-fake-reload #'wrap-fake-refresh
                                                                                   #'wrap-fake-system-output #'wrap-fake-taps
                                                                                   #'wrap-fake-resolve #'wrap-fake-debugger)
                      opts)]

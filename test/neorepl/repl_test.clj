@@ -1038,7 +1038,7 @@
   (call-with-repl {}
     (fn [type screen]
       (type ",set\r")
-      (is (screen #"\nautoreload +off +Reload what changed before each evaluation\n(?s).*\ntaps +on +The values sent to tap>\ntheme +terminal +The colors: the terminal's, or a theme's\ntooling +off +nREPL's and cider-nrepl's namespaces in apropos and ,ns\nuser=> $"))
+      (is (screen #"\nautoreload +off +Reload what changed before each evaluation\n(?s).*\ntaps +on +The values sent to tap>\ntheme +terminal +The colors: the terminal's, or a theme's\ntooling +off +nREPL and cider-nrepl's namespaces in apropos and ,ns\nuser=> $"))
       (is (screen #"(?m)^eldoc +off +The call's arglists, under the input \(C-x C-h\)$"))
       (testing "turning one on, off, or the other way"
         (type ",set eldoc on\r")

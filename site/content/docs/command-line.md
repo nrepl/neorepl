@@ -63,8 +63,7 @@ neorepl load src/my/app.clj
 their `clojure.repl` counterparts do, `neorepl macroexpand` expands macros,
 `neorepl complete` lists completions, `neorepl where` says where something's
 defined, `neorepl refs` which functions use it, or with `--deps`, which it
-uses, and `neorepl reload` reloads code, all using cider-nrepl when the
-server has it, which `refs` takes. `neorepl apropos` leaves out the vars of
+uses, all using cider-nrepl when the server has it, which `refs` takes. `neorepl apropos` leaves out the vars of
 nREPL, cider-nrepl and its libraries, unless they're the project's or
 `--tooling` keeps them. In the REPL, `refs` and `refs --deps` are `,refs` and
 `,deps`. `--session NAME` looks things up as that session sees them: in its
@@ -76,6 +75,44 @@ neorepl doc map
 neorepl source --ns my.app my.app/start
 neorepl pst --format json
 ```
+
+## Reloading code
+
+`neorepl reload` reloads the namespaces you name, as `require` does with
+`:reload`, and without any, the ones whose files changed since the last
+reload and the ones that use them, which takes cider-nrepl. It's `,reload`
+in the REPL, with the same options:
+
+```shell
+neorepl reload
+neorepl reload my.app my.app.db
+neorepl reload --all
+neorepl reload --with tools.namespace
+```
+
+What changed gets reloaded with [clj-reload](https://github.com/tonsky/clj-reload),
+the same as `neorepl eval --reload` and the REPL's `,autoreload`, so they all
+leave the code in the same state. cider-nrepl has an op for
+[tools.namespace](https://github.com/clojure/tools.namespace) too, which
+`--with tools.namespace` takes, or `,set reload-tool tools.namespace` in the
+REPL. They differ:
+
+| | clj-reload | tools.namespace |
+|---|---|---|
+| What `defonce` defined | kept | defined again |
+| Namespaces nothing loaded yet | left alone | loaded |
+| What it says it reloaded | how many namespaces, `count` in edn and JSON | which ones, as `reloaded` too |
+| `--all` | everything it finds, loaded or not | everything again |
+| `--clear` first | nothing a reload doesn't do | forgets what it loaded, so everything loads again, which gets it past a reload that keeps failing |
+
+Your project's own clj-reload, once `clj-reload.core/init` has run, is the
+one cider-nrepl calls, with the directories and the namespaces to keep that
+it was given. A cider-nrepl too old to have clj-reload gets tools.namespace.
+
+clj-reload notes what changes from its first reload on. neorepl does that
+one as soon as a server it starts is up, but on a server started another
+way, the first `neorepl reload` finds nothing changed, whatever did:
+`neorepl reload --all` reloads everything there.
 
 ## Running tests
 

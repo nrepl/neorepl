@@ -836,26 +836,47 @@ can't look, 2 on usage errors and 3 when there's no server to talk to."
   neorepl refs --deps --format json my.app/handler"))
 
 (def ^:private reload-options
-  (concat connection-options common-options))
+  (concat connection-options
+          [{:long "--all"
+            :doc "Reload everything, changed or not, loaded or not"}
+           {:long "--clear"
+            :doc "Forget what's loaded first, with tools.namespace"}
+           {:long "--with" :arg "TOOL" :parse (set (settings/choices :reload-tool))
+            :doc "Reload with clj-reload (the default) or tools.namespace"}]
+          common-options))
 
 (def ^:private reload-help
   (help-text
    "Usage: neorepl reload [options] [NS...]"
-   "Reloads the namespaces NS. Without any, it reloads the ones that changed
-since the last reload, which takes cider-nrepl on the server. Either way it
-waits for as long as reloading takes, and shows what loading the code
-printed, like reflection warnings."
+   "Reloads the namespaces NS, as require does with :reload. Without any, it
+reloads the ones that changed since the last reload, and the ones that use
+them, which takes cider-nrepl on the server. Either way it waits for as long
+as reloading takes, and shows what loading the code printed, like reflection
+warnings.
+
+What changed gets reloaded with clj-reload, as eval --reload does it, which
+keeps what defonce defined and leaves alone the namespaces nothing loaded.
+On a server neorepl didn't start, it notes what changes from the first
+reload on, so that one finds nothing: --all reloads everything. With
+tools.namespace, a reload defines everything again, defonce's too, and loads
+the whole project, and --clear has it forget what it loaded, to get past a
+reload that keeps failing. A server without clj-reload gets tools.namespace.
+clj-reload only says how many namespaces it reloaded."
    reload-options
    discovery-note
    "Exit status: 0 when the code reloaded, 1 when that failed, 2 on usage errors
 and 3 when there's no server to talk to."
    "Examples:
   neorepl reload
+  neorepl reload --all
+  neorepl reload --with tools.namespace
   neorepl reload my.app my.app.db"))
 
-(defn- reload-command [{:keys [format] :as options} args {:keys [dir]}]
+(defn- reload-command [{:keys [format all clear with] :as options} args {:keys [dir]}]
+  (when (and (seq args) (or all clear with))
+    (throw (usage-error "--all, --clear and --with don't go with namespaces")))
   (with-client options dir
-    #(report-lookup format "reload" % {} args)))
+    #(report-lookup format "reload" % {:all? all :clear? clear :reload-tool with} args)))
 
 (def ^:private trace-help
   (help-text

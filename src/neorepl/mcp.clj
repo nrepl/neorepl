@@ -142,10 +142,10 @@
 (defn- reload
   "Reloads namespaces, or what changed without them, as neorepl reload does,
   giving up once the call's timeout, or the server's, is up."
-  [{:keys [timeout] :as server} args namespaces]
+  [{:keys [timeout] :as server} {:keys [all] :as args} namespaces]
   (let [seconds (or (:timeout args) timeout)]
     (try
-      (lookup server args "reload" (seq namespaces) (constantly {:timeout-ms (long (* 1000 seconds))}))
+      (lookup server args "reload" (seq namespaces) (constantly {:timeout-ms (long (* 1000 seconds)) :all? all}))
       (catch clojure.lang.ExceptionInfo e
         (if (= ::nrepl/timeout (:type (ex-data e)))
           (error (str "Gave up waiting after " seconds "s, while the server may still be reloading"))
@@ -254,9 +254,10 @@
     :run (fn [server {:keys [form all] :as args} _]
            (lookup server args (if all "macroexpand-all" "macroexpand") form))}
    {:name "reload"
-    :description "Reload namespaces after changing their files: the ones given, or with cider-nrepl, every one that changed."
+    :description "Reload namespaces after changing their files: the ones given, or with cider-nrepl, every one that changed, keeping what defonce defined. On a server neorepl didn't start, the first such reload finds nothing: use all there."
     :inputSchema (schema (merge {:namespaces {:type "array" :items {:type "string"}
-                                              :description "The namespaces to reload, by name"}}
+                                              :description "The namespaces to reload, by name"}
+                                 :all {:type "boolean" :description "Without namespaces, reload everything, changed or not, loaded or not"}}
                                 timeout-arg port-arg))
     :run (fn [server {:keys [namespaces] :as args} _] (reload server args namespaces))}
    {:name "test"

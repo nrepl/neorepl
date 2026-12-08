@@ -304,24 +304,25 @@
                               ["\u0018\u0010" "Turn the pretty setting on or off"]])))))
 
 (deftest settings-text-test
-  (is (= (str "autopair       on        Close brackets and quotes as they're typed\n"
-              "autoreload     off       Reload what changed before each evaluation\n"
-              "color          on        Colors, unless NO_COLOR is set\n"
-              "delimiters     plain     How brackets look: plain, dim or rainbow\n"
-              "eldoc          on        The call's arglists, under the input (C-x C-h)\n"
-              "hints          on        What could fix an error, and where to see more of it\n"
-              "outcome        on        How the last evaluation went, right of the prompt\n"
-              "pretty         on        Values pretty printed to the terminal's width (C-x C-p)\n"
-              "print-length   off       The items of a collection a value shows, or all\n"
-              "print-level    off       How deep into collections a value shows, or all the way\n"
-              "quiet          off       No server output, taps or trace events (C-x C-q)\n"
-              "semantic       on        Symbols colored by what they name\n"
-              "server-output  on        What the server's System/out and System/err get\n"
-              "taps           on        The values sent to tap>\n"
-              "theme          terminal  The colors: the terminal's, or a theme's\n"
-              "tooling        off       nREPL's and cider-nrepl's namespaces in apropos and ,ns")
+  (is (= (str "autopair       on          Close brackets and quotes as they're typed\n"
+              "autoreload     off         Reload what changed before each evaluation\n"
+              "color          on          Colors, unless NO_COLOR is set\n"
+              "delimiters     plain       How brackets look: plain, dim or rainbow\n"
+              "eldoc          on          The call's arglists, under the input (C-x C-h)\n"
+              "hints          on          What could fix an error, and where to see more of it\n"
+              "outcome        on          How the last evaluation went, right of the prompt\n"
+              "pretty         on          Values pretty printed to fit the terminal (C-x C-p)\n"
+              "print-length   off         The items of a collection a value shows, or all\n"
+              "print-level    off         How deep into collections a value shows, or all\n"
+              "quiet          off         No server output, taps or trace events (C-x C-q)\n"
+              "reload-tool    clj-reload  What ,reload reloads with\n"
+              "semantic       on          Symbols colored by what they name\n"
+              "server-output  on          What the server's System/out and System/err get\n"
+              "taps           on          The values sent to tap>\n"
+              "theme          terminal    The colors: the terminal's, or a theme's\n"
+              "tooling        off         nREPL and cider-nrepl's namespaces in apropos and ,ns")
          (render/settings-text settings/defaults)))
-  (is (re-find #"(?m)^print-length   100       The items"
+  (is (re-find #"(?m)^print-length   100         The items"
                (render/settings-text (assoc settings/defaults :print-length 100))))
   (is (= "eldoc off" (render/setting-text :eldoc false)))
   (is (= "print-level 5" (render/setting-text :print-level 5))))

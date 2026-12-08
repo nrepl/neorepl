@@ -296,6 +296,17 @@
 (defn- counted [n word]
   (str n " " word (when-not (= 1 n) "s")))
 
+(defn reload-text
+  "What features/reload returns as text: what loading the code printed, and
+  the namespaces it reloaded, or how many when the server only says that."
+  [{:keys [reloaded output] n :count}]
+  (str (some-> output str/trimr (str "\n"))
+       (cond
+         (seq reloaded) (str "Reloaded " (str/join ", " reloaded))
+         (nil? n) "Reloaded what changed"
+         (zero? n) "Nothing changed"
+         :else (str "Reloaded " (counted n "namespace")))))
+
 (defn- trace-text
   "causes, a test error's, from a run-tests report, as the lines of its
   stack trace that come after the error itself, which says what the first

@@ -192,8 +192,9 @@
                                                       :file "Numbers.java" :line 15}]}})
           (transport/respond-to msg :status "done"))
       "refresh-clear" (do (reset! refresh-lost? nil)
+                          (swap! test-requests conj (select-keys msg [:op]))
                           (transport/respond-to msg :status "done"))
-      "refresh" (do (swap! test-requests conj (select-keys msg [:op :session]))
+      ("refresh" "refresh-all") (do (swap! test-requests conj (select-keys msg [:op :session]))
                     (cond
                       (some-> (:session msg) (= @clojurescript-session))
                       (transport/respond-to msg :status ["done" "clojure-only"]
@@ -248,7 +249,7 @@
 (middleware/set-descriptor! #'wrap-fake-cider {:handles {"info" {} "complete" {} "apropos" {} "ns-list" {} "cider-version" {}
                                                          "ns-vars-with-meta" {} "spec-list" {} "spec-example" {}
                                                          "macroexpand" {} "analyze-last-stacktrace" {} "test-stacktrace" {}
-                                                         "refresh" {} "refresh-clear" {} "test-var-query" {} "retest" {}
+                                                         "refresh" {} "refresh-all" {} "refresh-clear" {} "test-var-query" {} "retest" {}
                                                          "inspect-last-exception" {} "fn-refs" {} "fn-deps" {}}
                                           ;; As cider-nrepl says which it is.
                                           :describe-fn (fn [_] {:cider-version {:version-string "0.63.1"}})})
@@ -453,10 +454,43 @@
 
 (deftest reload-test
   (with-client [client {:port *port*}]
-    (testing "the namespaces given"
-      (is (= {:reloaded ["clojure.set"]} (features/reload client ["clojure.set"]))))
-    (testing "what changed, which takes cider-nrepl"
-      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"takes cider-nrepl" (features/reload client []))))))
+    (let [requests (fn [f]
+                     (reset! test-server/reload-requests [])
+                     [(f) @test-server/reload-requests])]
+      (testing "the namespaces given"
+        (is (= {:reloaded ["clojure.set"] :count 1} (features/reload client ["clojure.set"]))))
+      (testing "what changed, with cider-nrepl's clj-reload, which only says how many"
+        (is (= [{:count 1} [["cider.clj-reload/reload" false]]]
+               (requests #(features/reload client []))))
+        (testing "or everything"
+          (is (= [{:count 3} [["cider.clj-reload/reload-all" false]]]
+                 (requests #(features/reload client [] {} {:all? true})))))
+        (testing "after unloading what changed"
+          (is (= [{:count 1} [["cider.clj-reload/reload-clear" false] ["cider.clj-reload/reload" false]]]
+                 (requests #(features/reload client [] {} {:clear? true})))))
+        (testing "neither of which goes with namespaces"
+          (is (thrown-with-msg? clojure.lang.ExceptionInfo #"doesn't go with namespaces"
+                                (features/reload client ["clojure.set"] {} {:all? true}))))
+        (testing "even asked for tools.namespace, on a server without cider-nrepl's refresh"
+          (is (= {:count 1} (features/reload (without client "refresh") [] {} {:tool "tools.namespace"}))))
+        (testing "in the session it's given, which neorepl puts back in its namespace before cider-nrepl 0.64.1"
+          (let [session (nrepl/clone-session client)
+                values #(keep :value (nrepl/request client {:op "eval" :session session :code %}))]
+            (values "(in-ns 'neorepl.reloaded)")
+            (is (= [{:count 1} [["cider.clj-reload/reload" true]]]
+                   (requests #(features/reload client [] {:session session} {}))))
+            (is (= ["true"] (values (str "reloaded-" @test-server/reloads))))
+            (values "(clojure.core/in-ns 'user)")
+            (testing "but not a ClojureScript one, which cider-nrepl won't reload in"
+              (is (= [{:count 1} [["cider.clj-reload/reload" true] ["cider.clj-reload/reload" false]]]
+                     (test-server/answering-reloads :clojure-only
+                       #(requests (fn [] (features/reload client [] {:session session} {})))))))))
+        (testing "the server's error, when a file doesn't compile"
+          (is (thrown-with-msg? clojure.lang.ExceptionInfo #"cider.clj-reload/reload: Syntax error compiling at \(demo/core\.clj"
+                                (test-server/answering-reloads :error #(features/reload client []))))))
+      (testing "which takes cider-nrepl"
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"takes cider-nrepl"
+                              (features/reload (without client "cider.clj-reload/reload" "refresh") [])))))))
 
 (deftest namespaces-test
   (with-client [client {:port *port*}]
@@ -866,8 +900,13 @@
                  (is (nil? (features/source client "on-a-wrong-line" user)))))))
           (testing "or the server's classpath, for a file this machine can't read"
             (is (str/starts-with? (features/source client "mapv" user) "(defn mapv")))
-          (is (= {:reloaded ["changed.ns"] :output "Reflection warning, changed/ns.clj:3:1\n"}
+          (is (= {:reloaded ["changed.ns"] :count 1 :output "Reflection warning, changed/ns.clj:3:1\n"}
                  (features/reload client [])))
+          (testing "everything, or after forgetting what it knew"
+            (reset! test-requests [])
+            (features/reload client [] {} {:all? true})
+            (features/reload client [] {} {:clear? true})
+            (is (= [{:op "refresh-all"} {:op "refresh-clear"} {:op "refresh"}] @test-requests)))
           (testing "in no session, unless it's given one, which cider-nrepl then puts back in its namespace"
             (reset! test-requests [])
             (features/reload client [])
@@ -893,14 +932,14 @@
                 (reset! clojurescript-session session)
                 (reset! test-requests [])
                 (try
-                  (is (= {:reloaded ["changed.ns"] :output "Reflection warning, changed/ns.clj:3:1\n"}
+                  (is (= {:reloaded ["changed.ns"] :count 1 :output "Reflection warning, changed/ns.clj:3:1\n"}
                          (features/reload client [] {:session session} {})))
                   (is (= [{:op "refresh" :session session} {:op "refresh"}] @test-requests))
                   (finally
                     (reset! clojurescript-session nil))))))
           (testing "after forgetting a namespace whose file is gone, which cider-nrepl keeps after"
             (reset! refresh-lost? :gone)
-            (is (= {:reloaded ["changed.ns"] :output "Reflection warning, changed/ns.clj:3:1\n"}
+            (is (= {:reloaded ["changed.ns"] :count 1 :output "Reflection warning, changed/ns.clj:3:1\n"}
                    (features/reload client [])))
             (is (nil? @refresh-lost?))
             (testing "but not for one it requires, when forgetting them all reloads them all for nothing"
@@ -1232,6 +1271,25 @@
       (finally
         (features/profile client ["profile.me/f" "profile.me"] {:ns "user"} false)
         (features/clear-profile client)))))
+
+(deftest reload-tool-test
+  (let [srv (server/start-server :port 0 :handler (server/default-handler #'wrap-fake-cider #'test-server/wrap-fake-reload))]
+    (try
+      (with-client [client {:port (:port srv)}]
+        (testing "clj-reload, on a server with both"
+          (is (= {:count 1} (features/reload client [])))
+          (is (= {:count 1} (features/reload client [] {} {:tool "clj-reload"}))))
+        (testing "tools.namespace, asked for"
+          (is (= ["changed.ns"] (:reloaded (features/reload client [] {} {:tool "tools.namespace"}))))
+          (testing "through the lookup, as the REPL's setting or the command's option has it"
+            (is (= "Reflection warning, changed/ns.clj:3:1\nReloaded changed.ns"
+                   (:text (lookups/run "reload" client {:reload-tool "tools.namespace"} nil))))))
+        (testing "as text, everything and after clearing, as the context says"
+          (is (= "Reloaded 1 namespace" (:text (lookups/run "reload" client {} nil))))
+          (is (= "Reloaded 3 namespaces" (:text (lookups/run "reload" client {:all? true} nil))))
+          (is (= "Reloaded 1 namespace" (:text (lookups/run "reload" client {:clear? true} nil))))))
+      (finally
+        (server/stop-server srv)))))
 
 (deftest profile-without-cider-test
   (let [srv (server/start-server :port 0)]

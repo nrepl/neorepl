@@ -754,60 +754,108 @@
                              ;; *1 could be anything, even endless.
                              :nrepl.middleware.print/quota 1}))))
 
+(defn- in-clojure
+  "The responses to msg, sent in session, if there's one, and the session
+  they came in: none for a ClojureScript one, where cider-nrepl won't
+  reload, and which has no Clojure namespace to go back to anyway, so msg
+  goes again without it."
+  [client msg session opts]
+  (let [responses (ask client (cond-> msg session (assoc :session session)) opts)]
+    (if (some #(nrepl/status? % "clojure-only") responses)
+      [(ask client msg opts) nil]
+      [responses session])))
+
+(defn- refresh
+  "Reloads with cider-nrepl's refresh, which is tools.namespace's: what
+  changed, or everything with :all?, after forgetting what it knew with
+  :clear?. Returns what reload does, the responses, and the session it
+  reloaded in, as in-clojure has it."
+  [client session {:keys [all? clear?] :as opts}]
+  (when clear?
+    (ask client {:op "refresh-clear"} opts))
+  (let [refresh #(in-clojure client {:op (if all? "refresh-all" "refresh")} session opts)
+        [responses refreshed-in]
+        (try
+          (refresh)
+          (catch clojure.lang.ExceptionInfo e
+            ;; cider-nrepl keeps trying to reload a namespace
+            ;; whose file is gone, until it forgets them all,
+            ;; which reloads the rest too, so only then.
+            (if-let [ns (some :error-ns (:responses (ex-data e)))]
+              (if (str/includes? (ex-message e) (str "Could not locate "
+                                                     (-> ns (str/replace "-" "_") (str/replace "." "/"))
+                                                     "__init.class"))
+                (do (ask client {:op "refresh-clear"} opts)
+                    (refresh))
+                (throw e))
+              (throw e))))
+        reloaded (vec (some :reloading responses))]
+    [{:reloaded reloaded :count (count reloaded)} responses refreshed-in]))
+
+(defn- reloaded-count
+  "How many namespaces clj-reload reloaded, if response, one of cider-nrepl's
+  to it, says: its last line of :progress does, unless a project's own
+  clj-reload is set to be quiet."
+  [{:keys [progress]}]
+  (some->> progress (re-find #"^Reloaded (\d+) namespaces") second Long/parseLong))
+
+(defn- clj-reload
+  "Reloads with cider-nrepl's clj-reload, as refresh does with
+  tools.namespace: what changed among the namespaces that are loaded, or
+  with :all? everything it finds, loaded or not, after unloading what
+  changed with :clear?, which is what its reload-clear does. It only says
+  how many namespaces it reloaded, and with a project's own clj-reload set
+  to be quiet, not even that. The reload note-changes started, client's
+  :noting-changes, goes first, rather than racing it."
+  [client session {:keys [all? clear?] :as opts}]
+  (some-> ^Thread (:noting-changes client) (.join 10000))
+  (let [[cleared session] (if clear?
+                            (in-clojure client {:op "cider.clj-reload/reload-clear"} session opts)
+                            [nil session])
+        [responses reloaded-in] (in-clojure client {:op (if all? "cider.clj-reload/reload-all" "cider.clj-reload/reload")}
+                                            session opts)
+        n (some reloaded-count responses)]
+    [(cond-> {} n (assoc :count n)) (concat cleared responses) reloaded-in]))
+
 (defn reload
-  "Reloads code and returns {:reloaded [the namespaces]}, and the :output
-  loading them printed, like reflection warnings, if any. With nses, a seq
-  of namespace names, those namespaces get reloaded. Without, the ones that
-  changed since the last reload, which takes cider-nrepl's refresh, in
-  ctx's :session, if it has one. That makes the namespaces anew, and
+  "Reloads code and returns how many namespaces as :count, {:reloaded [the
+  namespaces]} when the server says which, and the :output loading them
+  printed, like reflection warnings, if any. With nses, a seq of namespace
+  names, those namespaces get reloaded, as require does with :reload.
+  Without, the ones that changed since the last reload, which takes
+  cider-nrepl, in ctx's :session, if it has one: with its clj-reload, which
+  keeps what defonce defined, or with its refresh, tools.namespace's, which
+  doesn't, when opts' :tool says so or the server has no clj-reload. Then
+  :all? in opts reloads everything, changed or not, and :clear? has
+  tools.namespace forget what it loaded first, which clj-reload does
+  nothing a reload wouldn't for. Both make the namespaces anew, and
   cider-nrepl, since 0.64.1, has the aliases and refers on them point at
   the new ones, and puts the session back in its namespace, as reenter does
   for an older one. A big project takes a while, so it waits as long as
   that takes unless opts have a :timeout-ms."
   ([client nses] (reload client nses {} {}))
-  ([client nses {:keys [session]} opts]
+  ([client nses {:keys [session]} {:keys [tool all? clear?] :as opts}]
+   (when (and (seq nses) (or all? clear?))
+     (throw (ex-info "Reloading everything, or clearing first, doesn't go with namespaces" {:type ::failed})))
    (let [opts (merge {:timeout-ms nil} opts)
-         [reloaded responses]
-         (cond
-           (seq nses)
-           [(vec nses)
+         has? #(supports? client ({"clj-reload" "cider.clj-reload/reload" "tools.namespace" "refresh"} %))
+         [result responses in]
+         (if (seq nses)
+           [{:reloaded (vec nses) :count (count nses)}
             (ask client {:op "eval"
                          :ns "user"
                          :code (format "(apply require (concat (map symbol %s) [:reload]))" (pr-str (vec nses)))}
                  opts)]
-
-           (supports? client "refresh")
-           (let [refresh #(let [responses (ask client (cond-> {:op "refresh"} session (assoc :session session)) opts)]
-                            ;; cider-nrepl won't in a ClojureScript session, which
-                            ;; has no Clojure namespace to go back to anyway.
-                            (if (some (fn [response] (nrepl/status? response "clojure-only")) responses)
-                              [(ask client {:op "refresh"} opts) nil]
-                              [responses session]))
-                 [responses refreshed-in]
-                 (try
-                   (refresh)
-                   (catch clojure.lang.ExceptionInfo e
-                     ;; cider-nrepl keeps trying to reload a namespace
-                     ;; whose file is gone, until it forgets them all,
-                     ;; which reloads the rest too, so only then.
-                     (if-let [ns (some :error-ns (:responses (ex-data e)))]
-                       (if (str/includes? (ex-message e) (str "Could not locate "
-                                                              (-> ns (str/replace "-" "_") (str/replace "." "/"))
-                                                              "__init.class"))
-                         (do (ask client {:op "refresh-clear"} opts)
-                             (refresh))
-                         (throw e))
-                       (throw e))))
-                 reloaded (vec (some :reloading responses))]
-             (when (and refreshed-in (seq reloaded))
-               (reenter client refreshed-in))
-             [reloaded responses])
-
-           :else
-           (throw (ex-info "Reloading what changed takes cider-nrepl on the server; name the namespaces to reload"
-                           {:type ::failed})))
+           ;; The tool asked for, or else clj-reload, if the server has it.
+           (case (first (filter has? [tool "clj-reload" "tools.namespace"]))
+             "clj-reload" (clj-reload client session opts)
+             "tools.namespace" (refresh client session opts)
+             (throw (ex-info "Reloading what changed takes cider-nrepl on the server; name the namespaces to reload"
+                             {:type ::failed}))))
          output (str/join (keep #(or (:out %) (:err %)) responses))]
-     (cond-> {:reloaded reloaded}
+     (when (and in (not= 0 (:count result)))
+       (reenter client in))
+     (cond-> result
        (seq output) (assoc :output output)))))
 
 (defn- qualified?
@@ -2171,10 +2219,10 @@
                       ;; The message says what the server would.
                       (cond-> opts
                         (:on-response opts) (update :on-response (fn [f] #(when-not (nrepl/status? % "clojure-only") (f %)))))
-                      (fn [{:keys [progress] :as response}]
+                      (fn [response]
                         (when (nrepl/status? response "clojure-only")
                           (reset! clojure-only? true))
-                        (when-let [[_ n] (some->> progress (re-find #"^Reloaded (\d+) namespaces"))]
+                        (when-let [n (reloaded-count response)]
                           (reset! reloaded n))))]
     (cond
       @clojure-only? (assoc result :status "error" :clojurescript? true
@@ -2182,7 +2230,7 @@
       (= "error" status) (assoc result :message "Reloading what changed failed")
       (not= "ok" status) result
       ;; Without a count, as from a project's own clj-reload, it may have.
-      (not= "0" @reloaded) (do (reenter client session) nil))))
+      (not= 0 @reloaded) (do (reenter client session) nil))))
 
 (defn note-changes
   "Has cider-nrepl's clj-reload, if the server at host and port has it,
