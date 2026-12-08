@@ -31,10 +31,9 @@ C-x C-d shows the documentation of what's at the cursor, C-x C-s its source
 and C-x C-a the vars whose names have it in them. C-x C-e opens what you've
 typed in your `$EDITOR`, as it does in bash, and brings back what you save,
 and C-x Enter evaluates only the form at the cursor, or the one right before
-it, then brings back what you'd typed. Enter in a form that isn't finished
-goes on to a new line, and M-Enter does that anywhere, in one that's
-finished too. After an evaluation, the prompt shows
-at its right whether it worked, `✓` or `✗`, and how long it took, until you
+it, then brings back what you'd typed. [Enter](#enter-and-new-lines) goes on
+to a new line in a form that isn't finished, and M-Enter does anywhere.
+After an evaluation, the prompt shows at its right whether it worked, `✓` or `✗`, and how long it took, until you
 press Enter.
 
 `,keys` lists all the keys here with what they do, as they're bound right
@@ -75,23 +74,41 @@ here they go after C-x. The vi keys are for command mode, with
 the rest go after a backslash. Insert mode has none of them, as most start
 with the Escape that leaves it.
 
-With the `autopair` setting on, typing `(`, `[`, `{` or `"` puts in what
-closes it too, typing the closer steps over the one that's already there,
-and Backspace on an empty pair deletes both. None of that happens inside a
-string or a comment, or right before another form, where you're more likely
-wrapping what's there.
+### Pairs that close themselves
 
-A form that closes itself is finished as soon as it's opened, so with
-`autopair` on Enter also goes on to a new line when there's a form open at
-the cursor and only closers after it, as right after typing `(defn f [x]`.
-It evaluates once the cursor's past them, which typing them or C-e gets you.
-That's what rebel-readline does, and
-what `ielm-dynamic-return` and `geiser-repl-send-on-return-p` are there for
-in Emacs. vi's command mode, where the cursor sits on the last closer,
-evaluates as it always did.
+Typing `(`, `[`, `{` or `"` puts in what closes it too, typing the closer
+steps over the one that's already there, and Backspace on an empty pair
+deletes both. None of that happens inside a string or a comment, or right
+before another form, where you're more likely wrapping what's there.
 
-`,set autopair off` turns all of that off, and `{:autopair false}` in the
-config file keeps it off.
+That's the `autopair` setting, which is on by default. `,set autopair off`
+turns it off, and `{:autopair false}` in the config file keeps it off.
+
+### Enter and new lines
+
+Enter evaluates what you've typed once its forms are finished, and goes on
+to a new line, indented for the form you're in, while they aren't. A form
+that closes itself is finished as soon as it's opened, though, so with
+`autopair` on what Enter does also depends on where the cursor is:
+
+| The cursor | Enter |
+|---|---|
+| at the end, or with a form after it, as in `(+ 1 \|2)` | evaluates |
+| in a form, with only closers after it, as in `(defn f [x]\|)` | goes on to a new line |
+
+So you can type `(defn f [x]`, press Enter and carry on with the body, as
+you would without pairs, and a line from the history that you've changed in
+the middle still evaluates from where you are. To evaluate from before the
+closers, type them, which steps over them, or go to the end with C-e.
+
+M-Enter goes on to a new line wherever the cursor is, in a finished form
+too, with `autopair` on or off. vi's command mode, where the cursor sits on
+the last closer, always evaluates what's finished.
+
+rebel-readline's Enter works much the same way, and Emacs has
+`ielm-dynamic-return` and `geiser-repl-send-on-return-p` for it. C-j, the
+key for a new line in CIDER's REPL, evaluates here: it's the line feed that
+an Enter typed ahead of the prompt comes as.
 
 ## Commands
 
