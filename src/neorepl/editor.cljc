@@ -246,8 +246,7 @@
              (marked (for [{:keys [type start end]} tokens
                            :when (and (= :symbol type) (re-matches #"\*[^*/]+\*" (subs text start end)))]
                        start)
-                     :var))
-)))
+                     :var)))))
 
 (defn- form-marks
   "The marks for styled that go by where a token is in the lexed code, for

@@ -24,16 +24,16 @@
    {:name :eldoc :default true :key \H
     :help "The call's arglists, under the input"}
    {:name :hints :default true
-    :help "What could fix an error, and where to see more of it"}
-   {:name :outcome :default true :help "How the last evaluation went, right of the prompt"}
+    :help "What could fix an error, and where to see more"}
+   {:name :outcome :default true :help "How the last evaluation went, by the prompt"}
    {:name :pretty :default true :key \P
-    :help "Values pretty printed to fit the terminal"}
+    :help "Values pretty printed, to the width"}
    {:name :print-length :default false :limit? true
     :help "The items of a collection a value shows, or all"}
    {:name :print-level :default false :limit? true
     :help "How deep into collections a value shows, or all"}
    {:name :quiet :default false :key \Q
-    :help "No server output, taps or trace events"}
+    :help "No server output, taps or traces"}
    {:name :reload-tool :default "clj-reload" :choices ["clj-reload" "tools.namespace"]
     :help "What ,reload reloads with"}
    {:name :semantic :default true
@@ -45,7 +45,7 @@
    {:name :theme :default theme/default :choices (sort (keys theme/themes))
     :help "The colors: the terminal's, or a theme's"}
    {:name :tooling :default false
-    :help "nREPL and cider-nrepl's namespaces in apropos and ,ns"}])
+    :help "The tooling's namespaces in apropos and ,ns"}])
 
 (def defaults
   (into {} (map (juxt :name :default)) all))

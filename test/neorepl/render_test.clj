@@ -264,8 +264,13 @@
     "│ └─✗ clojure.lang.ExceptionInfo: Boom"))
 
 (deftest listings-width-test
-  (testing "the settings and the highlight features list in 80 columns"
+  (testing "the settings and the highlight features list in 80 columns, with the longest values too"
     (doseq [line (mapcat str/split-lines [(render/settings-text settings/defaults)
+                                          (render/settings-text
+                                           (into settings/defaults
+                                                 (for [{:keys [name choices]} settings/all
+                                                       :when choices]
+                                                   [name (apply max-key count choices)])))
                                           (render/features-text (constantly true))])]
       (is (<= (count line) 80) line))))
 
@@ -309,18 +314,18 @@
               "color          on          Colors, unless NO_COLOR is set\n"
               "delimiters     plain       How brackets look: plain, dim or rainbow\n"
               "eldoc          on          The call's arglists, under the input (C-x C-h)\n"
-              "hints          on          What could fix an error, and where to see more of it\n"
-              "outcome        on          How the last evaluation went, right of the prompt\n"
-              "pretty         on          Values pretty printed to fit the terminal (C-x C-p)\n"
+              "hints          on          What could fix an error, and where to see more\n"
+              "outcome        on          How the last evaluation went, by the prompt\n"
+              "pretty         on          Values pretty printed, to the width (C-x C-p)\n"
               "print-length   off         The items of a collection a value shows, or all\n"
               "print-level    off         How deep into collections a value shows, or all\n"
-              "quiet          off         No server output, taps or trace events (C-x C-q)\n"
+              "quiet          off         No server output, taps or traces (C-x C-q)\n"
               "reload-tool    clj-reload  What ,reload reloads with\n"
               "semantic       on          Symbols colored by what they name\n"
               "server-output  on          What the server's System/out and System/err get\n"
               "taps           on          The values sent to tap>\n"
               "theme          terminal    The colors: the terminal's, or a theme's\n"
-              "tooling        off         nREPL and cider-nrepl's namespaces in apropos and ,ns")
+              "tooling        off         The tooling's namespaces in apropos and ,ns")
          (render/settings-text settings/defaults)))
   (is (re-find #"(?m)^print-length   100         The items"
                (render/settings-text (assoc settings/defaults :print-length 100))))
