@@ -822,7 +822,10 @@
                                true)))
               ;; Not C-j, CIDER's key for it: that's the line feed an Enter
               ;; typed ahead of the prompt comes as.
-              (bind-widget reader "neorepl-newline" (str "\u001b" (KeyMap/ctrl \M)) #(if @raw? (do (accept) true) (break))))
+              (bind-widget reader "neorepl-newline" (str "\u001b" (KeyMap/ctrl \M)) #(if @raw? (do (accept) true) (break)))
+              ;; Typed ahead of the prompt, its Enter comes as a line feed too.
+              (doseq [keymap [LineReader/EMACS LineReader/VIINS]]
+                (.bind ^KeyMap (.get (.getKeyMaps reader) keymap) (Reference. "neorepl-newline") ^CharSequence (str "\u001b" (KeyMap/ctrl \J)))))
             ;; JLine puts the cursor at the end of the text a read starts
             ;; with, before it calls this.
             (.put (.getWidgets reader) LineReader/CALLBACK_INIT
@@ -859,17 +862,20 @@
                   at #(let [text (str (.getBuffer reader))]
                         [text (char-offset text (.cursor (.getBuffer reader)))])
                   go (fn [^String text to]
-                       (.cursor (.getBuffer reader) (.codePointCount text 0 (int to))))]
-              (doseq [[name emacs-key vi-key edit]
+                       (.cursor (.getBuffer reader) (.codePointCount text 0 (int to))))
+                  vi-command? #(= LineReader/VICMD (.getKeyMap reader))
+                  on-opener? (fn [text cursor]
+                               (some #(and (= cursor (:start %)) (= :open (:type %))) (:tokens (lexer/lex text))))]
+              (doseq [[name emacs-key vi-key edit of-list?]
                       [["neorepl-forward-sexp" (meta-ctrl \F) ")" (moving lexer/forward)]
                        ["neorepl-backward-sexp" (meta-ctrl \B) "(" (moving lexer/backward)]
                        ["neorepl-backward-up-list" (meta-ctrl \U) "\\u" (moving lexer/up)]
                        ["neorepl-down-list" (meta-ctrl \D) "\\d" (moving lexer/down)]
-                       ["neorepl-slurp-forward" (str (KeyMap/ctrl \X) ")") ">)" paredit/slurp-forward]
-                       ["neorepl-barf-forward" (str (KeyMap/ctrl \X) "}") "<)" paredit/barf-forward]
-                       ["neorepl-slurp-backward" (str (KeyMap/ctrl \X) "(") "<(" paredit/slurp-backward]
-                       ["neorepl-barf-backward" (str (KeyMap/ctrl \X) "{") ">(" paredit/barf-backward]
-                       ["neorepl-splice-sexp" "\u001bs" "\\s" paredit/splice]
+                       ["neorepl-slurp-forward" (str (KeyMap/ctrl \X) ")") ">)" paredit/slurp-forward true]
+                       ["neorepl-barf-forward" (str (KeyMap/ctrl \X) "}") "<)" paredit/barf-forward true]
+                       ["neorepl-slurp-backward" (str (KeyMap/ctrl \X) "(") "<(" paredit/slurp-backward true]
+                       ["neorepl-barf-backward" (str (KeyMap/ctrl \X) "{") ">(" paredit/barf-backward true]
+                       ["neorepl-splice-sexp" "\u001bs" "\\s" paredit/splice true]
                        ["neorepl-join-sexps" "\u001bJ" "\\J" paredit/join]
                        ["neorepl-split-sexp" "\u001bS" "\\S" paredit/split]
                        ["neorepl-transpose-sexps" (meta-ctrl \T) "\\t" paredit/transpose]
@@ -877,7 +883,14 @@
                        ["neorepl-wrap-round" "\u001b(" "\\w" paredit/wrap]
                        ["neorepl-toggle-discard" "\u001b;" "\\c" paredit/toggle-discard]]]
                 (bind-widget reader name nil
-                             #(let [[text cursor] (at)]
+                             #(let [[text cursor] (at)
+                                    ;; vi's command mode has the cursor on a
+                                    ;; character, and on its opener it's in
+                                    ;; the list, as on its closer.
+                                    cursor (cond-> cursor
+                                             (and of-list? (vi-command?)
+                                                  (on-opener? text cursor))
+                                             inc)]
                                 (when-let [[edited to] (and (not @raw?) (edit text cursor))]
                                   (when (not= edited text)
                                     (doto (.getBuffer reader)
@@ -894,10 +907,18 @@
                                   ahead (some (fn [{:keys [type end]}]
                                                 (when (and (< cursor end) (not= :comment type)) type))
                                               tokens)]
-                              ;; Not the closer of the list the cursor's at the end of.
-                              (when-let [to (and (not @raw?) (not= :close ahead) (lexer/forward lexed cursor))]
+                              ;; Not the closer of the list the cursor's at the
+                              ;; end of, nor out of a string or a comment,
+                              ;; which would take what ends it.
+                              (when-let [to (and (not @raw?) (not= :close ahead) (not (lexer/inside lexed cursor))
+                                                 (lexer/forward lexed cursor))]
                                 (.callWidget reader LineReader/SET_MARK_COMMAND)
                                 (go text to)
+                                ;; vi's command mode kills the character the
+                                ;; cursor's on as well.
+                                (when (vi-command?)
+                                  (let [buffer (.getBuffer reader)]
+                                    (.cursor buffer (dec (.cursor buffer)))))
                                 (.callWidget reader LineReader/KILL_REGION))
                               true))
               (.bind emacs (Reference. "neorepl-kill-sexp") ^CharSequence (meta-ctrl \K))

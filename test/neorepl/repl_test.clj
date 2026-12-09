@@ -362,6 +362,11 @@
         (is (screen #"\n\[1 2\]\nuser=> $"))
         (type "[1 #_2 3]\u0002\u0002\u0002\u0002\u001b;\r")
         (is (screen #"\n\[1 2 3\]\nuser=> $")))))
+  (testing "C-M-k leaves a string or a comment it's in alone, rather than take what ends it"
+    (call-with-repl {}
+      (fn [type screen]
+        (type "(str \"ab\" 1)\u0001\u0006\u0006\u0006\u0006\u0006\u0006\u0006\u001b\u000b\r")
+        (is (screen #"\n\"ab1\"\nuser=> $")))))
   (testing "vi's command mode has keys of its own for forms"
     (call-with-temp-dir
      (fn [dir]
@@ -379,6 +384,15 @@
              (is (screen #"\n3\nuser=> $"))
              (type "(+ 1 2)\u001b0l<)\r")
              (is (screen #"\n1\n2\nuser=> $")))
+           (testing "with the cursor on a list's opener in the list, as on its closer"
+             (type "(+ 1) 2\u001b0>)\r")
+             (is (screen #"\n3\nuser=> $"))
+             ;; On the inner opener, whose list is spliced, not the outer one.
+             (type "(+ (1) 2)\u001b0lll\\s\r")
+             (is (screen #"\n3\nuser=> $")))
+           (testing "\\k to kill the form at the cursor, and no more"
+             (type "(+ 1 (inc 2) 3)\u001b0lllll\\k\r")
+             (is (screen #"\n4\nuser=> $")))
            (testing "which ,keys lists after the insert mode's"
              (type ",keys\r")
              (is (screen #"\n\) +Move forward over a form\n"))
