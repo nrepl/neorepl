@@ -37,7 +37,7 @@ After an evaluation, the prompt shows at its right whether it worked, `✓` or `
 press Enter.
 
 `,keys` lists all the keys here with what they do, as they're bound right
-now, so it shows what your inputrc changed too. After them come the line
+now, so it shows the keys your inputrc added too. After them come the line
 editor's own that are worth knowing, like the ones that search the history,
 undo and yank.
 
@@ -46,7 +46,8 @@ undo and yank.
 You can move around by form, the way Emacs does it, and a good part of
 paredit is there too: the edits that move delimiters around without
 unbalancing them. Each is a widget, so your inputrc can bind it to another
-key.
+key as well. The keys neorepl binds itself stay its own, though: it binds
+them after the inputrc is read.
 
 | Emacs | vi | Widget | |
 |---|---|---|---|
@@ -114,7 +115,7 @@ an Enter typed ahead of the prompt comes as.
 
 Commands start with a comma, the CIDER way: `,doc`, `,source`, `,apropos`,
 `,macroexpand`, `,pst` for the last error's stack trace, `,stacktrace` to
-browse it, `,reload` for what changed, with `--all` for everything,
+browse it, `,reload` for what changed, with `--all` for everything and `--clear` to forget what's loaded first,
 `,autoreload` to reload what changed before each evaluation, `,test`, `,inspect`, `,trace`, `,profile`, `,edit` to open a
 definition in your `$EDITOR`, a copy of it for one in a jar, or with
 cider-nrepl, the namespace's file without a name, `,ns` to switch namespaces,
@@ -180,7 +181,7 @@ and `,set NAME VALUE` sets it:
 | `autoreload` | Reload what changed before each evaluation | off |
 | `color` | Colors | on |
 | `delimiters` | How parentheses and the like look: `plain`, `dim` or `rainbow` | `plain` |
-| `eldoc` | The arglists under the input | on |
+| `eldoc` | The arglists under the input, and a command's argument there | on |
 | `hints` | What could fix an error, and where to see more of it | on |
 | `outcome` | How the last evaluation went, at the right of the prompt | on |
 | `pretty` | Values pretty printed, as wide as the terminal | on |
@@ -204,8 +205,8 @@ key to, named `neorepl-toggle-` and the setting, like `"\C-xt":
 neorepl-toggle-taps`.
 
 What they start as goes in `~/.config/neorepl/config.edn`, or under
-`$XDG_CONFIG_HOME` if that's set, with `:delimiters` and `:theme` as
-strings. `NO_COLOR` turns colors off whatever it says:
+`$XDG_CONFIG_HOME` if that's set, with `:delimiters`, `:reload-tool` and
+`:theme` as strings. `NO_COLOR` turns colors off whatever it says:
 
 ```clojure
 {:eldoc false
@@ -270,7 +271,9 @@ just defined gets its color at the next prompt. The code `,source` and
 them, which is a typo more often than not: `(mapp inc xs)` has `mapp` in
 italic red before you press Enter. It only marks what it can tell about, so
 classes, methods, anything after a namespace that isn't an alias, quoted
-forms and the symbol you're still typing are left alone. A macro that binds
+forms and the symbol you're still typing are left alone. It goes by what's
+loaded, so in input with several forms, a name an earlier one brings in,
+with a `require` or a `defprotocol`, is marked in the later ones. A macro that binds
 names of its own, like `core.match`'s or a `deftest`-style DSL's, gets them
 marked, which is why it starts off.
 

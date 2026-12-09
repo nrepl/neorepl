@@ -82,7 +82,8 @@ neorepl pst --format json
 `neorepl reload` reloads the namespaces you name, as `require` does with
 `:reload`, and without any, the ones whose files changed since the last
 reload and the ones that use them, which takes cider-nrepl. It's `,reload`
-in the REPL, with the same options:
+in the REPL, with `--all` and `--clear`, and the `reload-tool` setting where
+the command has `--with`:
 
 ```shell
 neorepl reload
@@ -96,7 +97,8 @@ the same as `neorepl eval --reload` and the REPL's `,autoreload`, so they all
 leave the code in the same state. cider-nrepl has an op for
 [tools.namespace](https://github.com/clojure/tools.namespace) too, which
 `--with tools.namespace` takes, or `,set reload-tool tools.namespace` in the
-REPL. They differ:
+REPL. That's for `reload` alone: `eval --reload` and `,autoreload` stay with
+clj-reload. They differ:
 
 | | clj-reload | tools.namespace |
 |---|---|---|
