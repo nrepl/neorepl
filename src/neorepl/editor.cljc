@@ -149,7 +149,9 @@
   the code's read, as features/symbol-kinds has it, and what's up with one,
   like its being traced, shows rather than its kind. The names the code
   binds itself, as lexer/locals finds them, are locals, whatever else
-  they'd name, and the ones specials has stay special. With a cursor, and
+  they'd name, and the ones specials has stay special. What's after an
+  alias is a plain symbol when nothing else, since the alias is no class,
+  whatever its shape says. With a cursor, and
   :unresolved wanted, the ones unresolved finds are that."
   [{:keys [^String text tokens] :as lexed} {:keys [states] :as kinds} wanted cursor]
   (let [locals (delay (lexer/locals lexed))
@@ -162,14 +164,19 @@
                     (get-in aliases [(subs token 0 slash) (subs token (inc slash))])
                     (when-let [kind (get names token)]
                       (when-not (@locals token)
-                        kind)))))]
+                        kind)))))
+        aliased? (fn [^String token]
+                   (let [slash (.indexOf token "/")]
+                     (and (pos? slash) (contains? (:aliases kinds) (subs token 0 slash)))))]
     (into {}
           (keep (fn [{:keys [type start end]}]
                   (when (= :symbol type)
                     (let [token (subs text start end)]
                       (when-not (specials token)
                         (when-let [kind (or (wanted (named states token)) (wanted (named kinds token))
-                                            (when (nothing start) :unresolved))]
+                                            (when (nothing start) :unresolved)
+                                            ;; No class, whatever case the alias is in.
+                                            (when (aliased? token) :symbol))]
                           [start kind]))))))
           tokens)))
 
