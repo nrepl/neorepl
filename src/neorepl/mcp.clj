@@ -254,7 +254,7 @@
     :run (fn [server {:keys [form all] :as args} _]
            (lookup server args (if all "macroexpand-all" "macroexpand") form))}
    {:name "reload"
-    :description "Reload namespaces after changing their files: the ones given, or with cider-nrepl, every one that changed, keeping what defonce defined. On a server neorepl didn't start, the first such reload finds nothing: use all there."
+    :description "Reload namespaces after changing their files: the ones given, or with cider-nrepl, every one that changed, keeping what defonce defined. With a cider-nrepl before 0.65 on a server neorepl didn't start, the first such reload finds nothing: use all there."
     :inputSchema (schema (merge {:namespaces {:type "array" :items {:type "string"}
                                               :description "The namespaces to reload, by name"}
                                  :all {:type "boolean" :description "Without namespaces, reload everything, changed or not, loaded or not"}}

@@ -30,8 +30,9 @@ editor without a plugin evaluates the form at the cursor:
 [doc/editors.md](https://github.com/nrepl/neorepl/blob/main/doc/editors.md) has setups for Neovim, Emacs and Helix.
 `--reload` first reloads the namespaces whose files changed, and the ones
 that use them, so code edited anywhere is what runs, keeping what `defonce`
-defined. That takes cider-nrepl, whose clj-reload notes what changes from
-the first reload on, which neorepl does as soon as a server it starts is up.
+defined. That takes cider-nrepl. Before 0.65 its clj-reload notes what
+changes from the first reload on, which neorepl does as soon as a server it
+starts is up.
 
 When the code names something that isn't there, `neorepl eval` follows the
 error with the fixes to try, the REPL's, and `--format edn` and `json` have
@@ -101,18 +102,24 @@ REPL. They differ:
 |---|---|---|
 | What `defonce` defined | kept | defined again |
 | Namespaces nothing loaded yet | left alone | loaded |
-| What it says it reloaded | how many namespaces, `count` in edn and JSON | which ones, as `reloaded` too |
 | `--all` | everything it finds, loaded or not | everything again |
-| `--clear` first | nothing a reload doesn't do | forgets what it loaded, so everything loads again, which gets it past a reload that keeps failing |
+| `--clear` first | everything that's loaded loads anew | forgets what it loaded, so everything loads again, which gets it past a reload that keeps failing |
+
+Either way neorepl says which namespaces it reloaded, or how many when
+there are more than ten, and edn and JSON have them all as `reloaded`, next
+to their `count`.
 
 Your project's own clj-reload, once `clj-reload.core/init` has run, is the
 one cider-nrepl calls, with the directories and the namespaces to keep that
-it was given. A cider-nrepl too old to have clj-reload gets tools.namespace.
+it was given.
 
-clj-reload notes what changes from its first reload on. neorepl does that
-one as soon as a server it starts is up, but on a server started another
-way, the first `neorepl reload` finds nothing changed, whatever did:
-`neorepl reload --all` reloads everything there.
+That's with cider-nrepl 0.65, which jack-in brings. An older one differs for
+clj-reload: it only says how many namespaces it reloaded, so there's a
+`count` and no `reloaded`, and `--clear` does nothing a reload doesn't. It
+also notes what changes from its first reload on. neorepl does that one as
+soon as a server it starts is up, but on a server started another way, the
+first `neorepl reload` finds nothing changed, whatever did, which `--all`
+gets around. A cider-nrepl too old to have clj-reload gets tools.namespace.
 
 ## Running tests
 

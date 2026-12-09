@@ -1291,6 +1291,60 @@
       (finally
         (server/stop-server srv)))))
 
+(deftest reload-op-test
+  (let [srv (server/start-server :port 0 :handler (server/default-handler #'wrap-fake-cider
+                                                                           #'test-server/wrap-fake-reload
+                                                                           #'test-server/wrap-fake-cider-reload))
+        requests #(let [sent @test-server/reload-requests]
+                    (reset! test-server/reload-requests [])
+                    sent)]
+    (try
+      (with-client [client {:port (:port srv)}]
+        (requests)
+        (testing "cider-nrepl 0.65's one op, when the server has it, which names the namespaces"
+          (is (= {:reloaded ["neorepl.reloaded"] :count 1} (features/reload client [])))
+          (is (= [{:op "cider/reload" :tool "clj-reload"}] (requests))))
+        (testing "with the tool, everything and clearing as its options"
+          (is (= {:reloaded ["neorepl.reloaded"] :count 1}
+                 (features/reload client [] {} {:tool "tools.namespace"})))
+          (is (= {:reloaded ["neorepl.reloaded" "neorepl.other"] :count 2}
+                 (features/reload client [] {} {:all? true})))
+          (is (= {:reloaded ["neorepl.reloaded" "neorepl.cleared"] :count 2}
+                 (features/reload client [] {} {:clear? true})))
+          (is (= [{:op "cider/reload" :tool "tools.namespace"}
+                  {:op "cider/reload" :tool "clj-reload" :all "true"}
+                  {:op "cider/reload" :tool "clj-reload" :clear "true"}]
+                 (requests))))
+        (testing "as text"
+          (is (= "Reloaded neorepl.reloaded" (:text (lookups/run "reload" client {} nil)))))
+        (testing "before an evaluation too, in its session"
+          (requests)
+          (is (nil? (features/reload-changed client (nrepl/clone-session client) {})))
+          (is (= [{:op "cider/reload" :named? true}] (requests))))
+        (testing "the server's error, when a file doesn't compile"
+          (is (thrown-with-msg? clojure.lang.ExceptionInfo #"cider/reload: Syntax error compiling at \(demo/core\.clj"
+                                (test-server/answering-reloads :error #(features/reload client []))))
+          (requests))
+        (testing "without the session when it's a ClojureScript one, which cider-nrepl won't reload in"
+          (let [session (nrepl/clone-session client)]
+            (is (= {:reloaded ["neorepl.reloaded"] :count 1}
+                   (test-server/answering-reloads :clojure-only #(features/reload client [] {:session session} {}))))
+            (is (= [{:op "cider/reload" :tool "clj-reload" :named? true}
+                    {:op "cider/reload" :tool "clj-reload"}]
+                   (requests)))
+            (is (= {:status "error" :clojurescript? true}
+                   (select-keys (test-server/answering-reloads :clojure-only #(features/reload-changed client session {}))
+                                [:status :clojurescript?])))
+            (requests)))
+        (testing "clearing after a namespace whose file is gone, which tools.namespace keeps after"
+          (is (= {:reloaded ["neorepl.reloaded" "neorepl.cleared"] :count 2}
+                 (test-server/answering-reloads :gone #(features/reload client [] {} {:tool "tools.namespace"}))))
+          (is (= [{:op "cider/reload" :tool "tools.namespace"}
+                  {:op "cider/reload" :tool "tools.namespace" :clear "true"}]
+                 (requests)))))
+      (finally
+        (server/stop-server srv)))))
+
 (deftest profile-without-cider-test
   (let [srv (server/start-server :port 0)]
     (try
