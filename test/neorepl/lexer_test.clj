@@ -596,6 +596,12 @@
     "(letfn [(go [n] (inc n))] (go 1))" #{"go" "n"}
     "(letfn [(go ([n] n) ([n m] (go m)))] (go 1))" #{"go" "n" "m"}
     "(fn self [n] (self n))" #{"self" "n"}
+    ;; Only the first vector's a function's parameters.
+    "(defn f [x] [(str x) (assert x)])" #{"x"}
+    "(fn [x] [y])" #{"x"}
+    "(letfn [(go [n] [n m])] (go 1))" #{"go" "n"}
+    "(defmethod area [String Long] [a b] [c a])" #{"a" "b"}
+    "(defmethod area :circle [a] [b])" #{"a"}
     "(let [{:keys [a/b ::c :d e]} m] b)" #{"b" "c" "d" "e"}
     "(let [{k :keys} m] k)" #{"k"}
     "(with-local-vars [v 1] @v)" #{"v"}

@@ -560,13 +560,16 @@
                          (and (= :bindings role) (or (even? n) (:let? frame))) (if (:let? frame) :bindings :names)
                          (= :params role) :names
                          (and list? (= :functions role)) :function
-                         (and vector? (= :function role)) :params
+                         (and vector? (= :function role) (not (:params? frame))) :params
                          ;; One of a letfn function's arities.
                          (and list? (= :function role) (not (:params? frame))) :arity
                          (and vector? (= :arity role) (zero? n)) :params
                          (and vector? head (= 1 n) (binding-heads head)) :bindings
                          (and vector? head (= 1 n) (= "letfn" head)) :functions
-                         (and vector? head (param-heads head)) :params
+                         ;; The first vector, as the ones after it are
+                         ;; the body's, past a defmethod's dispatch value.
+                         (and vector? head (param-heads head) (not (:params? frame))
+                              (not (and (= "defmethod" head) (= 2 n)))) :params
                          ;; An arity of its own, or a method.
                          (and vector? (zero? n) (not head) (param-heads (:head outer))) :params
                          (and vector? (= 1 n) head (method-heads (:head outer))) :params)
