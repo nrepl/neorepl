@@ -33,6 +33,7 @@
 - [#113](https://github.com/nrepl/neorepl/pull/113): A form `#_` discards shows as discarded in the REPL, all of it, not only the `#_` before it.
 - [#119](https://github.com/nrepl/neorepl/pull/119): The REPL waits until the server has it as its debugger's client before going on, where a breakpoint reached first failed with "Debugger not initialized!", or waited on the client before.
 - [#119](https://github.com/nrepl/neorepl/pull/119): `,break` and `,unbreak` leave a function at the line it's defined at on babashka, where each of them moved it up a line, until `,break` couldn't find it and calling it waited for good.
+- [#134](https://github.com/nrepl/neorepl/pull/134): A breakpoint waiting on a thread of its own goes on when the REPL exits, where now and then the server closed the debugger's session first and it waited for good.
 - [#129](https://github.com/nrepl/neorepl/pull/129): With an emoji before the cursor, the arglists under the input, C-x C-d and its like, and a new line's indentation go by where the cursor is, not two characters before it.
 
 ## 0.6.0 (2026-11-28)

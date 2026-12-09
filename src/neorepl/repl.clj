@@ -1170,7 +1170,7 @@
                       (let [note #(send-off late (fn [_] (print-response (out %))))
                             run @here
                             answer #(debugger/handle client debug-session response debug-io debug-state)
-                            let-go #(debugger/let-go client debug-session response)]
+                            let-go #(debugger/let-go client response)]
                         (cond
                           ;; Another client started the server's debugger,
                           ;; which leaves no one here to answer the parked ones.
