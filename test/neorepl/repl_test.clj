@@ -1128,6 +1128,8 @@
       (is (= {"old" :deprecated} (marks #{:deprecated} "(old (f))")))
       (testing "but not a local's"
         (is (= {} (marks #{:deprecated} "(fn [old] old)"))))
+      (testing "and what's after an alias as a plain symbol when its kind's not wanted, the alias being no class"
+        (is (= {"k/twice" :symbol} (marks #{:macro} "(k/twice (f))"))))
       (testing "but a type hint is a class, whatever else its name is"
         (let [styles (#'editor/theme-styles "terminal" nil {:features #{:type-hint :function}})
               lexed (lexer/lex "(fn [^long n] (long n))")]
@@ -1148,6 +1150,7 @@
                              code (str/replace code "|" "")
                              lexed (lexer/lex code)]
                          (->> (#'editor/semantic-marks lexed kinds #{:unresolved} at)
+                              (filter (comp #{:unresolved} val))
                               (map (fn [[start]] (re-find #"^[^\s()\[\]]+" (subs code start))))
                               sort)))]
       (is (= ["mapp" "str/joi"] (unresolved "(mapp inc (str/joi [1]))")))
