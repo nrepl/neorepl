@@ -33,7 +33,7 @@ does there:
 The ClojureScript column is with cider-nrepl, through piggieback or
 shadow-cljs. babashka's server, 1.13.230 or later, does everything in the
 first column but `,refs`, `,deps`, reloading what changed and `,tap`. Checked
-in November 2026, with cider-nrepl 0.64.1, nREPL 1.8.0, babashka 1.13.230
+in December 2026, with cider-nrepl 0.65.0-alpha2, nREPL 1.8.0, babashka 1.13.230
 and ClojureScript 1.12.134 through piggieback 0.8.0.
 
 ## How does it compare?
