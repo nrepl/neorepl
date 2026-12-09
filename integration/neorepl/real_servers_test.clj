@@ -237,10 +237,10 @@
     (try
       (run :clojure "eval" "-s" "refreshing" "(require '[demo.core :as c])")
       (save! "\n(defonce state (atom (rand)))\n(defn added [] :added)\n")
-      (testing "what changed, with clj-reload, which says how many namespaces"
+      (testing "what changed, with clj-reload, naming the namespaces, as cider-nrepl 0.65's reload op does"
         (let [{:keys [status out err]} (run :clojure "reload")]
           (is (= [0 ""] [status err]))
-          (is (re-matches #"Reloaded \d namespaces?\n" out)))
+          (is (re-matches #"Reloaded (\S+, )*demo\.core(, \S+)*\n" out)))
         (is (= ":added\n" (:out (run :clojure "eval" "(demo.core/added)"))))
         (is (= {:status 0 :out "Nothing changed\n" :err ""} (run :clojure "reload"))))
       (testing "with the aliases of a namespace it left alone on the one it made anew"
@@ -267,10 +267,15 @@
             (run :clojure "eval" "(remove-ns 'demo.core-test)")
             (let [{:keys [status out]} (run :clojure "reload" "--all")]
               (is (= 0 status))
-              (is (re-matches #"Reloaded \d+ namespaces\n" out)))
+              (is (re-find #"demo\.core-test" out)))
             (is (= "true\n" (:out (run :clojure "eval" "(some? (find-ns 'demo.core-test))"))))
-            (is (= before (state)))
-            (is (= 0 (:status (run :clojure "reload" "--clear")))))
+            (is (= before (state))))
+          (testing "what's loaded anew after clearing, with nothing changed"
+            (is (= {:status 0 :out "Nothing changed\n" :err ""} (run :clojure "reload")))
+            (let [{:keys [status out]} (run :clojure "reload" "--clear")]
+              (is (= 0 status))
+              (is (re-matches #"Reloaded (\S+, )*demo\.core(, \S+)*\n" out)))
+            (is (= before (state))))
           (testing "but with tools.namespace, which defines everything again and says which namespaces"
             (save! "\n")
             (let [{:keys [status out]} (run :clojure "reload" "--with" "tools.namespace")]

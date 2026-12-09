@@ -25,6 +25,7 @@
   - `--all`, `all` for the MCP tool, reloads everything, loaded before or not, and `--clear` forgets what's loaded first, so that it all loads anew.
   - `--with tools.namespace` and the REPL's `reload-tool` setting reload the way they did.
   - With cider-nrepl 0.65 it's the one `cider/reload` op, which names the namespaces. Before it clj-reload says how many, not which: `count` in edn and JSON, with `reloaded` only when they're named.
+- [#133](https://github.com/nrepl/neorepl/pull/133): Jack-in brings cider-nrepl 0.65.0-alpha2, which has the `cider/reload` op.
 - [#116](https://github.com/nrepl/neorepl/pull/116): Input stays highlighted, with arglists and undo, up to 10000 characters, where JLine's own limit is 1000.
 
 ### Bug fixes
