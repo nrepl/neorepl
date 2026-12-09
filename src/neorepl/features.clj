@@ -2004,14 +2004,21 @@
             (not (:tooling? opts)) (remove (tooling-namespaces client names opts))))))
 
 (def ^:private symbol-kinds-code
-  "What the names mean in the namespace %s names, or nil without one: the
-  ones it maps, its own, the ones it refers and its imports, and after
-  them the public ones of each namespace it has an alias for, by alias,
+  "What the names mean in the namespace %s names, or nil without one, or
+  with one that maps no vars, as the Clojure namespace ClojureScript makes
+  for each of its own, which only has what Clojure imports: the ones it
+  maps, its own, the ones it refers and its imports, and after them the
+  ones of each namespace it has an alias for, by alias, the private ones
+  too, which #'alias/name gets to,
   each time as the names by their kind, class, macro, function or var, and
   again by what's up with them, if anything: the debugger stopping in them,
   as cider-nrepl marks them, their being traced, as orchard does, or
-  deprecated."
+  deprecated. Printed here, to a string, since the server's own limits on
+  what it prints would leave names out."
   "(clojure.core/when-let [n (clojure.core/find-ns (clojure.core/symbol %s))]
+     (clojure.core/when (clojure.core/some clojure.core/var? (clojure.core/vals (clojure.core/ns-map n)))
+     (clojure.core/binding [clojure.core/*print-length* nil clojure.core/*print-level* nil]
+     (clojure.core/pr-str
      (clojure.core/let [kind (clojure.core/fn [v]
                                (clojure.core/cond
                                  (clojure.core/class? v) \"class\"
@@ -2038,8 +2045,8 @@
        [(kinds (clojure.core/ns-map n))
         (clojure.core/reduce-kv
          (clojure.core/fn [found a aliased]
-           (clojure.core/assoc found (clojure.core/name a) (kinds (clojure.core/ns-publics aliased))))
-         {} (clojure.core/ns-aliases n))]))")
+           (clojure.core/assoc found (clojure.core/name a) (kinds (clojure.core/ns-interns aliased))))
+         {} (clojure.core/ns-aliases n))])))))")
 
 (def ^:private symbol-states
   "What can be up with a var that the highlighter shows."
@@ -2048,7 +2055,7 @@
 (defn symbol-kinds
   "What the names mean in the Clojure namespace called ns, for highlighting
   them: {:names kinds :aliases {alias kinds}}, kinds being the names the
-  namespace maps, or the public ones of the namespace an alias is for, each
+  namespace maps, or the ones of the namespace an alias is for, each
   with its kind, :class, :macro, :function or :var. :states has the same
   two, with what's up with the names something is: :breakpoint for the
   ones the debugger stops in, :traced, or :deprecated. It's nil when
@@ -2056,7 +2063,7 @@
   namespaces aren't Clojure's. No op says all this, so it's evaluated,
   outside the sessions."
   [client ns opts]
-  (when-let [[names aliases] (eval-data client {} symbol-kinds-code [ns] opts)]
+  (when-let [[names aliases] (some-> (eval-data client {} symbol-kinds-code [ns] opts) edn/read-string)]
     (let [by-name (fn [state?]
                     (fn [kinds]
                       (into {} (for [[kind names] kinds

@@ -529,13 +529,26 @@
           (is (thrown? clojure.lang.ExceptionInfo (features/ns-vars client "no.such.ns" user {}))))))
     (testing "what a namespace's names mean, its aliases' too"
       (nrepl/request client {:op "eval" :code (str "(ns neorepl.kinds (:require [clojure.string :as str]) (:import (java.util UUID)))"
-                                                   "(def limit 3) (defn twice [x] (* 2 x)) (defmacro unless [& body] `(when-not ~@body))")})
+                                                   "(def limit 3) (defn twice [x] (* 2 x)) (defn- hidden [] 1) (defmacro unless [& body] `(when-not ~@body))")})
       (let [{:keys [names aliases]} (features/symbol-kinds client "neorepl.kinds" {})]
         (is (= {"map" :function "when" :macro "String" :class "UUID" :class "*ns*" :var
                 "limit" :var "twice" :function "unless" :macro}
                (select-keys names ["map" "when" "String" "UUID" "*ns*" "limit" "twice" "unless" "nope"])))
         (is (= ["str"] (keys aliases)))
         (is (= {"join" :function} (select-keys (aliases "str") ["join" "nope"]))))
+      (testing "all of them, whatever the server's told to print of a collection"
+        (let [limit #(nrepl/request client {:op "eval" :code (str "(alter-var-root #'*print-length* (constantly " % "))"
+                                                                  "(alter-var-root #'*print-level* (constantly " % "))")})]
+          (limit 3)
+          (try
+            (is (< 500 (count (:names (features/symbol-kinds client "neorepl.kinds" {})))))
+            (finally
+              (limit "nil")))))
+      ;; babashka's in-ns refers clojure.core.
+      (when-not (System/getProperty "babashka.version")
+        (testing "none for a namespace without vars, as the Clojure one ClojureScript makes for each of its own"
+          (nrepl/request client {:op "eval" :code "(binding [*ns* *ns*] (in-ns 'neorepl.bare))"})
+          (is (nil? (features/symbol-kinds client "neorepl.bare" {})))))
       (testing "and what's up with them: deprecated, traced, or stopped in by the debugger"
         (nrepl/request client {:op "eval" :code (str "(ns neorepl.states (:require [neorepl.kinds :as k]))"
                                                      "(defn ^:deprecated old [] 1) (defn ^:orchard.trace/traced seen [] 1)"
@@ -545,7 +558,8 @@
           (is (= {"old" :function "fine" :function} (select-keys names ["old" "fine"])))
           (is (= {"old" :deprecated "seen" :traced "stopped" :breakpoint}
                  (select-keys (:names states) ["old" "seen" "stopped" "fine" "map"])))
-          (is (= {"twice" :function} (select-keys (aliases "k") ["twice"])))
+          (testing "the private ones of an alias's namespace too, which #'alias/name gets to"
+            (is (= {"twice" :function "hidden" :function} (select-keys (aliases "k") ["twice" "hidden"]))))
           (is (= {"k" {"twice" :deprecated}} (:aliases states)))))
       (testing "none without the namespace"
         (is (nil? (features/symbol-kinds client "no.such.ns" {})))))))

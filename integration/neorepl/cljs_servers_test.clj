@@ -5,7 +5,10 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
-            [neorepl.servers :as servers :refer [project-dir run run-with]]))
+            [neorepl.discovery :as discovery]
+            [neorepl.features :as features]
+            [neorepl.servers :as servers :refer [project-dir run run-with]]
+            [neorepl.test-server :refer [with-client]]))
 
 (def ^:private untouched
   "Namespaces and their tests that only the REPL test loads, from the
@@ -96,6 +99,16 @@
      (is (str/starts-with? (:out (run-cljs server "complete" "demo.core/gr")) "demo.core/greet"))
      (is (= {:status 0 :out "(let [t (cljs.core/js-this)] t)\n" :err ""}
             (run-cljs server "macroexpand" "(this-as t t)"))))))
+
+(deftest symbol-kinds-test
+  ;; ClojureScript makes a Clojure namespace for each of its own, with
+  ;; Clojure's imports and no vars, which isn't what the session's names mean.
+  (on-each-server
+   (fn [server]
+     (run-cljs server "eval" "(+ 1 2)")
+     (with-client [client {:port (:port (first (discovery/find-ports (project-dir server))))}]
+       (is (nil? (features/symbol-kinds client "cljs.user" {:timeout-ms 5000})))
+       (is (nil? (features/symbol-kinds client "demo.core" {:timeout-ms 5000})))))))
 
 (deftest test-test
   (on-each-server
