@@ -298,11 +298,12 @@
 
 (defn reload-text
   "What features/reload returns as text: what loading the code printed, and
-  the namespaces it reloaded, or how many when the server only says that."
+  the namespaces it reloaded, or how many when there are more than ten, as
+  after reloading everything, or when the server only says that."
   [{:keys [reloaded output] n :count}]
   (str (some-> output str/trimr (str "\n"))
        (cond
-         (seq reloaded) (str "Reloaded " (str/join ", " reloaded))
+         (<= 1 (count reloaded) 10) (str "Reloaded " (str/join ", " reloaded))
          (nil? n) "Reloaded what changed"
          (zero? n) "Nothing changed"
          :else (str "Reloaded " (counted n "namespace")))))

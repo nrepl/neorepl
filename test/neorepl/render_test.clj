@@ -345,3 +345,14 @@
               "other/g       10  2 ms")
          (render/profile-summary-text [(array-map :name "profile.me/f" :n 2 :mean "1 us")
                                        (array-map :name "other/g" :n 10 :mean "2 ms")]))))
+
+(deftest reload-text-test
+  (is (= "Reloaded a, b" (render/reload-text {:reloaded ["a" "b"] :count 2})))
+  (is (= "Nothing changed" (render/reload-text {:reloaded [] :count 0})))
+  (is (= "Reloaded what changed" (render/reload-text {})))
+  (testing "how many, when there are too many to name"
+    (let [names (mapv #(str "ns" %) (range 11))]
+      (is (= "Reloaded ns0, ns1, ns2, ns3, ns4, ns5, ns6, ns7, ns8, ns9"
+             (render/reload-text {:reloaded (pop names) :count 10})))
+      (is (= "warned\nReloaded 11 namespaces"
+             (render/reload-text {:reloaded names :count 11 :output "warned\n"}))))))

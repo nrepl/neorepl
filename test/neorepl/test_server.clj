@@ -437,9 +437,10 @@
   (atom 0))
 
 (def reload-answer
-  "How wrap-fake-reload answers: :ok, :error, as cider-nrepl does when a
-  file doesn't compile, or :clojure-only, as it does in a ClojureScript
-  session."
+  "How wrap-fake-reload and wrap-fake-cider-reload answer: :ok, :error, as
+  cider-nrepl does when a file doesn't compile, or :clojure-only, as it does
+  in a ClojureScript session. :gone is the latter's alone: tools.namespace
+  after a namespace whose file is gone, until it's told to clear."
   (atom :ok))
 
 (defn answering-reloads
@@ -463,7 +464,8 @@
     (intern n (symbol (str "reloaded-" @reloads)) true)))
 
 (def reload-requests
-  "The ops wrap-fake-reload got, with whether each named a session."
+  "The ops wrap-fake-reload got, with whether each named a session, and the
+  messages wrap-fake-cider-reload got, without what every message has."
   (atom []))
 
 (def ^:private reload-ops
@@ -501,6 +503,49 @@
 ;; Before the session middleware, to see whether a message names a session.
 (middleware/set-descriptor! #'wrap-fake-reload {:expects #{"clone"}
                                                 :handles (zipmap reload-ops (repeat {}))})
+
+(defn wrap-fake-cider-reload
+  "cider-nrepl 0.65's cider/reload, one op for both tools, which names what
+  it loaded: neorepl.reloaded, with all neorepl.other too, and with clear
+  neorepl.cleared. clj-reload also says how many, as :progress, and
+  tools.namespace what it will load, as :reloading. It answers as
+  reload-answer says, and it's not among the default fakes, which stand for
+  a cider-nrepl before it."
+  [handler]
+  (fn [{:keys [op tool all clear] :as msg}]
+    (if (= "cider/reload" op)
+      (let [named? (contains? msg :session)
+            loaded (cond-> ["neorepl.reloaded"]
+                     (= "true" all) (conj "neorepl.other")
+                     (= "true" clear) (conj "neorepl.cleared"))
+            failed (fn [error-ns err]
+                     (transport/respond-to msg :loaded [] :unloaded [])
+                     (transport/respond-to msg :status "error" :error [] :error-ns error-ns)
+                     (transport/respond-to msg :err err)
+                     (transport/respond-to msg :status "done"))]
+        (swap! reload-requests conj (cond-> (dissoc msg :id :transport :session :nrepl.middleware.print/keys)
+                                      named? (assoc :named? true)))
+        (case (let [answer @reload-answer]
+                (if (or (and (= :clojure-only answer) (not named?))
+                        (and (= :gone answer) (= "true" clear)))
+                  :ok
+                  answer))
+          :ok (do (case (or tool "clj-reload")
+                    "clj-reload" (do (transport/respond-to msg :progress (str "Reloading " (count loaded) " namespaces..."))
+                                     (transport/respond-to msg :progress (str "Reloaded " (count loaded) " namespaces in 3 ms")))
+                    "tools.namespace" (transport/respond-to msg :reloading loaded))
+                  (transport/respond-to msg :loaded loaded :unloaded (vec (reverse loaded)))
+                  (transport/respond-to msg :status "ok")
+                  (transport/respond-to msg :status "done"))
+          :error (failed "demo.core" "Syntax error compiling at (demo/core.clj:5:19).\nUnable to resolve symbol: whom in this context\n")
+          :gone (failed "gone.ns" "Could not locate gone/ns__init.class, gone/ns.clj or gone/ns.cljc on classpath.\n")
+          :clojure-only (transport/respond-to msg :status ["done" "clojure-only"]
+                                              :err (str "The \"" op "\" op is Clojure-only and isn't available in a ClojureScript REPL.\n"))))
+      (handler msg))))
+
+;; Before the session middleware, to see whether a message names a session.
+(middleware/set-descriptor! #'wrap-fake-cider-reload {:expects #{"clone"}
+                                                      :handles {"cider/reload" {}}})
 
 (defn wrap-fake-refresh
   "cider-nrepl's refresh, tools.namespace's, which says what it reloads:

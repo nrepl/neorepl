@@ -60,9 +60,9 @@ not your changes to ones that are. `neorepl reload` reloads every namespace
 that changed since the last reload, when the server has cider-nrepl, and
 `neorepl eval --reload` does that before evaluating. Both keep what
 `defonce` defined, and `neorepl reload --all` reloads everything, loaded
-before or not: on a server neorepl didn't start, the first `neorepl reload`
-says "Nothing changed" whatever did, so use `--all` there. When the reload
-fails, the code doesn't run.
+before or not. With a cider-nrepl before 0.65 on a server neorepl didn't
+start, the first `neorepl reload` says "Nothing changed" whatever did, so
+use `--all` there. When the reload fails, the code doesn't run.
 
 ## Evaluating
 

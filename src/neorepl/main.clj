@@ -394,8 +394,8 @@ comes from standard input, so an editor can send a buffer it hasn't saved.
 
 With --reload, the namespaces whose files changed since the last reload get
 reloaded first, and the ones that use them, keeping what defonce defined. If
-that fails, the code doesn't run. On a server neorepl didn't start, the first
-reload only starts noting what changes."
+that fails, the code doesn't run. With a cider-nrepl before 0.65 on a server
+neorepl didn't start, the first reload only starts noting what changes."
    eval-options
    discovery-note
    sessions-note
@@ -840,7 +840,7 @@ can't look, 2 on usage errors and 3 when there's no server to talk to."
           [{:long "--all"
             :doc "Reload everything, changed or not, loaded or not"}
            {:long "--clear"
-            :doc "Forget what's loaded first, with tools.namespace"}
+            :doc "Forget what's loaded first, so it all loads anew"}
            {:long "--with" :arg "TOOL" :parse (set (settings/choices :reload-tool))
             :doc "Reload with clj-reload (the default) or tools.namespace"}]
           common-options))
@@ -856,12 +856,13 @@ warnings.
 
 What changed gets reloaded with clj-reload, as eval --reload does it, which
 keeps what defonce defined and leaves alone the namespaces nothing loaded.
-On a server neorepl didn't start, it notes what changes from the first
-reload on, so that one finds nothing: --all reloads everything. With
-tools.namespace, a reload defines everything again, defonce's too, and loads
-the whole project, and --clear has it forget what it loaded, to get past a
-reload that keeps failing. A server without clj-reload gets tools.namespace.
-clj-reload only says how many namespaces it reloaded."
+With tools.namespace, a reload defines everything again, defonce's too, and
+loads the whole project the first time. --clear forgets what's loaded, so
+that everything loads anew, to get past a reload that keeps failing.
+
+With a cider-nrepl before 0.65, clj-reload only says how many namespaces it
+reloaded, --clear does nothing for it, and on a server neorepl didn't start
+its first reload finds nothing, which --all gets around."
    reload-options
    discovery-note
    "Exit status: 0 when the code reloaded, 1 when that failed, 2 on usage errors
