@@ -1799,9 +1799,15 @@
 
 (defn debug-input
   "Answers the debugger's need-debug-input with key: input, a command's
-  name as a keyword, :next, or an expression."
+  name as a keyword, :next, or an expression. The key says which breakpoint
+  it's for, so session can be nil, which gets the answer through whatever's
+  become of the debugger's session: the server handles each message on a
+  thread of its own, and can get to a close sent after this one first."
   [client session key input]
-  (nrepl/send! client {:op (debug-op client "debug-input") :session session :key key :input input} (fn [_])))
+  (nrepl/send! client
+               (cond-> {:op (debug-op client "debug-input") :key key :input input}
+                 session (assoc :session session))
+               (fn [_])))
 
 (defn instrumented
   "The qualified names of the functions the debugger has instrumented,

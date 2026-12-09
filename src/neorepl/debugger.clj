@@ -110,11 +110,12 @@
 
 (defn let-go
   "Answers response, what the debugger says, as features/start-debugger
-  has it, for session, when there's no one to ask: a breakpoint goes on,
-  past the ones after it in what it's evaluating."
-  [client session {:keys [input-type key] :as response}]
+  has it, when there's no one to ask: a breakpoint goes on, past the ones
+  after it in what it's evaluating. Without the debugger's session, which
+  the REPL closes right after letting go of what waits when it exits."
+  [client {:keys [input-type key] :as response}]
   (when (nrepl/status? response "need-debug-input")
-    (features/debug-input client session key (if (sequential? input-type) ":continue-all" "nil"))))
+    (features/debug-input client nil key (if (sequential? input-type) ":continue-all" "nil"))))
 
 (defn said
   "What the debugger says in response, as text: the error an expression it

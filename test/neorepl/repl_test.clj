@@ -1925,10 +1925,12 @@
             (is (screen #"debug> continue\nThe thread went on without stopping again\nuser=> $")))
           (type "@parked\r")
           (is (screen #"\[\":next\" \":continue\"\]\nuser=> $"))
-          (testing "which go on when the REPL exits"
+          (testing "which go on when the REPL exits, even when the server gets to closing its session first"
             (type (str "(def left (future (Thread/sleep 200) " stop "))\r"))
             ;; The screen has the note before too.
-            (screen #"(?s)\(def left .*stopped at a breakpoint on a thread of its own.*user=> $")))))
+            (screen #"(?s)\(def left .*stopped at a breakpoint on a thread of its own.*user=> $")
+            (reset! test-server/debug-input-delay 300)))))
+    (reset! test-server/debug-input-delay 0)
     (with-client [client {:port *port*}]
       (is (= "\":continue-all\"" (some :value (nrepl/request client {:op "eval" :code "(deref user/left 5000 :timeout)"} {:timeout-ms 10000}))))))
   (testing "or #dbg in the input"

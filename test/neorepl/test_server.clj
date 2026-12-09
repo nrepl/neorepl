@@ -695,6 +695,23 @@
                              :expects #{"eval"}
                              :handles {"init-debugger" {} "debug-input" {} "debug-instrumented-defs" {}}})
 
+(def debug-input-delay
+  "How long, in ms, a debug-input with a session waits before the server
+  looks its session up. nREPL handles each message on a thread of its own,
+  so a close sent right after can get there first, which this stands for."
+  (atom 0))
+
+(defn wrap-late-debug-input
+  "Holds a debug-input back for debug-input-delay, before its session's
+  looked up."
+  [handler]
+  (fn [{:keys [op] :as msg}]
+    (when (and (= "debug-input" op) (pos? @debug-input-delay))
+      (Thread/sleep (long @debug-input-delay)))
+    (handler msg)))
+
+(middleware/set-descriptor! #'wrap-late-debug-input {:expects #{"clone"}})
+
 (def ^:private builtin-sources
   "babashka finding the source of its built-ins, as source-fn does for the
   servers in this process. It resolves its own dependencies for that the
@@ -707,7 +724,7 @@
   "A :once fixture that runs the tests with an nREPL server listening on
   *port*, with wrap-stuck, wrap-fake-inspector, wrap-fake-tracer,
   wrap-fake-profiler, wrap-fake-reload, wrap-fake-refresh, wrap-fake-system-output,
-  wrap-fake-taps, wrap-fake-resolve and wrap-fake-debugger unless opts, which go to nrepl.server/start-server, give
+  wrap-fake-taps, wrap-fake-resolve, wrap-fake-debugger and wrap-late-debug-input unless opts, which go to nrepl.server/start-server, give
   it a :handler."
   [& opts]
   (fn [f]
@@ -715,7 +732,7 @@
     (let [srv (apply server/start-server :port 0 :handler (server/default-handler #'wrap-stuck #'wrap-fake-inspector #'wrap-fake-tracer
                                                                                   #'wrap-fake-profiler #'wrap-fake-reload #'wrap-fake-refresh
                                                                                   #'wrap-fake-system-output #'wrap-fake-taps
-                                                                                  #'wrap-fake-resolve #'wrap-fake-debugger)
+                                                                                  #'wrap-fake-resolve #'wrap-fake-debugger #'wrap-late-debug-input)
                      opts)]
       (try
         (binding [*port* (:port srv)]
