@@ -43,11 +43,6 @@
   [lexed position open]
   (last (take-while (fn [[_ end]] (<= end position)) (lexer/siblings lexed open))))
 
-(defn- in-comment?
-  "Whether position in the lexed text is in a comment, or right after one."
-  [{:keys [tokens]} position]
-  (some #(and (= :comment (:type %)) (< (:start %) position) (<= position (:end %))) tokens))
-
 (defn- gap
   "A space when the token that ends at left in the lexed text and the one
   that starts at right would read as something else put together, as the a
@@ -80,7 +75,9 @@
     (when-let [[open close] (around lexed cursor)]
       ;; The list around this one, which the form has to be in too.
       (when-let [[start end] (next-form lexed (:end close) (first (around lexed (:start open))))]
-        (let [bare? (= (:end open) (:start close))]
+        (let [bare? (and (= (:end open) (:start close))
+                         ;; Not a comment, which stays.
+                         (str/blank? (subs text (:end close) start)))]
           [(str (subs text 0 (:start close))
                 (gap lexed (:start close) (:end close))
                 (subs text (if bare? start (:end close)) end)
@@ -136,12 +133,13 @@
 (defn wrap
   "Puts parentheses around the form at the cursor, or an empty pair where
   there's no form, with the cursor after the opening one. Nothing in a
-  comment."
+  comment, in a string that's not closed, or after the backslash of a
+  character that's still to come, where they'd be no pair."
   [text cursor]
   (let [lexed (lexer/lex text)
         [start end] (or (next-form lexed cursor (first (around lexed cursor)))
                         [cursor cursor])]
-    (when-not (in-comment? lexed start)
+    (when-not (lexer/inside lexed start)
       [(str (subs text 0 start) "(" (subs text start end) ")" (subs text end))
        (inc start)])))
 
@@ -197,15 +195,17 @@
 (defn split
   "Makes two lists of the one the cursor's in, of what's before it and
   what's after, with the space there was between them. Nothing in the
-  middle of a token, between a prefix and its form, or after a comment,
-  which the closer would be in."
+  middle of a token, between a prefix and its form, metadata and what
+  it's on included, or after a comment, which the closer would be in."
   [text cursor]
   (let [{:keys [tokens] :as lexed} (lexer/lex text)]
     (when-let [[open close] (around lexed cursor)]
       (let [before (last (filter #(<= (:end %) cursor) tokens))]
         (when-not (or (some #(< (:start %) cursor (:end %)) tokens)
                       (= :comment (:type before))
-                      (and (lexer/prefix-types (:type before)) (not= before open)))
+                      (and (lexer/prefix-types (:type before)) (not= before open))
+                      ;; ^String |s, or #_#_a |b.
+                      (some (fn [[start end]] (< start cursor end)) (lexer/siblings lexed open)))
           (let [left (str/trimr (subs text 0 cursor))
                 right (str/triml (subs text cursor))
                 between (subs text (count left) (- (count text) (count right)))

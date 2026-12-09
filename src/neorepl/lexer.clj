@@ -772,7 +772,7 @@
           nil
           tokens))
 
-(defn- inside
+(defn inside
   "What the cursor's inside of in the lexed text, where a delimiter is no
   delimiter: a :string, closed or not, a :comment, or a :char, the
   backslash that starts one included. Nil in code."

@@ -141,7 +141,22 @@
   (testing "nothing in the middle of a token, or outside of a list"
     (are [from] (nil? (edited paredit/split from))
       "(fo|o)"
-      "a |b")))
+      "a |b"))
+  (testing "nor between metadata, or a discard, and the form it goes with"
+    (are [from] (nil? (edited paredit/split from))
+      "(f ^String |s x)"
+      "(a ^{:k 1} |b)"
+      "(#_#_a |b c d)")))
+
+(deftest edge-test
+  (testing "slurping into an empty list keeps the comment before the form"
+    (is (= "(| ; c\n a)" (edited paredit/slurp-forward "(|) ; c\n a")))
+    (is (= "(|a)" (edited paredit/slurp-forward "(|) a"))))
+  (testing "no pair where it'd be none: after a character's backslash, or in a string that's not closed"
+    (are [from] (nil? (edited paredit/wrap from))
+      "\\|"
+      "(a) \"open|"
+      "; a|")))
 
 (deftest transpose-test
   (are [from to] (= to (edited paredit/transpose from))
