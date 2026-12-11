@@ -1582,9 +1582,9 @@
                                      (do (interrupt) :interrupted)
                                      line))
                      ;; For the debugger.
-                     :read-key #(do (editor/fresh-line editor)
-                                    (editor/print-text editor :notice %)
-                                    (editor/read-key editor))
+                     :read-key (fn [prompt]
+                                 (editor/fresh-line editor)
+                                 (editor/read-key editor #(editor/print-text editor :notice prompt)))
                      :read-form (partial editor/read-form editor)
                      :echo #(editor/print-text editor :notice (str % "\n"))
                      :print-line (line-printer editor nil)
