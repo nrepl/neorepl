@@ -1730,13 +1730,19 @@
           (is (screen #"eval> \($"))
           (type "inc x)\r")
           (is (screen #"\[\":eval\" \"\(inc x\)\"\]\nuser=> $")))))
-    (testing "Ctrl-C to quit"
-      (call-with-repl {}
-        (fn [type screen]
-          (type stop)
-          (screen #"debug> $")
-          (type "\u0003")
-          (is (screen #"\":quit\"\nuser=> $"))))))
+    (testing "Ctrl-C to quit, however soon after the prompt it's typed"
+      ;; Until the terminal's reading keys, Ctrl-C is the signal that
+      ;; interrupts, so the prompt has to come after that.
+      (let [raw-mode @#'editor/raw-mode]
+        (with-redefs [editor/raw-mode (fn [terminal]
+                                        (Thread/sleep 300)
+                                        (raw-mode terminal))]
+          (call-with-repl {}
+            (fn [type screen]
+              (type stop)
+              (screen #"debug> $")
+              (type "\u0003")
+              (is (screen #"\":quit\"\nuser=> $"))))))))
   (testing ",break, ,breaks and ,unbreak, which start the debugger"
     (call-with-temp-dir
      (fn [dir]

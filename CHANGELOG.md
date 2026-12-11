@@ -34,6 +34,7 @@
 - [#119](https://github.com/nrepl/neorepl/pull/119): The REPL waits until the server has it as its debugger's client before going on, where a breakpoint reached first failed with "Debugger not initialized!", or waited on the client before.
 - [#119](https://github.com/nrepl/neorepl/pull/119): `,break` and `,unbreak` leave a function at the line it's defined at on babashka, where each of them moved it up a line, until `,break` couldn't find it and calling it waited for good.
 - [#134](https://github.com/nrepl/neorepl/pull/134): A breakpoint waiting on a thread of its own goes on when the REPL exits, where now and then the server closed the debugger's session first and it waited for good.
+- [#138](https://github.com/nrepl/neorepl/pull/138): Ctrl-C typed as soon as the debugger's prompt shows quits the evaluation, where it could come too early to be a key and left the REPL waiting.
 - [#129](https://github.com/nrepl/neorepl/pull/129): With an emoji before the cursor, the arglists under the input, C-x C-d and its like, and a new line's indentation go by where the cursor is, not two characters before it.
 
 ## 0.6.0 (2026-11-28)

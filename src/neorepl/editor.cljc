@@ -1339,11 +1339,16 @@
 (defn read-key
   "Reads a key, as full-screen's handle gets them, Ctrl-C among them, on
   the terminal as it is, rather than on a screen of its own. Nil at the end
-  of the input."
-  [{:keys [^Terminal terminal]}]
-  (let [attributes (raw-mode terminal)]
-    (try
-      (.flush terminal)
-      (.readBinding (BindingReader. (.reader terminal)) (key-map terminal))
-      (finally
-        (.setAttributes terminal attributes)))))
+  of the input. It calls prompt, if any, once the terminal takes keys that
+  way, so a Ctrl-C typed at the sight of what it prints is a key, not the
+  signal it is until then."
+  ([editor] (read-key editor nil))
+  ([{:keys [^Terminal terminal]} prompt]
+   (let [attributes (raw-mode terminal)]
+     (try
+       (when prompt
+         (prompt))
+       (.flush terminal)
+       (.readBinding (BindingReader. (.reader terminal)) (key-map terminal))
+       (finally
+         (.setAttributes terminal attributes))))))
