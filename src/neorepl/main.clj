@@ -27,7 +27,7 @@
 
 (def version
   "neorepl's version, which every release bumps."
-  "0.7.0-snapshot")
+  "0.7.0")
 
 (defn- warn [msg]
   (binding [*out* *err*]
