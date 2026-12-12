@@ -40,7 +40,7 @@ included, with the latest release's tag and commit:
 
 ```clojure
 {:aliases
- {:neorepl {:replace-deps {io.github.nrepl/neorepl {:git/tag "v0.6.0" :git/sha "99012f6"}}
+ {:neorepl {:replace-deps {io.github.nrepl/neorepl {:git/tag "v0.7.0" :git/sha "80972a3"}}
             :jvm-opts ["--enable-native-access=ALL-UNNAMED"]
             :main-opts ["-m" "neorepl.main"]}}}
 ```
