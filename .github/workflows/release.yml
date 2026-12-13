@@ -1,0 +1,30 @@
+name: Release
+
+# A release gets neorepl's uberjar, built from its tag, as neorepl.jar.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  uberjar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: DeLaGuardo/setup-clojure@13.7.0
+        with:
+          cli: latest
+      - run: clojure -T:build uber
+      - run: |
+          cp target/neorepl-*-standalone.jar neorepl.jar
+          java -jar neorepl.jar --version
+          gh release upload "$TAG" neorepl.jar --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}

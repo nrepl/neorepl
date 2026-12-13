@@ -1,7 +1,7 @@
 ---
 title: Installation
 weight: 10
-description: Installing neorepl with bbin, or as a Clojure CLI tool on the JVM.
+description: Installing neorepl with bbin, as a Clojure CLI tool on the JVM, or as a jar.
 ---
 
 [bbin](https://github.com/babashka/bbin) installs the latest release as a
@@ -49,6 +49,15 @@ included, with the latest release's tag and commit:
 clojure -M:neorepl eval '(+ 1 2)'
 ```
 
-Either way it takes about a second to start on the JVM, against a fraction
+From 0.8.0 on, each [release](https://github.com/nrepl/neorepl/releases)
+also has `neorepl.jar`, with everything neorepl needs in it, for a machine
+that has Java 17 or newer and nothing else:
+
+```shell
+java -jar neorepl.jar eval '(+ 1 2)'
+```
+
+It's compiled, so it starts in about a third of a second. The other two
+take about a second to start on the JVM, against a fraction
 of that on babashka, which a coding agent running one command after another
 notices.
