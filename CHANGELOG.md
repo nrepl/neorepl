@@ -2,6 +2,10 @@
 
 ## main (unreleased)
 
+### Features
+
+- [#140](https://github.com/nrepl/neorepl/pull/140): Releases carry `neorepl.jar`, neorepl with all it needs, compiled, for `java -jar` on Java 17 or newer.
+
 ## 0.7.0 (2026-12-12)
 
 Structural editing and semantic colors.

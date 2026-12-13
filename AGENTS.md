@@ -60,7 +60,9 @@ bb test:jvm :1.10                # or :1.11
 clojure -M:test neorepl.repl-test  # just these namespaces, on the JVM
 bb test:integration              # against real servers, on babashka
 bb test:integration:jvm          # and on the JVM
-clj-kondo --lint src test integration
+clj-kondo --lint src test integration build build.clj
+clojure -T:build jar             # the library's jar, for Clojars
+clojure -T:build uber            # the uberjar a release carries
 ```
 
 Run both runtimes before pushing. CI runs the JVM on Java 17, 21 and 25 with
@@ -98,7 +100,8 @@ not a failure.
 ## Rules the code keeps to
 
 - The same source runs on the JVM and on babashka 1.13.227+. That means no
-  `gen-class` or AOT, `reify` only of interfaces bb has, and only the JLine
+  `gen-class` or AOT in `src` (the uberjar's main class is in `build`, and
+  only `build.clj` compiles anything), `reify` only of interfaces bb has, and only the JLine
   classes bb exposes (PLAN.md lists them). Before using a class, check that
   the oldest supported bb has it. Where the runtimes differ, `.cljc` with
   `:bb` and `:clj` reader conditionals, as in `editor.cljc`.

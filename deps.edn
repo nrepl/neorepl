@@ -12,6 +12,10 @@
   ;; With :test, whose :main-opts it takes over.
   :integration {:extra-paths ["integration"]
                 :main-opts ["-m" "neorepl.test-runner" "--dir" "integration"]}
+  ;; clojure -T:build jar, uber or deploy: see build.clj.
+  :build {:deps {io.github.clojure/tools.build {:mvn/version "0.10.11"}
+                 slipset/deps-deploy {:mvn/version "0.2.2"}}
+          :ns-default build}
   :1.10 {:override-deps {org.clojure/clojure {:mvn/version "1.10.3"}}}
   :1.11 {:override-deps {org.clojure/clojure {:mvn/version "1.11.4"}}}
   :1.12 {:override-deps {org.clojure/clojure {:mvn/version "1.12.5"}}}}}
