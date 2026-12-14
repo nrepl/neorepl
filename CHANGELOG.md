@@ -9,6 +9,7 @@
 
 ### Bug fixes
 
+- [#142](https://github.com/nrepl/neorepl/pull/142): On Windows, `neorepl` and `neorepl server` start servers with Leiningen and the Clojure CLI, where only babashka's started.
 - [#142](https://github.com/nrepl/neorepl/pull/142): A failed test's file on babashka on Windows shows as a path there, not as `/C:/...`.
 
 ## 0.7.0 (2026-12-12)

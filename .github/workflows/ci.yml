@@ -93,6 +93,38 @@ jobs:
           restore-keys: integration-${{ runner.os }}-
       - run: bb ${{ matrix.task }}
 
+  # Jack-in on Windows, where the build tools are batch files and programs
+  # parse their own command lines: the servers the Clojure CLI, Leiningen
+  # and babashka start.
+  integration-windows:
+    name: Integration on Windows (bb ${{ matrix.task }})
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        task: ['test:integration', 'test:integration:jvm']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: DeLaGuardo/setup-clojure@13.7.0
+        with:
+          cli: latest
+          lein: latest
+          bb: latest
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+            ~/.deps.clj
+          key: integration-${{ runner.os }}-${{ hashFiles('deps.edn', 'src/neorepl/jack_in.clj') }}
+          restore-keys: integration-${{ runner.os }}-
+      - run: bb ${{ matrix.task }} neorepl.real-servers-test
+
   # The jar for Clojars and the uberjar the releases carry: that they build,
   # and that the uberjar runs on the oldest Java there is support for.
   jars:

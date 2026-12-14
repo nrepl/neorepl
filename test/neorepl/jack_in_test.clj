@@ -90,6 +90,25 @@
         (testing "run through Node, which keeps Ctrl-C from it, see npx-test"
           (is (= "node" (first (#'jack-in/launch-command (jack-in/command "shadow-cljs" {}))))))))))
 
+(deftest windows-command-test
+  (let [windows-command #'jack-in/windows-command
+        lein (jack-in/command "lein" {})]
+    (testing "a program runs by its file, which Java only finds for an .exe"
+      (is (= ["C:\\tools\\bb.exe" "nrepl-server" "127.0.0.1:0"]
+             (windows-command (jack-in/command "bb" {}) (io/file "C:\\tools\\bb.exe")))))
+    (testing "a batch file runs through cmd, by its name"
+      (is (= ["cmd" "/c" "lein" "update-in"]
+             (take 4 (windows-command lein (io/file "C:\\Program Files\\lein.BAT")))))
+      (is (= ["cmd" "/c" "npx" "shadow-cljs"]
+             (take 4 (windows-command (jack-in/command "shadow-cljs" {}) (io/file "C:\\node\\npx.cmd"))))))
+    (testing "quotes in the arguments get a backslash, which Java leaves to its caller"
+      (is (some #{(str "[nrepl/nrepl \\\"" (:nrepl jack-in/versions) "\\\"]")}
+                (windows-command lein (io/file "lein.bat"))))
+      (is (str/includes? (nth (windows-command (jack-in/command "clojure" {}) (io/file "clojure.exe")) 3)
+                         "{:mvn/version \\\"")))
+    (testing "one that isn't on the PATH stays as it is, for the error that follows"
+      (is (= ["bb" "nrepl-server" "127.0.0.1:0"] (windows-command (jack-in/command "bb" {}) nil))))))
+
 (deftest other-cider-nrepl-test
   (let [added (:cider-nrepl jack-in/versions)]
     (testing "a server running another cider-nrepl than jack-in adds gets a word"

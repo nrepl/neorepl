@@ -526,7 +526,9 @@
            {:keys [status out]} (run-with server (str (json/write-str call) "\n") "mcp")]
        (is (= 0 status))
        (is (= {:status "ok" :values ["nil" "42"] :out "m\n"}
-              (-> (json/read-str out) :result :structuredContent (select-keys [:status :values :out]))))))))
+              (-> (json/read-str out) :result :structuredContent (select-keys [:status :values :out])
+                  ;; The server's println, which ends lines its system's way.
+                  (update :out test-server/lf))))))))
 
 (deftest other-cider-nrepl-test
   (testing "a project with a cider-nrepl of its own gets a word about it"
