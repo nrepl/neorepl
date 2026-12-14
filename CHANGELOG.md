@@ -5,6 +5,7 @@
 ### Features
 
 - [#140](https://github.com/nrepl/neorepl/pull/140): Releases carry `neorepl.jar`, neorepl with all it needs, compiled, for `java -jar` on Java 17 or newer.
+- [#141](https://github.com/nrepl/neorepl/pull/141): neorepl installs with Homebrew, as `brew install nrepl/tap/neorepl`, and is on Clojars as `org.nrepl/neorepl`, for Leiningen projects.
 
 ## 0.7.0 (2026-12-12)
 
