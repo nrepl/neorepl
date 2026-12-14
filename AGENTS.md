@@ -29,6 +29,8 @@ issues filed upstream.
 - `inspector.clj`, `stacktrace.clj`, `ns_browser.clj`, `spec_browser.clj` and
   `browser.clj`: the full-screen views. `debugger.clj` is the REPL's side of
   cider-nrepl's debugger.
+- `js_stack.clj`: the frames of a ClojureScript error, from the JavaScript
+  stack and the compiler's source maps.
 - `lexer.clj`: tells finished forms from unfinished ones and classifies
   tokens. It doesn't read code, on purpose. `repair.clj` fixes delimiters
   from indentation, and `paredit.clj` has the edits that move them.

@@ -15,6 +15,7 @@
             [clojure.main :as main]
             [clojure.string :as str]
             [neorepl.evaluation :as evaluation]
+            [neorepl.js-stack :as js-stack]
             [neorepl.lexer :as lexer]
             [neorepl.nrepl :as nrepl]
             [neorepl.render :as render]))
@@ -697,17 +698,106 @@
             (string? phase) (assoc :phase (str/replace phase #"^:" ""))))
         causes))
 
-(defn last-error
-  "The last error in session, as its causes, outermost first: maps with the
-  :class, the :message, ex-data as :data text and the :stacktrace, frames with
-  a :name, :file and :line, the :var of the function, for Clojure's frames,
-  the full :path of the file, when the server says, and :flags saying what
-  kind of frame it is, like tooling for the frames running the code rather
-  than of it, and the :phase, as compile-syntax-check, of one compiling,
-  when the server's orchard says. Nil when nothing's gone wrong yet."
-  ([client session] (last-error client session {}))
-  ([client session opts]
-   (some->>
+(def ^:private clojurescript-error-code
+  "Prints the causes of *e in a ClojureScript session, each with its :class,
+  :message, ex-data as :data text and the :stack JavaScript gives an Error,
+  and nothing in Clojure. ClojureScript's REPLs keep *1 in the runtime,
+  which every session shares, so as reenter-code does, it sets *1, *2 and
+  *3 a step back and comes to *1, which is why it prints."
+  "#?(:cljs (cljs.core/let [v1 cljs.core/*1 v2 cljs.core/*2 v3 cljs.core/*3]
+              (cljs.core/when-some [e cljs.core/*e]
+                (cljs.core/println
+                 (cljs.core/binding [cljs.core/*print-length* nil cljs.core/*print-level* nil cljs.core/*print-meta* false]
+                   (cljs.core/pr-str
+                    (cljs.core/loop [e e causes []]
+                      (if (cljs.core/and (cljs.core/some? e) (cljs.core/< (cljs.core/count causes) 20))
+                        (recur (cljs.core/ex-cause e)
+                               (cljs.core/conj causes
+                                               {:class (cljs.core/cond
+                                                         (cljs.core/instance? cljs.core/ExceptionInfo e) \"ExceptionInfo\"
+                                                         (cljs.core/instance? js/Error e) (.-name e)
+                                                         :else (cljs.core/pr-str (cljs.core/type e)))
+                                                :message (if (cljs.core/instance? js/Error e) (cljs.core/ex-message e) (cljs.core/pr-str e))
+                                                :data (cljs.core/binding [cljs.core/*print-length* 20 cljs.core/*print-level* 5]
+                                                        (cljs.core/some-> (cljs.core/ex-data e) cljs.core/pr-str))
+                                                :stack (cljs.core/when (cljs.core/instance? js/Error e) (.-stack e))}))
+                        causes))))))
+              (set! cljs.core/*2 v3)
+              (set! cljs.core/*1 v2)
+              v1)
+      :default nil)")
+
+(def ^:private resources-code
+  "The resources on the server's classpath among the paths %s has, as edn
+  text: their :url and whether they're the :project?'s, by path."
+  (str "(let [project-source? " project-source-code "]
+          (into {}
+                (keep (fn [path]
+                        (when-let [url (some-> (clojure.java.io/resource path) str)]
+                          [path {:url url :project? (boolean (project-source? url))}])))
+                (clojure.core/read-string %s)))"))
+
+(defn- with-sources
+  "frames, from js-stack/frames, with the :path of the source file of each
+  ClojureScript function's namespace, when the server has it as a file, and
+  project among the :flags of those in the project. A frame's own file is
+  the compiler's copy, or just a name."
+  [client frames opts]
+  (let [resource (fn [{:keys [var file]}]
+                   (when-let [extension (and var (re-find #"\.clj[sc]$" (str file)))]
+                     (str (-> (first (str/split var #"/")) (str/replace "-" "_") (str/replace "." "/")) extension)))
+        found (when-let [paths (seq (distinct (keep resource frames)))]
+                (try
+                  (eval-data client {:ns "user"} resources-code [(pr-str (vec paths))] opts)
+                  (catch clojure.lang.ExceptionInfo e
+                    (when-not (= ::failed (:type (ex-data e)))
+                      (throw e)))))]
+    (mapv (fn [frame]
+            (let [{:keys [url project?]} (get found (resource frame))
+                  path (when (and url (str/starts-with? url "file:")) (source-file url))]
+              (cond-> frame
+                path (assoc :path path)
+                (and path project?) (update :flags (fnil conj []) "project"))))
+          frames)))
+
+(defn- clojurescript-error
+  "The last error in session's JavaScript runtime, when it's a ClojureScript
+  one, as last-error has errors: the frames are from the stack JavaScript
+  gives, see js-stack. Nil in Clojure, and when nothing's gone wrong."
+  [client session opts]
+  (try
+    (in-copy client {:session session}
+             (fn [{:keys [session]}]
+               (some->> (ask client {:op "eval" :session session :code clojurescript-error-code} opts)
+                        (keep :out)
+                        str/join
+                        blank->nil
+                        ;; Whatever else the runtime printed meanwhile
+                        ;; isn't the answer.
+                        (#(try (edn/read-string %) (catch Exception _ nil)))
+                        (#(when (vector? %) %))
+                        (mapv (fn [{:keys [class message data stack]}]
+                                {:class class
+                                 :message (blank->nil message)
+                                 :data (blank->nil data)
+                                 :stacktrace (dups (with-sources client (js-stack/frames stack) opts))}))
+                        not-empty)))
+    (catch clojure.lang.ExceptionInfo e
+      ;; Without a runtime, say, which doesn't answer at all.
+      (when-not (#{::failed ::nrepl/timeout} (:type (ex-data e)))
+        (throw e)))))
+
+(defn- js-eval-exception?
+  "Whether causes, the server's own last error, are piggieback's for an
+  evaluation that threw in JavaScript, where the error is."
+  [causes]
+  (some->> (:data (first causes)) (re-find #":type :js-eval-exception")))
+
+(defn- server-error
+  "The last error the server has for session, by cider-nrepl's analysis or,
+  without it, by evaluating code, as last-error has errors."
+  [client session opts]
+  (some->>
     (if (supports? client "analyze-last-stacktrace")
       (stacktrace-causes client {:op "analyze-last-stacktrace" :session session} opts)
       ;; *e is in the session, so the code looking at it has to run there,
@@ -729,7 +819,34 @@
           (finally
             (nrepl/close-session client copy)))))
     normalize-causes
-    not-empty)))
+    not-empty))
+
+(defn last-error
+  "The last error in session, as its causes, outermost first: maps with the
+  :class, the :message, ex-data as :data text and the :stacktrace, frames with
+  a :name, :file and :line, the :var of the function, for Clojure's frames,
+  the full :path of the file, when the server says, and :flags saying what
+  kind of frame it is, like tooling for the frames running the code rather
+  than of it, and the :phase, as compile-syntax-check, of one compiling,
+  when the server's orchard says. In a ClojureScript session it's the error
+  its JavaScript runtime has, see clojurescript-error, unless the server
+  has one of its own that isn't about that one, as for code that didn't
+  compile. Nil when nothing's gone wrong yet."
+  ([client session] (last-error client session {}))
+  ([client session opts]
+   (let [found (try
+                 {:causes (server-error client session opts)}
+                 (catch clojure.lang.ExceptionInfo e
+                   ;; As the code for Clojure's does in ClojureScript.
+                   (if (= ::failed (:type (ex-data e)))
+                     {:failure e}
+                     (throw e))))
+         causes (:causes found)]
+     (or (when (and (not (get-in client [:versions :babashka]))
+                    (or (empty? causes) (js-eval-exception? causes)))
+           (clojurescript-error client session opts))
+         (some-> (:failure found) throw)
+         causes))))
 
 (def ^:private reenter-code
   "Puts the session back in its namespace, by its name, which a reload can

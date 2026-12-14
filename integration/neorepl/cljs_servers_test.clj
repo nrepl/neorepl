@@ -2,7 +2,8 @@
   "neorepl in ClojureScript sessions on real servers, with a Node runtime:
   piggieback, which jack-in adds to a deps.edn project with ClojureScript,
   and shadow-cljs. They take Node and npm."
-  (:require [clojure.java.io :as io]
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [neorepl.discovery :as discovery]
@@ -87,6 +88,35 @@
        (let [{:keys [status err]} (run-cljs server "eval" "(demo.core/boom 1)")]
          (is (= 1 status))
          (is (str/includes? err "boom")))))))
+
+(deftest pst-test
+  (on-each-server
+   (fn [server]
+     (run-cljs server "eval" ":before")
+     (run-cljs server "eval" "(demo.core/boom 1)")
+     (testing "the error JavaScript has, with ClojureScript's names and the source's lines"
+       (let [{:keys [status out]} (run-cljs server "pst")]
+         (is (= 0 status))
+         (is (str/starts-with? out "ExceptionInfo: boom\n  {:x 1}\n    at cljs.core/ExceptionInfo (core.cljs:"))
+         ;; Without the frames of what ran it.
+         (is (str/ends-with? out "    at demo.core/boom (core.cljc:9)\n"))))
+     (testing "leaving the session's *1, which the runtime keeps for all of them"
+       (is (= ":before\n" (:out (run-cljs server "eval" "*1")))))
+     (testing "with the project's file for its frames"
+       (let [port (:port (first (discovery/find-ports (project-dir server))))
+             session (some (fn [[address sessions]]
+                             (when (str/ends-with? address (str ":" port))
+                               (get sessions "cljs")))
+                           (edn/read-string (slurp (servers/sessions-file))))]
+         (with-client [client {:port port}]
+           (let [[{:keys [stacktrace]}] (features/last-error client session {:timeout-ms 10000})
+                 frame (some #(when (= "demo.core/boom" (:var %)) %) stacktrace)]
+             (is (= {:path (str (io/file (project-dir server) "src" "demo" "core.cljc")) :flags ["project"]}
+                    (select-keys frame [:path :flags])))
+             (is (some #{"tooling"} (:flags (last stacktrace))))))))
+     (testing "a cause that isn't ClojureScript's"
+       (run-cljs server "eval" "(throw (ex-info \"outer\" {} (js/TypeError. \"inner\")))")
+       (is (str/includes? (:out (run-cljs server "pst")) "\nCaused by: TypeError: inner\n"))))))
 
 (deftest lookups-test
   (on-each-server

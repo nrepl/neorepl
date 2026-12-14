@@ -16,7 +16,7 @@ does there:
 | `,doc`, `,source`, `,where` | yes | yes | yes |
 | `,apropos` | yes | yes | Clojure's vars only |
 | `,macroexpand` | yes | yes | yes |
-| Errors, `,pst`, `,stacktrace` | yes | yes | the message, without JavaScript frames |
+| Errors, `,pst`, `,stacktrace` | yes | yes | yes, from the JavaScript stack |
 | `,fix` and what an error says past its message | yes, requires and imports with 0.64 or later | typos only | no, ClojureScript only warns |
 | `,inspect` | yes | no | the value, read back as data |
 | `,test` | yes | the namespaces you name | yes |
