@@ -1,7 +1,7 @@
 ---
 title: Installation
 weight: 10
-description: Installing neorepl with bbin, as a Clojure CLI tool on the JVM, or as a jar.
+description: Installing neorepl with bbin, Homebrew, as a Clojure CLI tool on the JVM, or as a jar.
 ---
 
 [bbin](https://github.com/babashka/bbin) installs the latest release as a
@@ -49,7 +49,7 @@ included, with the latest release's tag and commit:
 clojure -M:neorepl eval '(+ 1 2)'
 ```
 
-From 0.8.0 on, each [release](https://github.com/nrepl/neorepl/releases)
+From 0.7.0 on, each [release](https://github.com/nrepl/neorepl/releases)
 also has `neorepl.jar`, with everything neorepl needs in it, for a machine
 that has Java 17 or newer and nothing else:
 
@@ -57,7 +57,32 @@ that has Java 17 or newer and nothing else:
 java -jar neorepl.jar eval '(+ 1 2)'
 ```
 
-It's compiled, so it starts in about a third of a second. The other two
-take about a second to start on the JVM, against a fraction
+[Homebrew](https://brew.sh) installs that jar as a `neorepl` command, with
+its own OpenJDK, from [nREPL's tap](https://github.com/nrepl/homebrew-tap):
+
+```shell
+brew install nrepl/tap/neorepl
+```
+
+The jar is compiled, so it starts in about a third of a second. The tool
+and the alias take about a second to start on the JVM, against a fraction
 of that on babashka, which a coding agent running one command after another
 notices.
+
+## As a dependency
+
+neorepl is on [Clojars](https://clojars.org/org.nrepl/neorepl) as
+`org.nrepl/neorepl`, from 0.7.0 on, for what can't take it from git, like a
+Leiningen project:
+
+```clojure
+[org.nrepl/neorepl "0.7.0"]
+```
+
+With it among a project's dependencies, `lein run -m neorepl.main` runs the
+command line, as in `lein run -m neorepl.main eval '(+ 1 2)'`. Without
+changing the project, this does the same:
+
+```shell
+lein update-in :dependencies conj '[org.nrepl/neorepl "0.7.0"]' -- run -m neorepl.main --version
+```

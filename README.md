@@ -24,6 +24,13 @@ or newer:
 bbin install io.github.nrepl/neorepl
 ```
 
+[Homebrew](https://brew.sh) installs it as well, as a jar that runs on the
+JVM:
+
+```shell
+brew install nrepl/tap/neorepl
+```
+
 From 0.6.0 on, it installs on the JVM as a Clojure CLI tool too, and then
 `clojure -Tneorepl repl` starts the REPL:
 
@@ -31,8 +38,9 @@ From 0.6.0 on, it installs on the JVM as a Clojure CLI tool too, and then
 clojure -Ttools install-latest :lib io.github.nrepl/neorepl :as neorepl
 ```
 
-It takes about a second to start on the JVM, against a fraction of that on
-babashka. The [installation
+The tool takes about a second to start on the JVM and the jar a third of
+one, against a fraction of that on babashka. It's on Clojars too, as
+`org.nrepl/neorepl`. The [installation
 docs](https://nrepl.github.io/neorepl/docs/installation/) have the details,
 including an alias that runs the usual command line on the JVM.
 

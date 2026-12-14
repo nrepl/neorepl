@@ -184,4 +184,10 @@ time, grouped by theme, not a batch.
   bumps it and adds the CHANGELOG section in a "Release X.Y.Z" commit, gets
   tagged `vX.Y.Z` with a GitHub release titled "neorepl X.Y.Z" that carries
   that section, and bumps the version to the next snapshot straight after.
-  Once the tag's there, the README's `-M` alias gets its tag and commit.
+  Once the tag's there, the manual's `-M` alias gets its tag and commit.
+  The release workflow attaches `neorepl.jar` to the GitHub release. Then
+  `clojure -T:build deploy`, from the tag, puts the library on Clojars, with
+  `CLOJARS_USERNAME` and `CLOJARS_PASSWORD` set, and the formula in
+  [nrepl/homebrew-tap](https://github.com/nrepl/homebrew-tap) gets the new
+  jar's URL and `sha256`. The manual's installation page names the version
+  on Clojars.
