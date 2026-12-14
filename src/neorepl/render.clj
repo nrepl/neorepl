@@ -240,7 +240,12 @@
   as it is, as with a root for dir, which everything is in."
   [path dir]
   (try
-    (let [p (.normalize (.toPath (java.io.File. ^String path)))
+    (let [;; babashka's server on Windows gives a failed test's file as the
+          ;; path of its URL, /C:/Users/..., which is no path there.
+          path (if-let [[_ drive-path] (re-matches #"/([A-Za-z]:/.*)" path)]
+                 (str (java.io.File. ^String drive-path))
+                 path)
+          p (.normalize (.toPath (java.io.File. ^String path)))
           d (.normalize (.toPath (java.io.File. ^String dir)))]
       (if (and (.getParent d) (.startsWith p d) (not= p d))
         (str (.relativize d p))
