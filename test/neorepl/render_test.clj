@@ -118,7 +118,10 @@
     (testing "but not a file in a jar, nor standard input"
       (is (= "jar:file:/m2/clojure.jar!/clojure/core.clj:7"
              (render/location-text {:file "jar:file:/m2/clojure.jar!/clojure/core.clj" :line 7} dir)))
-      (is (= "<stdin>:2:1" (render/location-text {:file "<stdin>" :line 2 :column 1} dir))))
+      (is (= "<stdin>:2:1" (render/location-text {:file "<stdin>" :line 2 :column 1} dir)))
+      (testing "and a URL's path with a drive in it, as babashka gives on Windows, is the drive's"
+        (is (= (str (io/file "C:/Users/me/app.clj") ":10")
+               (render/location-text {:file "/C:/Users/me/app.clj" :line 10} dir)))))
     (testing "nor the directory itself, or anything when it's a root, where everything is"
       (is (= dir (render/location-text {:file dir} dir)))
       (let [root (str (first (java.io.File/listRoots)))
