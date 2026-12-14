@@ -17,5 +17,5 @@
                     :requires ([neorepl.test-runner :as runner])
                     :task (apply runner/-main "--dir" "integration" *command-line-args*)}
 
-  test:integration:jvm {:doc "Run the integration tests on the JVM."
-                        :task (clojure "-M:test:integration")}}}
+  test:integration:jvm {:doc "Run the integration tests on the JVM. Pass namespaces to run only those."
+                        :task (apply clojure "-M:test:integration" *command-line-args*)}}}

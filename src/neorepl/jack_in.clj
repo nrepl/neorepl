@@ -152,18 +152,38 @@
 (def ^:private windows?
   (str/starts-with? (System/getProperty "os.name") "Windows"))
 
-(defn on-path?
-  "Whether program is on the PATH, with one of the extensions Windows runs
-  programs by there."
+(defn- path-file
+  "The file program is on the PATH, with one of the extensions Windows runs
+  programs by there, or nil."
   [program]
   (let [extensions (if windows?
                      (cons "" (str/split (or (System/getenv "PATHEXT") ".COM;.EXE;.BAT;.CMD") #";"))
                      [""])]
-    (boolean (some (fn [dir]
-                     (some #(let [file (io/file dir (str program %))]
-                              (and (.isFile file) (.canExecute file)))
-                           extensions))
-                   (str/split (or (System/getenv "PATH") "") (re-pattern (Pattern/quote File/pathSeparator)))))))
+    (first (for [dir (str/split (or (System/getenv "PATH") "") (re-pattern (Pattern/quote File/pathSeparator)))
+                 extension extensions
+                 :let [file (io/file dir (str program extension))]
+                 :when (and (.isFile file) (.canExecute file))]
+             file))))
+
+(defn on-path?
+  "Whether program is on the PATH."
+  [program]
+  (boolean (path-file program)))
+
+(defn- windows-command
+  "command as Windows runs it, file being where its program is, or nil.
+  Java only finds a program there by its .exe, and a batch file, as
+  Leiningen and npx are, takes cmd to run. Java quotes an argument with a
+  space in it, but leaves the quotes inside to whoever passes them, so they
+  get the backslash a program's own parsing of its command line takes."
+  [command file]
+  (let [arguments (map #(str/replace % "\"" "\\\"") (rest command))]
+    (cond
+      ;; By its name, which cmd finds the same way, as a path with a space
+      ;; in it would need quotes cmd has its own ideas about.
+      (and file (re-find #"(?i)\.(bat|cmd)$" (str file))) (concat ["cmd" "/c" (first command)] arguments)
+      file (cons (str file) arguments)
+      :else (cons (first command) arguments))))
 
 (def ^:private detached
   "A Node script running the command in its arguments in a session of its
@@ -183,10 +203,13 @@ for (const signal of ['SIGHUP', 'SIGTERM', 'SIGQUIT'])
   which a terminal sends everything in the foreground on Ctrl-C, when it's
   meant for whatever runs the server. A signal ignored before exec stays
   ignored, and the JVM leaves it that way. But Node resets the signals it
-  starts with, so the JVM that npx starts needs a session of its own."
+  starts with, so the JVM that npx starts needs a session of its own. On
+  Windows there's nothing to keep away: its Ctrl-C only goes to the
+  programs on a console that processes it, which JLine has it not do, and
+  without a terminal Ctrl-C is neorepl ending, and the server with it."
   [command]
   (cond
-    windows? command
+    windows? (windows-command command (path-file (first command)))
     (= "npx" (first command)) (concat ["node" "-e" detached "--"] command)
     :else (concat ["sh" "-c" "trap '' INT; exec \"$@\"" "sh"] command)))
 

@@ -131,7 +131,7 @@
       (and (features/forward-system-output client)
            (do (nrepl/request client {:op "eval" :code "(.start (Thread. #(println \"printed elsewhere\")))"})
                (loop [tries 250]
-                 (or (str/includes? (str/join @printed) "printed elsewhere\n")
+                 (or (str/includes? (test-server/lf (str/join @printed)) "printed elsewhere\n")
                      (when (pos? tries)
                        (Thread/sleep 20)
                        (recur (dec tries))))))))))

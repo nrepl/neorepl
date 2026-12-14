@@ -27,7 +27,10 @@ and `--aliases` adds deps.edn aliases or Leiningen profiles. In a Leiningen
 project, `:init-ns` and `:init` in `:repl-options` work, `:prompt` and
 `:welcome` don't, being for `lein repl`'s own client, and a cider-nrepl in
 its `:plugins` or in `~/.lein/profiles.clj` takes the place of the one
-jack-in adds, which the REPL says when it starts. `neorepl server` starts
+jack-in adds, which the REPL says when it starts. On Windows the Clojure
+CLI has to be a program on the `PATH`, the `clojure.exe` that
+[clj-msi](https://github.com/casselc/clj-msi) installs, and not the
+PowerShell module. `neorepl server` starts
 one that stays up until you stop it, for editors, coding agents and
 `neorepl eval` to share:
 
