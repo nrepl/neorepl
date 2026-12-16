@@ -1150,6 +1150,8 @@
                 :actual (text :actual)
                 ;; ClojureScript's is a map, with the stack too.
                 :error (if (map? (:error assertion)) (some-> assertion :error :message blank->nil) (text :error))
+                ;; For its frames.
+                :stack (when (map? (:error assertion)) (some-> assertion :error :stack blank->nil))
                 :file (text :file)
                 ;; ClojureScript's is "NaN" for an error, cljs.test taking
                 ;; it from the JavaScript stack.
@@ -1208,25 +1210,47 @@
   (let [above (into [] (take-while (complement test-runner-frame?)) stacktrace)]
     (if (seq above) above stacktrace)))
 
+(defn- javascript-causes
+  "The cause of a ClojureScript test's error, the way last-error has them,
+  from the stack JavaScript gave it, see js-stack, without the frames of
+  cljs.test, which end with the anonymous function that calls the test."
+  [client {:keys [error stack]} opts]
+  (let [frames (js-stack/frames stack)
+        runner? #(str/starts-with? (str (:var %)) "cljs.test/")
+        above (into [] (take-while (complement runner?)) frames)
+        above (cond
+                (= above frames) frames
+                (and (nil? (:var (peek above))) (re-matches #"test\.(cljs|js)" (str (:file (peek above))))) (pop above)
+                :else above)]
+    [{:class (or (second (re-find #"^([\w$.]+)(?::|$)" (first (str/split-lines stack)))) "Error")
+      :message error
+      :data nil
+      :stacktrace (dups (with-sources client (if (seq above) above frames) opts))}]))
+
 (defn- with-causes
   "failures with the :causes of the errors, the way last-error has them,
-  without the test runner's frames: as run-tests-code has them, or from
-  test-stacktrace, by their :index, with opts as nrepl/request takes them."
+  without the test runner's frames: as run-tests-code has them, from the
+  JavaScript :stack of ClojureScript's, or from test-stacktrace, by their
+  :index, with opts as nrepl/request takes them."
   [client session opts failures]
   (let [stacktrace? (supports? client "test-stacktrace")]
     ;; Independent requests, so all at once.
-    (vec (pmap (fn [{:keys [ns var index causes] :as failure}]
-                 (let [causes (or causes
-                                  ;; Only errors have an index.
-                                  (when (and stacktrace? ns var index)
-                                    (try
-                                      (stacktrace-causes client {:op "test-stacktrace" :session session
-                                                                 :ns ns :var var :index index}
-                                                         opts)
-                                      (catch clojure.lang.ExceptionInfo _ nil))))]
-                   (cond-> (dissoc failure :index :causes)
-                     (seq causes) (assoc :causes (mapv #(update % :stacktrace above-test-runner)
-                                                       (normalize-causes causes))))))
+    (vec (pmap (fn [{:keys [ns var index causes stack] :as failure}]
+                 (let [found (cond
+                               causes (normalize-causes causes)
+                               ;; test-stacktrace has it as the message.
+                               stack (try
+                                       (javascript-causes client failure opts)
+                                       (catch clojure.lang.ExceptionInfo _ nil))
+                               ;; Only errors have an index.
+                               (and stacktrace? ns var index)
+                               (try
+                                 (normalize-causes (stacktrace-causes client {:op "test-stacktrace" :session session
+                                                                              :ns ns :var var :index index}
+                                                                      opts))
+                                 (catch clojure.lang.ExceptionInfo _ nil)))]
+                   (cond-> (dissoc failure :index :causes :stack)
+                     (seq found) (assoc :causes (mapv #(update % :stacktrace above-test-runner) found)))))
                failures))))
 
 (defn- op-report
