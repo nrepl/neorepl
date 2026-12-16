@@ -241,7 +241,8 @@
   [path dir]
   (try
     (let [;; babashka's server on Windows gives a failed test's file as the
-          ;; path of its URL, /C:/Users/..., which is no path there.
+          ;; path of its URL, /C:/Users/..., which is no path there
+          ;; (babashka#2316).
           path (if-let [[_ drive-path] (re-matches #"/([A-Za-z]:/.*)" path)]
                  (str (java.io.File. ^String drive-path))
                  path)
