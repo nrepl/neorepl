@@ -97,13 +97,21 @@ jobs:
   # parse their own command lines: the servers the Clojure CLI, Leiningen
   # and babashka start.
   integration-windows:
-    name: Integration on Windows (bb ${{ matrix.task }})
+    name: Integration on Windows (bb ${{ matrix.task }}${{ matrix.cli == 'module' && ', the CLI from PowerShell' || '' }})
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         task: ['test:integration', 'test:integration:jvm']
+        cli: [program]
+        tests: ['neorepl.real-servers-test neorepl.cljs-servers-test']
+        include:
+          # The Clojure CLI as the PowerShell module that was its Windows
+          # port, which jack-in runs through PowerShell.
+          - task: 'test:integration'
+            cli: module
+            tests: neorepl.real-servers-test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -112,9 +120,16 @@ jobs:
           java-version: '21'
       - uses: DeLaGuardo/setup-clojure@13.7.0
         with:
-          cli: latest
+          cli: ${{ matrix.cli == 'program' && 'latest' || '' }}
           lein: latest
           bb: latest
+      - if: matrix.cli == 'module'
+        shell: powershell
+        run: |
+          $version = (New-Object Net.WebClient).DownloadString('https://download.clojure.org/install/stable.properties').Split(' ')[0]
+          Invoke-WebRequest -UseBasicParsing "https://github.com/clojure/brew-install/releases/download/$version/clojure-tools.zip" -OutFile clojure-tools.zip
+          Expand-Archive clojure-tools.zip -DestinationPath "$HOME\Documents\WindowsPowerShell\Modules"
+          clojure --version
       - uses: actions/cache@v6
         with:
           path: |
@@ -123,7 +138,7 @@ jobs:
             ~/.deps.clj
           key: integration-${{ runner.os }}-${{ hashFiles('deps.edn', 'src/neorepl/jack_in.clj') }}
           restore-keys: integration-${{ runner.os }}-
-      - run: bb ${{ matrix.task }} neorepl.real-servers-test neorepl.cljs-servers-test
+      - run: bb ${{ matrix.task }} ${{ matrix.tests }}
 
   # The jar for Clojars and the uberjar the releases carry: that they build,
   # and that the uberjar runs on the oldest Java there is support for.
