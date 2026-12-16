@@ -10,6 +10,15 @@
 - [#144](https://github.com/nrepl/neorepl/pull/144): `test` and `,test` show the frames of a ClojureScript test's error, down to the test, the way `pst` has them.
 - [#145](https://github.com/nrepl/neorepl/pull/145): On Windows, `neorepl` and `neorepl server` start the Clojure CLI when it's the PowerShell module, through PowerShell.
 
+### Changes
+
+- [#146](https://github.com/nrepl/neorepl/pull/146): With `--format edn` and `json` every command prints one map with a `status`, which is `ok` when it exits with 0, and the manual's Scripting page says what's in it for each command, the contract 1.0 keeps.
+  - `complete`, `apropos`, `refs`, `pst`, `sessions`, `ports` and `check` printed a list, which is now under `completions`, `vars`, `refs`, `causes`, `sessions`, `ports` and `problems`.
+  - `interrupt` and `sessions close` say `ok` where they said `interrupted` and `closed`, a `check` that finds problems says `failed`, and so do `trace` and `profile` for something they can't do.
+  - A lookup the server doesn't answer in time exits with 124, like an evaluation that times out, where it exited with 3.
+  - A command line that doesn't parse, or names no command there is, says so in the format it asks for.
+  - The MCP tools' structured content is the same map, so it has the `status` too.
+
 ### Bug fixes
 
 - [#142](https://github.com/nrepl/neorepl/pull/142): On Windows, `neorepl` and `neorepl server` start servers with Leiningen and the Clojure CLI, where only babashka's started.

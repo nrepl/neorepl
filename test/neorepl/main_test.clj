@@ -132,7 +132,7 @@
   (run "-s" "listed-too" "1")
   (let [ids (with-client [client {:port *port*}]
               (sessions/named (sessions-file) client))
-        listed #(set (edn/read-string (:out (run-command "sessions" "--format" "edn"))))]
+        listed #(set (:sessions (edn/read-string (:out (run-command "sessions" "--format" "edn")))))]
     (testing "listing"
       (is (set/subset? #{{:name "listed" :id (ids "listed")} {:name "listed-too" :id (ids "listed-too")}}
                        (listed)))
@@ -632,7 +632,7 @@
 
 (deftest complete-test
   (is (re-find #"(?m)^mapcat\b" (:out (run-command "complete" "mapc"))))
-  (is (some #(= "mapcat" (:candidate %)) (edn/read-string (:out (run-command "complete" "--format" "edn" "mapc")))))
+  (is (some #(= "mapcat" (:candidate %)) (:completions (edn/read-string (:out (run-command "complete" "--format" "edn" "mapc"))))))
   (testing "nothing to complete"
     (is (= {:status 1 :out "" :err "neorepl: No completions for nope-nope-\n"}
            (run-command "complete" "nope-nope-")))
@@ -658,7 +658,7 @@
 (deftest macroexpand-test
   (is (= {:status 0 :out "(if x (do y))\n" :err ""} (run-command "macroexpand" "(when x y)")))
   (is (str/includes? (:out (run-command "macroexpand" "--all" "(when-let [a 1] a)")) "let*"))
-  (is (= {:expansion "(if x (do y))"}
+  (is (= {:status "ok" :expansion "(if x (do y))"}
          (edn/read-string (:out (run-command "macroexpand" "--format" "edn" "(when x y)")))))
   (is (= {:status 1 :out "" :err "neorepl: The form doesn't balance: Unclosed (\n"}
          (run-command "macroexpand" "(when x"))))
@@ -686,7 +686,7 @@
     (is (str/includes? err "Could not locate no/such/ns")))
   (testing "what changed, with cider-nrepl's clj-reload"
     (is (= {:status 0 :out "Reloaded 1 namespace\n" :err ""} (run-command "reload")))
-    (is (= {:status 0 :out "{:count 3}\n" :err ""} (run-command "reload" "--all" "--format" "edn")))
+    (is (= {:status 0 :out "{:status \"ok\", :count 3}\n" :err ""} (run-command "reload" "--all" "--format" "edn")))
     (is (= {:status 0 :out "Reloaded 1 namespace\n" :err ""} (run-command "reload" "--clear")))
     (testing "or its refresh, which is tools.namespace's and says which"
       (is (= {:status 0 :out "Reloaded neorepl.reloaded, neorepl.other\n" :err ""}
@@ -709,7 +709,7 @@
       (is (= {:status 0 :out "(traced.cli/f 1)\n└─→ 2\n2\n" :err ""} (run "-s" "tracing" "(traced.cli/f 1)"))))
     (testing "what's traced"
       (is (= {:status 0 :out "traced.cli/f\n" :err ""} (run-command "trace")))
-      (is (= {:nses [] :vars ["traced.cli/f"]} (edn/read-string (:out (run-command "trace" "--format" "edn"))))))
+      (is (= {:status "ok" :nses [] :vars ["traced.cli/f"]} (edn/read-string (:out (run-command "trace" "--format" "edn"))))))
     (testing "what can't be traced"
       (is (= {:status 1 :out "Already tracing traced.cli/f\nNo var or namespace called nope\n" :err ""}
              (run-command "trace" "traced.cli/f" "nope"))))
@@ -736,8 +736,8 @@
                          "profiled.cli/f  1  1 us  \u00b10 ns  1 us  1 us  1 us  1 us")]
         (is (= {:status 0 :out (str summary "\n") :err ""} (run-command "profile")))
         (let [summary {:summary [{:name "profiled.cli/f" :n 1 :mean "1 us" :std "\u00b10 ns" :sum "1 us" :min "1 us" :max "1 us" :med "1 us"}]}]
-          (is (= summary (edn/read-string (:out (run-command "profile" "--format" "edn")))))
-          (is (= summary (json/read-str (:out (run-command "profile" "--format" "json"))))))))
+          (is (= (assoc summary :status "ok") (edn/read-string (:out (run-command "profile" "--format" "edn")))))
+          (is (= (assoc summary :status "ok") (json/read-str (:out (run-command "profile" "--format" "json"))))))))
     (testing "forgetting it"
       (is (= {:status 0 :out "Forgot what profiling measured\n" :err ""} (run-command "profile" "--clear")))
       (is (= 1 (:status (run-command "profile"))))
@@ -758,7 +758,7 @@
     (is (zero? status))
     (is (str/starts-with? out "clojure.lang.ExceptionInfo: boom\n  {:k 1}\n")))
   (is (= "clojure.lang.ExceptionInfo"
-         (:class (first (edn/read-string (:out (run-command "pst" "-s" "pst" "--format" "edn")))))))
+         (:class (first (:causes (edn/read-string (:out (run-command "pst" "-s" "pst" "--format" "edn"))))))))
   (testing "no error yet"
     (run "-s" "pst-clean" "1")
     (is (= {:status 1 :out "" :err "neorepl: No error yet in session pst-clean\n"}
@@ -948,7 +948,8 @@
            (is (re-find (re-pattern (str "^\\Q" stale "\\E +\\d+ +not answering\n"
                                          "\\Q" live "\\E +" *port* " +.*nrepl \\d")) out))))
        (testing "structured"
-         (let [[s l] (edn/read-string (:out (run-in app "" "ports" "--format" "edn")))]
+         (let [{[s l] :ports :keys [status]} (edn/read-string (:out (run-in app "" "ports" "--format" "edn")))]
+           (is (= "ok" status))
            (is (= {:file stale :live false} (dissoc s :port :dir)))
            (is (= {:file live :port *port* :live true} (dissoc l :versions :dir)))
            (is (string? (get-in l [:versions :nrepl])))))
@@ -981,9 +982,9 @@
       (is (= {:status 1 :out "<stdin>:1:6: Unterminated string\n" :err ""}
              (run-in *dir* "(str \"abc)" "check" "-"))))
     (testing "structured"
-      (is (= [{:file unclosed :line 3 :column 1 :message "Unclosed ("}]
+      (is (= {:status "failed" :problems [{:file unclosed :line 3 :column 1 :message "Unclosed ("}]}
              (edn/read-string (:out (run-in *dir* "" "check" "--format" "edn" good unclosed)))))
-      (is (= "[]\n" (:out (run-in *dir* "" "check" "--format" "json" good)))))
+      (is (= "{\"status\":\"ok\",\"problems\":[]}\n" (:out (run-in *dir* "" "check" "--format" "json" good)))))
     (testing "repairing them from the indentation"
       (let [open-string (str (spit-file *dir* "check/open-string.clj" "(defn f []\n  (str \"abc)\n"))]
         (is (= {:status 1
@@ -997,8 +998,9 @@
           (is (= "(defn f []\n  (str \"abc)\n" (slurp open-string)))
           (is (= {:status 0 :out "" :err ""} (run-in *dir* "" "check" unclosed))))
         (testing "with what it did in the structured kind"
-          (is (= [{:file mismatched :line 1 :column 10
-                   :message "Mismatched ): expected ] to close the [ at 1:6" :fixed true}]
+          (is (= {:status "ok"
+                  :problems [{:file mismatched :line 1 :column 10
+                              :message "Mismatched ): expected ] to close the [ at 1:6" :fixed true}]}
                  (edn/read-string (:out (run-in *dir* "" "check" "--fix" "--format" "edn" mismatched)))))
           (is (= "(let [x 1]\n  x)" (slurp mismatched))))
         (testing "printing standard input repaired"
@@ -1062,6 +1064,66 @@
     (let [{:keys [status err]} (run-in *dir* "" "eval" "-p" (str (test-server/free-port)) "1")]
       (is (= 3 status))
       (is (str/includes? err "No nREPL server answering")))))
+
+(deftest contract-test
+  (run "-s" "contract" "1")
+  (run "-s" "contract-error" "(throw (ex-info \"boom\" {}))")
+  (let [good (str (spit-file *dir* "contract/good.clj" "(ns good)\n"))
+        bad (str (spit-file *dir* "contract/bad.clj" "(ns bad\n"))
+        ports (io/file *dir* "contract-ports")
+        _ (spit-file ports ".nrepl-port" (str *port*))
+        server ["-p" (str *port*)]
+        ;; The arguments, the exit status, the status and keys that are there.
+        cases [[(into ["eval" "-s" "contract" "1"] server) 0 "ok" #{:values :out :err :ns}]
+               [(into ["eval" "(/ 1 0)"] server) 1 "eval-error" #{:values :out :err :ex}]
+               [(into ["eval" "--timeout" "0.1" "(Thread/sleep 5000)"] server) 124 "timeout" #{:message}]
+               [["eval"] 2 "usage" #{:message}]
+               [["eval" "-p" (str (test-server/free-port)) "1"] 3 "no-server" #{:message}]
+               [(into ["load" good] server) 0 "ok" #{:values :out :err}]
+               [(into ["doc" "map"] server) 0 "ok" #{:ns :name :arglists}]
+               [(into ["doc" "no-such-thing"] server) 1 "not-found" #{:message}]
+               [(into ["source" "when"] server) 0 "ok" #{:source}]
+               [(into ["where" "map"] server) 0 "ok" #{:file :line}]
+               [(into ["complete" "mapc"] server) 0 "ok" #{:completions}]
+               [(into ["complete" "no-such-thing"] server) 1 "not-found" #{:message}]
+               [(into ["apropos" "mapcat"] server) 0 "ok" #{:vars}]
+               [(into ["macroexpand" "(when x y)"] server) 0 "ok" #{:expansion}]
+               [(into ["macroexpand" "(when"] server) 1 "error" #{:message}]
+               [(into ["pst" "-s" "contract-error"] server) 0 "ok" #{:causes}]
+               [(into ["pst" "-s" "contract"] server) 1 "not-found" #{:message}]
+               [(into ["pst" "-s" "no-such-session"] server) 1 "no-session" #{:message}]
+               [(into ["interrupt" "-s" "contract"] server) 1 "idle" #{:message}]
+               [(into ["sessions"] server) 0 "ok" #{:sessions}]
+               [(into ["sessions" "close" "no-such-session"] server) 1 "no-session" #{:message}]
+               [["ports"] 0 "ok" #{:ports} ports]
+               [["check" good] 0 "ok" #{:problems}]
+               [["check" good bad] 1 "failed" #{:problems}]
+               [["check"] 2 "usage" #{:message}]]]
+    (testing "every command prints one map, with a status that's ok when it exits with 0"
+      (doseq [[args exit status ks dir] cases
+              [format read] [["edn" edn/read-string] ["json" json/read-str]]]
+        (testing (str/join " " (conj args format))
+          (let [{:keys [out] code :status} (apply run-in (or dir *dir*) "" (concat args ["--format" format]))
+                data (read out)]
+            (is (= exit code))
+            (is (map? data))
+            (is (= status (:status data)))
+            (is (= (zero? code) (= "ok" (:status data))))
+            (is (set/subset? ks (set (keys data))))))))
+    (testing "a command line that doesn't parse, in the format it asks for"
+      (is (= {:status 2 :out "{:status \"usage\", :message \"Unknown option: --bogus\"}\n" :err ""}
+             (run-in *dir* "" "eval" "--bogus" "--format" "edn")))
+      (is (= {:status 2 :out "{\"status\":\"usage\",\"message\":\"Unknown command: nosuch\"}\n" :err ""}
+             (run-in *dir* "" "nosuch" "--format=json")))
+      (is (= "" (:out (run-in *dir* "" "eval" "--format" "xml" "1")))))
+    (testing "the ones that change something say ok too"
+      (is (= {:status 0 :out "{:status \"ok\"}\n" :err ""}
+             (run-command "sessions" "close" "contract-error" "--format" "edn"))))
+    (testing "a server that takes too long to answer is a timeout, as an evaluation's is"
+      (with-redefs [features/info (fn [& _] (throw (ex-info "No response to info within 10000ms" {:type ::nrepl/timeout})))]
+        (is (= {:status 124 :out "{:status \"timeout\", :message \"No response to info within 10000ms\"}\n" :err ""}
+               (run-command "doc" "map" "--format" "edn")))
+        (is (= 124 (:status (run-command "where" "map"))))))))
 
 (deftest help-test
   (are [args text] (let [{:keys [status out]} (apply run-in *dir* "" args)]

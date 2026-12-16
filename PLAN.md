@@ -423,6 +423,8 @@ Upstream, alongside 0.4. The 0.1 announcement promised the first three.
 
 1.0
 - A CLI contract we promise to keep stable: the exit codes, the `--format edn` and `json` shapes, and the MCP tools and their schemas.
+  Done (2026-12-16), short of calling it 1.0: `site/content/docs/scripting.md` is the contract, and `contract-test` in `main_test.clj` and the tools' table in `mcp_test.clj` hold the code to it. Getting there took a last round of changes to the shapes. Every command prints one map with a `status`, `ok` exactly when it exits with 0, so the commands that printed a bare list, which could never have grown a key, have it under one, the ones the MCP tools already used: `completions`, `vars`, `refs`, `causes`, `sessions`, `ports`, `problems`. `lookups/run` makes that map, as `:data`, for the commands and the MCP tools both, whose structured content is now the same map. `interrupt` and `sessions close` say `ok`, and a request the server doesn't answer in time exits with 124 like an evaluation's timeout, not 3. What 1.x may still do: add commands, keys and statuses for failures. The text format is no part of it.
+  - Left as it is: `ns` is `nil` in an evaluation's result after an error, and `ex` and `root-ex` are as nREPL has them, `class java.lang.ArithmeticException`. `check --fix -` prints the repaired code on standard output and its map on standard error.
 
 ## JLine spike (2026-10-07, macOS)
 
