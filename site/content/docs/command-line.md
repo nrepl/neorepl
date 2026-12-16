@@ -140,7 +140,8 @@ neorepl test --format json my.app-test/start-test
 ```
 
 In a session in ClojureScript they run the ClojureScript tests, which takes
-cider-nrepl, 0.64 or later on shadow-cljs.
+cider-nrepl, 0.64 or later on shadow-cljs. An error there has its frames
+from the JavaScript stack, like `pst`'s.
 
 {{< cast "tests" >}}
 

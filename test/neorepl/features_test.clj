@@ -440,17 +440,40 @@
 (deftest test-results-test
   (testing "ClojureScript's errors, which come with the stack"
     (is (= [{:type "error" :ns "app.core-test" :var "errs" :expected "(= 1 (throw (ex-info \"boom\" {})))"
-             :actual "#error {:message \"boom\", :data {}}" :error "boom" :line 6 :index 0}]
+             :actual "#error {:message \"boom\", :data {}}" :error "boom" :stack "Error: boom\n    at x.js:1:2" :line 6 :index 0}]
            (#'features/test-results {:app.core-test {:errs [{:type "error" :index 0 :ns "app.core-test" :var "errs"
                                                              :expected "(= 1 (throw (ex-info \"boom\" {})))"
                                                              :actual "#error {:message \"boom\", :data {}}"
                                                              :error {:message "boom" :stack "Error: boom\n    at x.js:1:2"}
                                                              :line 6}]}}))))
   (testing "an error outside an assertion, whose line ClojureScript doesn't know"
-    (is (= [{:type "error" :ns "app.core-test" :var "throws" :error "boom" :index 0}]
+    (is (= [{:type "error" :ns "app.core-test" :var "throws" :error "boom" :stack "Error: boom" :index 0}]
            (#'features/test-results {:app.core-test {:throws [{:type "error" :index 0 :ns "app.core-test" :var "throws"
                                                                :error {:message "boom" :stack "Error: boom"}
                                                                :line "NaN"}]}})))))
+
+(deftest javascript-causes-test
+  (with-client [client {:port *port*}]
+    (let [failure {:type "error" :ns "app.core-test" :var "errs" :error "boom" :index 0}
+          causes (fn [stack]
+                   (:causes (first (#'features/with-causes client nil {} [(assoc failure :stack stack)]))))]
+      (testing "a ClojureScript test's error, with its frames down to cljs.test's"
+        (is (= [{:class "TypeError" :message "boom" :data nil
+                 :stacktrace [{:name "app.core/boom" :file "core.js" :line 11 :var "app.core/boom"}
+                              {:name "(anonymous)" :file "core_test.js" :line 28}]}]
+               (causes (str "TypeError: boom\n"
+                            "    at app$core$boom (/out/app/core.js:11:25)\n"
+                            "    at /out/app/core_test.js:28:25\n"
+                            "    at /out/cljs/test.js:429:14\n"
+                            "    at cljs$test$run_block (/out/cljs/test.js:370:13)\n"
+                            "    at repl:6:21")))))
+      (testing "all of them, for an error in cljs.test itself"
+        (is (= ["cljs.test/run-block" "(anonymous)"]
+               (map :name (:stacktrace (first (causes "Error: boom\n    at cljs$test$run_block (/out/cljs/test.js:370:13)\n    at repl:6:21")))))))
+      (testing "none for a stack without frames, and the stack doesn't stay in the failure"
+        (is (= [(assoc (dissoc failure :index)
+                       :causes [{:class "Error" :message "boom" :data nil :stacktrace []}])]
+               (#'features/with-causes client nil {} [(assoc failure :stack "Error: boom")])))))))
 
 (deftest reload-test
   (with-client [client {:port *port*}]

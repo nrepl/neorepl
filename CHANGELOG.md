@@ -7,6 +7,7 @@
 - [#140](https://github.com/nrepl/neorepl/pull/140): Releases carry `neorepl.jar`, neorepl with all it needs, compiled, for `java -jar` on Java 17 or newer.
 - [#141](https://github.com/nrepl/neorepl/pull/141): neorepl installs with Homebrew, as `brew install nrepl/tap/neorepl`, and is on Clojars as `org.nrepl/neorepl`, for Leiningen projects.
 - [#143](https://github.com/nrepl/neorepl/pull/143): `pst`, `,pst` and `,stacktrace` show a ClojureScript error's frames, from the JavaScript stack, with ClojureScript's names and the source's lines.
+- [#144](https://github.com/nrepl/neorepl/pull/144): `test` and `,test` show the frames of a ClojureScript test's error, down to the test, the way `pst` has them.
 
 ### Bug fixes
 
