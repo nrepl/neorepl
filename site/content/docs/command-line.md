@@ -9,7 +9,8 @@ and agents. The commands print text by default, and edn or JSON with
 `--format`. They exit with 0 when they worked and 1 when they didn't (e.g. an
 evaluation that throws, or a lookup that finds nothing), 2 on usage errors
 and 3 when there's no server to talk to. `neorepl COMMAND --help` has each
-command's options.
+command's options, and [Scripting]({{< relref "scripting" >}}) what each one
+prints in edn and JSON.
 
 ## Evaluating code
 

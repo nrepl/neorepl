@@ -121,6 +121,12 @@ not a failure.
   edn or JSON.
 - Windows: output ends lines with `\r\n` (the tests compare through `lf`),
   and there's no SIGTERM.
+- What the commands exit with, what they print with `--format edn` and
+  `json`, and the MCP tools and their arguments are a contract, the manual's
+  Scripting page: a command prints one map with a `status`, `ok` exactly
+  when it exits with 0. Keys, commands and statuses for failures can be
+  added, and nothing there gets renamed, removed or a new type.
+  `contract-test` and the tools' table in `mcp_test.clj` check it.
 - Every behaviour change gets a test, on both runtimes.
 
 ## Real servers

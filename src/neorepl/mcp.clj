@@ -127,17 +127,8 @@
   ([server {:keys [port]} name arg ctx]
    (with-client server port
      (fn [client]
-       (let [{:keys [found text none]} (lookups/run name client (ctx client) arg)]
-         (if found
-           (result text found)
-           (result none {:status "not-found" :message none})))))))
-
-(defn- wrap
-  "r, a tool's result, with its data under k if it's a list, since the
-  structured content of a result is an object."
-  [r k]
-  (cond-> r
-    (sequential? (:data r)) (update :data #(hash-map k %))))
+       (let [{:keys [found text none data]} (lookups/run name client (ctx client) arg)]
+         (result (if found text none) data))))))
 
 (defn- reload
   "Reloads namespaces, or what changed without them, as neorepl reload does,
@@ -159,7 +150,7 @@
     (result (if (seq problems)
               (str/join "\n" (map render/problem-text problems))
               "Every delimiter balances")
-            {:problems problems})))
+            {:status (if (every? :fixed problems) "ok" "failed") :problems problems})))
 
 (def ^:private port-arg
   {:port {:type "integer" :minimum 1 :maximum 65535
@@ -239,12 +230,12 @@
    (-> (symbol-tool "refs" "List the functions that use a var, or with deps, the ones it uses, each with where it's defined, in the project's code that's loaded. Takes cider-nrepl.")
        (assoc-in [:inputSchema :properties :deps] {:type "boolean" :description "List the functions the var uses instead"})
        (assoc :run (fn [server {:keys [symbol deps] :as args} _]
-                     (wrap (lookup server args (if deps "deps" "refs") symbol) :refs))))
+                     (lookup server args (if deps "deps" "refs") symbol))))
    {:name "apropos"
     :description "Find vars whose names match a regex, with the first line of their docs."
     :inputSchema (schema (merge {:regex {:type "string" :description "A Java regex, matched against the names"}} port-arg)
                          "regex")
-    :run (fn [server {:keys [regex] :as args} _] (wrap (lookup server args "apropos" regex (constantly {})) :vars))}
+    :run (fn [server {:keys [regex] :as args} _] (lookup server args "apropos" regex (constantly {})))}
    {:name "macroexpand"
     :description "Expand the macro a form calls, or every macro in it with all."
     :inputSchema (schema (merge {:form {:type "string" :description "The form, as code"}
@@ -280,8 +271,9 @@
              (fn [client]
                ;; One that's gone, or was never there, has no error.
                (if-let [id (get (sessions/named sessions-file client) session)]
-                 (wrap (lookup server args "pst" nil (constantly {:session id :session-name session})) :causes)
-                 (error (sessions/missing-message sessions-file client session))))))}
+                 (lookup server args "pst" nil (constantly {:session id :session-name session}))
+                 (let [{:keys [message] :as missing} (sessions/missing sessions-file client session)]
+                   (result message missing true))))))}
    {:name "interrupt"
     :description "Interrupt what's running in a session, like an evaluation that's been left behind."
     :inputSchema (schema (merge session-arg port-arg))
@@ -289,7 +281,7 @@
            (with-client server port
              (fn [client]
                (let [{:keys [status message] :as r} (sessions/interrupt-result sessions-file client session)]
-                 (result (or message "Interrupted") r (= "error" status))))))}
+                 (result (or message "Interrupted") r (contains? #{"error" "no-session"} status))))))}
    {:name "check"
     :description "Check Clojure files for unbalanced parens, brackets, braces and strings, without a server. Run it after editing a file and before loading it. With fix, it repairs them from the indentation, as parinfer would, and writes the files back, leaving alone the ones it can't tell how to repair."
     :inputSchema (schema {:files {:type "array" :items {:type "string"} :description "The files' paths"}
@@ -307,7 +299,7 @@
                        (str/join "\n" (for [{:keys [file port live]} ports]
                                         (str file " " port (when-not live " (not answering)"))))
                        "No port files")
-                     {:ports ports})))}])
+                     {:status (if (some :live ports) "ok" "no-server") :ports ports})))}])
 
 (def ^:private tools-by-name
   (into {} (map (juxt :name identity)) tools))

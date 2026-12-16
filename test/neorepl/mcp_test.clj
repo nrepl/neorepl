@@ -87,7 +87,26 @@
                  "pst" "interrupt" "check" "ports"]
                 (map :name tools)))
          (is (every? (comp #{"object"} :type :inputSchema) tools))
-         (is (= ["code"] (:required (:inputSchema (first tools)))))))
+         (is (= ["code"] (:required (:inputSchema (first tools)))))
+         (testing "with the arguments each takes, their types and the ones it needs"
+           (is (= {"eval" [{:code "string" :ns "string" :port "integer" :reload "boolean" :session "string" :timeout "number"} ["code"]]
+                   "load" [{:file "string" :port "integer" :session "string" :timeout "number"} ["file"]]
+                   "doc" [{:ns "string" :port "integer" :session "string" :symbol "string"} ["symbol"]]
+                   "source" [{:ns "string" :port "integer" :session "string" :symbol "string"} ["symbol"]]
+                   "where" [{:ns "string" :port "integer" :session "string" :symbol "string"} ["symbol"]]
+                   "refs" [{:deps "boolean" :ns "string" :port "integer" :session "string" :symbol "string"} ["symbol"]]
+                   "apropos" [{:port "integer" :regex "string"} ["regex"]]
+                   "macroexpand" [{:all "boolean" :form "string" :ns "string" :port "integer" :session "string"} ["form"]]
+                   "reload" [{:all "boolean" :namespaces "array" :port "integer" :timeout "number"} nil]
+                   "test" [{:names "array" :port "integer" :session "string" :timeout "number"} nil]
+                   "retest" [{:port "integer" :session "string" :timeout "number"} nil]
+                   "pst" [{:port "integer" :session "string"} nil]
+                   "interrupt" [{:port "integer" :session "string"} nil]
+                   "check" [{:files "array" :fix "boolean"} ["files"]]
+                   "ports" [{} nil]}
+                  (into {} (for [{:keys [name inputSchema]} tools]
+                             [name [(into {} (for [[k v] (:properties inputSchema)] [k (:type v)]))
+                                    (:required inputSchema)]])))))))
      (testing "what it can't do"
        (send {:id 5 :method "resources/list"})
        (is (= -32601 (get-in (receive) [:error :code])))
@@ -239,7 +258,7 @@
        (send (tool-call 3 "reload" {:all true}))
        (let [response (receive)]
          (is (= "Reloaded 3 namespaces" (text response)))
-         (is (= {:count 3} (get-in response [:result :structuredContent]))))))))
+         (is (= {:status "ok" :count 3} (get-in response [:result :structuredContent]))))))))
 
 (deftest ports-test
   (call-with-mcp

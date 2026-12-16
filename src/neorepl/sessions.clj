@@ -138,11 +138,11 @@
 
 (defn interrupt-result
   "How interrupting what runs in the session called name went, as a map with
-  the :status (interrupted, idle, no-session or error) and, unless it
-  worked, a :message."
+  the :status (ok, idle, no-session or error) and, unless it worked, a
+  :message."
   [file client name]
   (case (interrupt file client name)
-    :interrupted {:status "interrupted"}
+    :interrupted {:status "ok"}
     :idle {:status "idle" :message (str "Nothing is running in session " name)}
     :unknown-session (missing file client name)
     {:status "error" :message "The server couldn't interrupt the evaluation"}))

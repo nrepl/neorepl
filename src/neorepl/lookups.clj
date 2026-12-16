@@ -26,7 +26,8 @@
   fitted to as many columns as the context's :columns function says, the
   terminal's, when :width? says it takes them and there's a terminal, and
   :none says what finding nothing means.
-  :failed? says whether what it found means it failed after all."
+  :failed? says whether what it found means it failed after all. One that
+  finds a list has the :key the list goes under in the data, see run."
   [{:name "doc" :arg "SYM" :help "Show the documentation of SYM"
     :find (fn [client ctx sym] (features/info client sym ctx))
     :text render/doc-text
@@ -38,7 +39,7 @@
     :text :source
     :code? true
     :none (fn [{:keys [ns]} sym] (str "No source for " sym " in " ns))}
-   {:name "apropos" :arg "REGEX" :help "List the vars whose names match REGEX"
+   {:name "apropos" :key :vars :arg "REGEX" :help "List the vars whose names match REGEX"
     :find (fn [client ctx regex] (not-empty (features/apropos client regex (select-keys ctx [:tooling?]))))
     :text render/apropos-text
     :width? true
@@ -58,11 +59,11 @@
                 (select-keys info [:file :line :column]))))
     :text render/location-text
     :none (fn [{:keys [ns]} sym] (str "Nowhere to find " sym " in " ns))}
-   {:name "refs" :arg "SYM" :help "List the functions that use SYM"
+   {:name "refs" :key :refs :arg "SYM" :help "List the functions that use SYM"
     :find (fn [client ctx sym] (not-empty (features/references client sym ctx false)))
     :text render/references-text
     :none (fn [_ sym] (str "Nothing loaded from the project uses " sym))}
-   {:name "deps" :arg "SYM" :help "List the functions SYM uses"
+   {:name "deps" :key :refs :arg "SYM" :help "List the functions SYM uses"
     :find (fn [client ctx sym] (not-empty (features/references client sym ctx true)))
     :text render/references-text
     :none (fn [_ sym] (str sym " uses no functions"))}
@@ -105,7 +106,7 @@
    {:name "profile-clear" :help "Forget what profiling measured so far"
     :find (fn [client _ _] (features/clear-profile client))
     :text render/profiling-text}
-   {:name "pst" :help "Show the stack trace of the last error"
+   {:name "pst" :key :causes :help "Show the stack trace of the last error"
     :find (fn [client {:keys [session]} _] (features/last-error client session))
     :text render/error-text
     :none (fn [{:keys [session-name]} _]
@@ -127,10 +128,17 @@
 (defn run
   "Does the lookup called name: {:found what-it-found :text as-text}, with
   :failed? true when what it found means it failed, or {:none
-  what-that-means} when it finds nothing."
+  what-that-means} when it finds nothing. Either way there's the :data
+  --format edn and json print, and the MCP tools return: a map with what it
+  found, a list under the lookup's :key, and the :status, ok, failed, or
+  not-found with the :message."
   [name client ctx arg]
-  (let [{:keys [find text none failed? width?]} (lookup name)]
+  (let [{:keys [find text none failed? width? key]} (lookup name)]
     (if-let [found (find client ctx arg)]
-      (cond-> {:found found :text (if width? (text found (some-> (:columns ctx) (apply []))) (text found))}
-        (and failed? (failed? found)) (assoc :failed? true))
-      {:none (none ctx arg)})))
+      (let [failed? (boolean (and failed? (failed? found)))]
+        (cond-> {:found found
+                 :text (if width? (text found (some-> (:columns ctx) (apply []))) (text found))
+                 :data (into {:status (if failed? "failed" "ok")} (if key {key found} found))}
+          failed? (assoc :failed? true)))
+      (let [message (none ctx arg)]
+        {:none message :data {:status "not-found" :message message}}))))

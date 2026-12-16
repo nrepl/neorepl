@@ -290,12 +290,14 @@ when it times out.")
     "json" (println (json/write-str data))))
 
 (defn- print-rows
-  "Prints items in format: as edn or json, or as text, with each item's
-  (row item), a vector of strings, in columns."
-  [format row items]
-  (if (= "text" format)
-    (run! println (cli/columns (map row items)))
-    (emit format items)))
+  "Prints items in format: as text, with each item's (row item), a vector
+  of strings, in columns, or as edn or json, a map with them under k and
+  the status, ok unless it says."
+  ([format row k items] (print-rows format row k items "ok"))
+  ([format row k items status]
+   (if (= "text" format)
+     (run! println (cli/columns (map row items)))
+     (emit format {:status status k (vec items)}))))
 
 (defn- report
   "Prints result, a map with a :status and maybe a :message, in format. Text
@@ -521,7 +523,7 @@ interrupt, 2 on usage errors and 3 when there's no server to talk to."
     (fn [client]
       (let [{:keys [status] :as result} (sessions/interrupt-result sessions-file client session)]
         (report format result)
-        (if (= "interrupted" status) 0 1)))))
+        (if (= "ok" status) 0 1)))))
 
 (def ^:private sessions-options
   (concat connection-options common-options))
@@ -554,12 +556,12 @@ errors and 3 when there's no server to talk to."
                 missing (sessions/missing sessions-file client name)
                 {:keys [status] :as result}
                 (if (sessions/close! sessions-file client name)
-                  {:status "closed"}
+                  {:status "ok"}
                   missing)]
             (report format result)
-            (if (= "closed" status) 0 1))
-          (do (print-rows format (juxt :name :id) (for [[name id] (sessions/named sessions-file client)]
-                                                     {:name name :id id}))
+            (if (= "ok" status) 0 1))
+          (do (print-rows format (juxt :name :id) :sessions (for [[name id] (sessions/named sessions-file client)]
+                                                               {:name name :id id}))
               0))))))
 
 (def ^:private ports-options common-options)
@@ -579,7 +581,8 @@ does."
 
 (defn- ports-command [{:keys [format]} args {:keys [dir]}]
   (reject-args args)
-  (let [ports (discovery/probe dir)]
+  (let [ports (discovery/probe dir)
+        live? (some :live ports)]
     (print-rows format
                 (fn [{:keys [file port live versions]}]
                   [file
@@ -587,8 +590,10 @@ does."
                    (if live
                      (str/join ", " (for [[k v] versions] (str (name k) " " v)))
                      "not answering")])
-                ports)
-    (if (some :live ports) 0 3)))
+                :ports
+                ports
+                (if live? "ok" "no-server"))
+    (if live? 0 3)))
 
 (def ^:private check-options
   (cons {:long "--fix" :doc "Repair the delimiters from the indentation, writing the files back"}
@@ -640,10 +645,11 @@ something doesn't or a file can't be read and 2 on usage errors."
                                (conj problems problem))
                              []
                              ;; Lexed in parallel, reported in order.
-                             (remove nil? (pmap #(check-file % fix stdout) args)))]
+                             (remove nil? (pmap #(check-file % fix stdout) args)))
+            ok? (every? :fixed problems)]
         (when-not (= "text" format)
-          (emit format problems))
-        (if (every? :fixed problems) 0 1)))))
+          (emit format {:status (if ok? "ok" "failed") :problems problems}))
+        (if ok? 0 1)))))
 
 (def ^:private ns-option
   {:long "--ns" :arg "NS" :parse not-empty
@@ -694,13 +700,13 @@ when there's no server to talk to."
   in format. Returns the exit status: 0, or 1 when it found nothing or what
   it found says it failed."
   [format name client ctx arg]
-  (let [{:keys [found text none failed?]} (lookups/run name client ctx arg)]
+  (let [{:keys [found text data failed?]} (lookups/run name client ctx arg)]
     (if found
       (do (if (= "text" format)
             (println text)
-            (emit format found))
+            (emit format data))
           (if failed? 1 0))
-      (do (report format {:status "not-found" :message none})
+      (do (report format data)
           1))))
 
 (defn- lookup-command
@@ -752,7 +758,7 @@ errors and 3 when there's no server to talk to."
           (cond
             (nil? completions) (throw (ex-info "The server can't complete names, which takes cider-nrepl or nREPL 0.8"
                                                {:type ::features/failed}))
-            (seq completions) (do (print-rows format (juxt :candidate (comp str :type)) completions)
+            (seq completions) (do (print-rows format (juxt :candidate (comp str :type)) :completions completions)
                                   0)
             :else (do (report format {:status "not-found" :message (str "No completions for " prefix)})
                       1)))))))
@@ -928,7 +934,7 @@ server to talk to."
    "Profiles the functions SYM, or every function in a namespace SYM, timing
 each call. Without SYM it shows what's been measured: how many calls each
 function had and how long they took, from the shortest to the longest. In
-edn and JSON that's a list of maps, one for each function, with its :name,
+edn and JSON that's the :summary, a map for each function, with its :name,
 :n calls and the times as the server writes them, like \"4 us\". It takes
 cider-nrepl on the server."
    profile-options
@@ -1124,7 +1130,7 @@ babashka on the server."
               0)
             (catch clojure.lang.ExceptionInfo e
               (if (= ::nrepl/timeout (:type (ex-data e)))
-                (do (warn (ex-message e)) 124)
+                (do (report format {:status "timeout" :message (ex-message e)}) 124)
                 (throw e)))))))))
 
 (def ^:private repl-options
@@ -1246,7 +1252,7 @@ with one, and 2 on usage errors."
         (let [url (str "nrepl://" host ":" port)]
           (if (= "text" format)
             (println url)
-            (emit format {:url url :host host :port port :pid (.pid process)
+            (emit format {:status "ok" :url url :host host :port port :pid (.pid process)
                           :dir project-dir :tool (:tool project)}))
           (flush)
           (let [status (.waitFor process)]
@@ -1359,6 +1365,16 @@ version."))
     (:help options) (do (println help) 0)
     :else (main options args ctx)))
 
+(defn- asked-format
+  "The format args ask for, when they can't be parsed, so that what's wrong
+  with them comes out in it too."
+  [args]
+  (or (some (fn [[option value]]
+              (when (= "--format" option)
+                (#{"edn" "json"} value)))
+            (partition 2 1 args))
+      (some #(#{"edn" "json"} (second (re-matches #"--format=(.*)" %))) args)))
+
 (defn run
   "Runs the neorepl command line args and returns the exit status. ctx has
   the :dir to look for port files in, the :sessions-file, the REPL's
@@ -1383,18 +1399,24 @@ version."))
         :else (throw (usage-error (str "Unknown command: " command))))
       (catch clojure.lang.ExceptionInfo e
         (let [;; The format failures come out in too, where scripts look for them.
-              format (get-in parsed [:options :format] "text")
+              format (or (get-in parsed [:options :format])
+                         ;; Not for the commands that take none, as the REPL.
+                         (when (or (nil? spec) (some #(= "--format" (:long %)) (:options spec)))
+                           (asked-format args))
+                         "text")
               fail #(do (report format {:status %1 :message %3}) %2)
               message (ex-message e)
               type (:type (ex-data e))]
           (case type
             ::usage (fail "usage" 2 (cond-> message
                                       (= "text" format) (str "\nRun neorepl " (when spec (str command " ")) "--help for usage.")))
-            (::nrepl/no-server ::nrepl/disconnected ::nrepl/timeout) (fail (name type) 3 message)
+            (::nrepl/no-server ::nrepl/disconnected) (fail (name type) 3 message)
+            ::nrepl/timeout (fail "timeout" 124 message)
             (::features/failed ::jack-in/failed ::jack-in/no-project ::server-running) (fail "error" 1 message)
             ;; Nothing failed: neorepl's exiting, on Ctrl-C, and stopped it.
             ::jack-in/stopped 130
-            (throw e)))))))
+            ;; Whatever else neorepl says went wrong.
+            (fail "error" 1 message)))))))
 
 (defn -main [& args]
   (let [status (run args {:dir (System/getProperty "user.dir")
