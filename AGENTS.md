@@ -140,8 +140,9 @@ Basilisp's servers, which jack-in doesn't start, with nbb from npm and
 Basilisp in a venv. `servers.clj` starts them. They need the Clojure CLI, Leiningen, Node
 and npm, and Python 3. A feature that depends on what a server answers gets
 a test there as well as against the fakes. CI also runs
-`real_servers_test.clj` on Windows, where jack-in starts the build tools
-another way.
+`real_servers_test.clj` and `cljs_servers_test.clj` on Windows, where
+jack-in starts the build tools another way, and the first once more with
+the Clojure CLI as its PowerShell module.
 
 Before a release, run [proof](https://github.com/nrepl/proof) against
 neorepl: `proof proxy` between neorepl and a server, and the `proof serve`

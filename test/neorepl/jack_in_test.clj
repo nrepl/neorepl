@@ -109,6 +109,28 @@
     (testing "one that isn't on the PATH stays as it is, for the error that follows"
       (is (= ["bb" "nrepl-server" "127.0.0.1:0"] (windows-command (jack-in/command "bb" {}) nil))))))
 
+(deftest powershell-command-test
+  (let [[program & options] (#'jack-in/powershell-command "powershell" (jack-in/command "clojure" {:aliases ["dev" "test"] :port 7888}))
+        script (String. (.decode (java.util.Base64/getDecoder) ^String (last options)) "UTF-16LE")]
+    (is (= "powershell" program))
+    (is (= "-EncodedCommand" (last (butlast options))))
+    (testing "the arguments as strings, which PowerShell leaves whole"
+      (is (str/includes? script "; $PSNativeCommandArgumentPassing = 'Legacy'; clojure '-J-Djdk.attach.allowAttachSelf' '-Sdeps' '{:deps "))
+      (is (str/ends-with? script " '--port' '7888'")))
+    (testing "the aliases after a bare -M:, which the module only knows as an option"
+      (is (str/includes? script " -M: 'dev:test:neorepl/jack-in' ")))
+    (testing "quotes with a backslash, for the java the module runs"
+      (is (str/includes? script (str "{:mvn/version \\\"" (:nrepl jack-in/versions) "\\\"}"))))
+    (testing "with the user's modules, for the PowerShell Windows comes with, and not for PowerShell 7"
+      (is (str/starts-with? script "$env:PSModulePath = [Environment]::GetFolderPath('MyDocuments') + '\\WindowsPowerShell\\Modules;' + $env:PSModulePath; "))
+      (is (nil? (#'jack-in/powershell-modules "C:\\Program Files\\PowerShell\\7\\pwsh.EXE")))
+      (is (some? (#'jack-in/powershell-modules "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.EXE"))))
+    (testing "a single quote doubled, as PowerShell's strings take it"
+      (is (str/includes? (String. (.decode (java.util.Base64/getDecoder)
+                                           ^String (last (#'jack-in/powershell-command "powershell" ["clojure" "-e" "(prn 'a)"])))
+                                  "UTF-16LE")
+                         "'(prn ''a)'")))))
+
 (deftest other-cider-nrepl-test
   (let [added (:cider-nrepl jack-in/versions)]
     (testing "a server running another cider-nrepl than jack-in adds gets a word"

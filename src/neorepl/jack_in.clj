@@ -9,6 +9,7 @@
             [neorepl.shutdown :as shutdown])
   (:import (java.io BufferedReader File IOException)
            (java.net InetSocketAddress Socket)
+           (java.util Base64)
            (java.util.regex Pattern)))
 
 (def versions
@@ -189,6 +190,50 @@
       file (cons (str file) arguments)
       :else (cons (first command) arguments))))
 
+(defn- powershell-modules
+  "PowerShell that puts the user's modules back on shell's path when it's
+  the PowerShell Windows comes with: started from something PowerShell 7
+  started, neorepl here, it gets that one's path, without them."
+  [shell]
+  (when (re-find #"(?i)powershell(\.exe)?$" shell)
+    "$env:PSModulePath = [Environment]::GetFolderPath('MyDocuments') + '\\WindowsPowerShell\\Modules;' + $env:PSModulePath; "))
+
+(defn- powershell-command
+  "command, the Clojure CLI's, as the PowerShell that runs it where the CLI
+  is the module that was its Windows port, and clojure a function. The
+  function goes by what PowerShell makes of its arguments: -M:alias comes
+  apart into -M: and the alias only as an option, not as a string, while
+  -J-Dsome.property would come apart at its dot unless it's a string. So
+  the aliases and everything else are strings, in single quotes, after a
+  bare -M:. The quotes inside get a backslash, as in windows-command, for
+  the java the function passes them to. The script goes encoded, which
+  spares it a round of quoting. shell is the PowerShell to run."
+  [shell command]
+  (let [quoted #(str "'" (str/replace % "'" "''") "'")
+        script (str (powershell-modules shell) "$PSNativeCommandArgumentPassing = 'Legacy'; clojure "
+                    (str/join " " (for [argument (rest command)]
+                                    (if-let [[_ option aliases] (re-matches #"(-[MAXT]:)(.+)" argument)]
+                                      (str option " " (quoted aliases))
+                                      (quoted (str/replace argument "\"" "\\\""))))))]
+    [shell "-NoLogo" "-NonInteractive" "-EncodedCommand"
+     (.encodeToString (Base64/getEncoder) (.getBytes script "UTF-16LE"))]))
+
+(defn- powershell-clojure?
+  "Whether shell, a PowerShell, has a clojure to run, as with the CLI's
+  module."
+  [shell]
+  (try
+    (let [process (-> (ProcessBuilder. ^java.util.List
+                                       [shell "-NoLogo" "-NonInteractive" "-Command"
+                                        (str (powershell-modules shell)
+                                             "if (Get-Command clojure -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }")])
+                      (.redirectErrorStream true)
+                      .start)]
+      (.close (.getOutputStream process))
+      (slurp (.getInputStream process))
+      (zero? (.waitFor process)))
+    (catch IOException _ false)))
+
 (def ^:private detached
   "A Node script running the command in its arguments in a session of its
   own, where the terminal's signals don't reach it. It ignores SIGINT
@@ -210,10 +255,19 @@ for (const signal of ['SIGHUP', 'SIGTERM', 'SIGQUIT'])
   starts with, so the JVM that npx starts needs a session of its own. On
   Windows there's nothing to keep away: its Ctrl-C only goes to the
   programs on a console that processes it, which JLine has it not do, and
-  without a terminal Ctrl-C is neorepl ending, and the server with it."
+  without a terminal Ctrl-C is neorepl ending, and the server with it. A
+  Clojure CLI that isn't a program there can still be PowerShell's."
   [command]
   (cond
-    windows? (windows-command command (path-file (first command)))
+    windows? (let [file (path-file (first command))
+                   ;; Each PowerShell has its own modules: version 7, pwsh,
+                   ;; and the one Windows comes with.
+                   shell (when (and (nil? file) (= "clojure" (first command)))
+                           (some #(when (powershell-clojure? %) %)
+                                 (keep #(some-> (path-file %) str) ["pwsh" "powershell"])))]
+               (if shell
+                 (powershell-command shell command)
+                 (windows-command command file)))
     (= "npx" (first command)) (concat ["node" "-e" detached "--"] command)
     :else (concat ["sh" "-c" "trap '' INT; exec \"$@\"" "sh"] command)))
 
