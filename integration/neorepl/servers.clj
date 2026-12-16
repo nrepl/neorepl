@@ -60,9 +60,12 @@
    (str "test/demo/core_test." ext) core-test})
 
 (defn- sh!
-  "Runs command in dir, throwing with what it printed unless it works."
+  "Runs command in dir, throwing with what it printed unless it works.
+  Through cmd on Windows, where npm is a batch file."
   [dir & command]
-  (let [{:keys [exit out err]} (apply shell/sh (concat command [:dir (str dir)]))]
+  (let [{:keys [exit out err]} (apply shell/sh (concat (when (test-server/windows?) ["cmd" "/c"])
+                                                       command
+                                                       [:dir (str dir)]))]
     (when-not (zero? exit)
       (throw (ex-info (str (str/join " " command) " failed in " dir ":\n" out err) {})))))
 

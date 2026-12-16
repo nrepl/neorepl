@@ -150,8 +150,10 @@
        ;; At the test's line, ClojureScript knowing none for an error
        ;; outside an assertion.
        (is (str/includes? out (str "ERROR in demo.core-test/error-test (" file ":12)\n")))
+       ;; Node names ex-info's arities after cljs.core.IFn/-invoke in some
+       ;; versions.
        (testing "with the frames of the error, down to the test's"
-         (is (re-find #"   error: boom\n(?: +at cljs\.core/.*\n)+ +at demo\.core/boom \(core\.cljc:(?:9|10)\)\n +at \S+ \(core_test\.cljc:13\)\n\n" out)))
+         (is (re-find #"   error: boom\n(?: +at cljs\.core[./].*\n)+ +at demo\.core/boom \(core\.cljc:(?:9|10)\)\n +at \S+ \(core_test\.cljc:13\)\n\n" out)))
        (is (str/includes? out "printed by failing-test\n"))
        (is (str/ends-with? out "Ran 3 tests containing 3 assertions.\n1 failure, 1 error.\n")))
      (testing "rerunning what didn't pass"
