@@ -123,7 +123,7 @@ jobs:
             ~/.deps.clj
           key: integration-${{ runner.os }}-${{ hashFiles('deps.edn', 'src/neorepl/jack_in.clj') }}
           restore-keys: integration-${{ runner.os }}-
-      - run: bb ${{ matrix.task }} neorepl.real-servers-test
+      - run: bb ${{ matrix.task }} neorepl.real-servers-test neorepl.cljs-servers-test
 
   # The jar for Clojars and the uberjar the releases carry: that they build,
   # and that the uberjar runs on the oldest Java there is support for.

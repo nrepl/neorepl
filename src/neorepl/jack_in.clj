@@ -153,11 +153,15 @@
   (str/starts-with? (System/getProperty "os.name") "Windows"))
 
 (defn- path-file
-  "The file program is on the PATH, with one of the extensions Windows runs
-  programs by there, or nil."
+  "The file program is on the PATH, or nil. On Windows it's one with an
+  extension Windows runs programs by: next to npx.cmd there's an npx, a
+  shell script, which is no program there."
   [program]
   (let [extensions (if windows?
-                     (cons "" (str/split (or (System/getenv "PATHEXT") ".COM;.EXE;.BAT;.CMD") #";"))
+                     (let [runnable (str/split (or (System/getenv "PATHEXT") ".COM;.EXE;.BAT;.CMD") #";")]
+                       (if (some #(str/ends-with? (str/lower-case program) (str/lower-case %)) runnable)
+                         [""]
+                         runnable))
                      [""])]
     (first (for [dir (str/split (or (System/getenv "PATH") "") (re-pattern (Pattern/quote File/pathSeparator)))
                  extension extensions
