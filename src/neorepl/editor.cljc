@@ -146,7 +146,7 @@
 (defn- semantic-marks
   "The marks for styled that show what the symbols of the lexed code name,
   for the features in wanted, a set: kinds is what the names mean where
-  the code's read, as features/symbol-kinds has it, and what's up with one,
+  the code's read, as symbols/symbol-kinds has it, and what's up with one,
   like its being traced, shows rather than its kind. The names the code
   binds itself, as lexer/locals finds them, are locals, whatever else
   they'd name, and the ones specials has stay special. What's after an
@@ -707,7 +707,7 @@
                    line (lexer/incomplete? by default)
     :complete      (complete prefix text cursor) for the completions of
                    prefix, the word before the cursor in text, as
-                   features/complete has them
+                   symbols/complete has them
     :eldoc         (eldoc text cursor refresh) for what to show under
                    the input while typing, like the arglists of the
                    function being called, as render/eldoc-line's pieces,

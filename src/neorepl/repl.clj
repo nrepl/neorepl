@@ -7,12 +7,21 @@
             [neorepl.debugger :as debugger]
             [neorepl.editor :as editor]
             [neorepl.evaluation :as evaluation]
-            [neorepl.features :as features]
             [neorepl.hints :as hints]
             [neorepl.inspector :as inspector]
-            [neorepl.lookups :as lookups]
             [neorepl.lexer :as lexer]
+            [neorepl.lookups :as lookups]
             [neorepl.nrepl :as nrepl]
+            [neorepl.nrepl.debug :as debug]
+            [neorepl.nrepl.errors :as errors]
+            [neorepl.nrepl.inspect :as inspect]
+            [neorepl.nrepl.namespaces :as namespaces]
+            [neorepl.nrepl.ops :as ops]
+            [neorepl.nrepl.reload :as reload]
+            [neorepl.nrepl.specs :as specs]
+            [neorepl.nrepl.symbols :as symbols]
+            [neorepl.nrepl.tests :as tests]
+            [neorepl.nrepl.trace :as trace]
             [neorepl.ns-browser :as ns-browser]
             [neorepl.render :as render]
             [neorepl.sessions :as sessions]
@@ -317,7 +326,7 @@
         (.delete file)))))
 
 (defn- open-frame
-  "Opens the source of frame, from features/last-error, at its line, as open
+  "Opens the source of frame, from errors/last-error, at its line, as open
   does: its :path, or the file its :var is in. Returns nil, or a message
   saying why it couldn't."
   [{:keys [client] :as state} {:keys [path var line] :as frame}]
@@ -335,8 +344,8 @@
   (try
     (let [height (height)]
       (inspector/browse browse client session ns
-                        (:lines (features/inspect-error client session index ex-data?
-                                                        (inspector/start-page-size height)))
+                        (:lines (inspect/inspect-error client session index ex-data?
+                                                       (inspector/start-page-size height)))
                         height)
       nil)
     (catch clojure.lang.ExceptionInfo e
@@ -368,16 +377,16 @@
       (let [{:keys [found text none]} (lookups/run "pst" client state nil)]
         (cond
           none (out none)
-          browse (browse-errors [{:causes found}] (features/inspects-errors? client))
+          browse (browse-errors [{:causes found}] (inspect/inspects-errors? client))
           :else (out text))))))
 
 (defn- run-tests
-  "Runs the tests names names, as features/run-tests takes them, the way the
+  "Runs the tests names names, as tests/run-tests takes them, the way the
   REPL :evaluates code, keeping the errors with a stack trace as the
   :test-errors, for ,stacktrace. Returns what to print, as command-output
   does."
   [{:keys [client session evaluate test-errors]} names]
-  (if-let [report (:report (evaluate #(features/run-tests client session names %)))]
+  (if-let [report (:report (evaluate #(tests/run-tests client session names %)))]
     (do (reset! test-errors (not-empty (filterv :causes (:failures report))))
         (out (render/test-report-text report)))
     {}))
@@ -412,7 +421,7 @@
   (some->> (seq xs) (apply min-key #(Math/abs (long (- (f %) n))))))
 
 (defn- located
-  "The form of forms, those features/file-forms finds in the file of place,
+  "The form of forms, those debug/file-forms finds in the file of place,
   one ,break-at has stop, that place is in: the one with the same :key,
   nearest the line it was at, or nil when the file has none."
   [{:keys [key line]} forms]
@@ -437,9 +446,9 @@
 
 (defn- current
   "place, one ,break-at has stop, as its file has it now, the forms
-  forms-of, features/file-forms or one that remembers them, finds in it:
+  forms-of, debug/file-forms or one that remembers them, finds in it:
   with its :form, and its :line and :lines where they are, or nil when the
-  file doesn't have the form anymore. Throws what features/file-forms
+  file doesn't have the form anymore. Throws what debug/file-forms
   throws."
   [{:keys [file lines] :as place} forms-of]
   (when-let [form (located place (forms-of file))]
@@ -448,10 +457,10 @@
 (defn- place-lines
   "A function from a var's name to the lines places, those ,break-at has
   stop, have in its definition, where they are in its file now, counting
-  from the definition's first, as features/instrument takes them, reading
+  from the definition's first, as debug/instrument takes them, reading
   each file once."
   [places]
-  (let [forms-of (memoize features/file-forms)]
+  (let [forms-of (memoize debug/file-forms)]
     (memoize (fn [name]
                (set (mapcat #(keys (:lines (try
                                              (current % forms-of)
@@ -466,13 +475,13 @@
 
 (defn- instrument-text
   "Has the debugger stop at each step of the function sym names, or stop
-  that, unless on?, as features/instrument does, keeping the lines of it
+  that, unless on?, as debug/instrument does, keeping the lines of it
   the :places ,break-at has stop, calling done with its name once it has,
   and says so, or why not."
   [{:keys [client places] :as state} sym on? done]
   (try
     (let [lines (place-lines @places)
-          name (features/instrument client sym state (when on? "#dbg") {:lines lines})]
+          name (debug/instrument client sym state (when on? "#dbg") {:lines lines})]
       (done name)
       (if on? (str name " stops at each step now") (unstepped-text name (lines name))))
     (catch clojure.lang.ExceptionInfo e
@@ -509,19 +518,19 @@
 
 (defn- stepped?
   "Whether the debugger stops at each step of the var form defines, as
-  features/file-forms has it."
+  debug/file-forms has it."
   [client {:keys [define]}]
-  (and define (some #{define} (features/instrumented client {}))))
+  (and define (some #{define} (debug/instrumented client {}))))
 
 (defn- found-at
-  "The first of the forms of file, as features/file-forms has them, that
+  "The first of the forms of file, as debug/file-forms has them, that
   takes line n and that good? takes, as a map of the :form, its :place in
   the :places atom, as place-of has it, the :line, counting from the
   form's first, the :lines its place has, where they are now, as moved has
   them, and the :ns to evaluate it in, or an empty map when there's none."
   [{:keys [places] :as state} file n good?]
   (let [path (.getCanonicalPath (io/file file))
-        forms (features/file-forms file)]
+        forms (debug/file-forms file)]
     (or (some (fn [form]
                 (when (<= (:line form) n (:end form))
                   (let [place (place-of @places file path form forms)
@@ -539,7 +548,7 @@
 
 (defn- break-at
   "Has the debugger stop at each step of what starts at the line of the
-  file arg, FILE LINE, says, as features/instrument-form does, keeping the
+  file arg, FILE LINE, says, as debug/instrument-form does, keeping the
   other lines of its top-level form the :places atom has stop, and the
   stopping at each step of all of it, when it did, and keeping the line in
   :places, or for a definition's first line, the var in :mine, as break
@@ -552,9 +561,9 @@
         (out (str "Nothing starts at line " n " of " file))
         (let [lines (assoc lines line (line-text form line))
               ;; What it defines, as what it evaluates to says.
-              form (assoc form :define (features/instrument-form client file form
-                                                                 (cond-> (set (keys lines)) (stepped? client form) (conj 1))
-                                                                 {:ns ns} {}))
+              form (assoc form :define (debug/instrument-form client file form
+                                                              (cond-> (set (keys lines)) (stepped? client form) (conj 1))
+                                                              {:ns ns} {}))
               whole? (and (= 1 line) (stepped? client form))]
           (debugger)
           (keep-place! places place form ns (cond-> lines whole? (dissoc 1)))
@@ -578,9 +587,9 @@
           whole? (and (= 1 line) stepped)
           left (dissoc lines line)]
       (if (or whole? (contains? lines line))
-        (let [form (assoc form :define (features/instrument-form client file form
-                                                                 (cond-> (set (keys left)) (and stepped (not whole?)) (conj 1))
-                                                                 {:ns ns} {}))]
+        (let [form (assoc form :define (debug/instrument-form client file form
+                                                              (cond-> (set (keys left)) (and stepped (not whole?)) (conj 1))
+                                                              {:ns ns} {}))]
           (keep-place! places place form ns left)
           (when whole?
             (swap! mine disj (:define form)))
@@ -605,7 +614,7 @@
   [client {:keys [file ns] :as place} forms-of opts]
   (try
     (if-let [{:keys [form] :as now} (current place forms-of)]
-      (do (features/instrument-form client file form #{} {:ns ns} opts)
+      (do (debug/instrument-form client file form #{} {:ns ns} opts)
           [(map #(str % " runs without stopping again") (place-texts now))])
       [(map #(str % " isn't in the file anymore, so what it was in still stops there") (place-texts place))])
     (catch clojure.lang.ExceptionInfo e
@@ -618,8 +627,8 @@
   lines of files, as break-at has them, where they are in the files now,
   with their text. Returns what to print, as command-output does."
   [{:keys [client places]}]
-  (let [forms-of (memoize features/file-forms)]
-    (out (or (some->> (concat (features/instrumented client {})
+  (let [forms-of (memoize debug/file-forms)]
+    (out (or (some->> (concat (debug/instrumented client {})
                               (mapcat #(place-texts (or (try
                                                           (current % forms-of)
                                                           (catch clojure.lang.ExceptionInfo _ nil))
@@ -640,8 +649,8 @@
     (out (instrument-text state sym false #(swap! mine disj %)))
     (let [left (first (reset-vals! places []))
           vars (mapv #(instrument-text state % false (fn [name] (swap! mine disj name)))
-                     (features/instrumented client {}))
-          forms-of (memoize features/file-forms)
+                     (debug/instrumented client {}))
+          forms-of (memoize debug/file-forms)
           results (mapv #(unplace client % forms-of {}) left)]
       (swap! places into (keep second results))
       (out (or (some->> (concat vars (mapcat first results)) seq (str/join "\n"))
@@ -649,7 +658,7 @@
 
 (defn- throwing-vars
   "The vars of the project's functions in files in the stack trace of the
-  error whose causes features/last-error found, innermost first."
+  error whose causes errors/last-error found, innermost first."
   [causes]
   (->> (:stacktrace (last causes))
        (filter #(and (:path %) (some #{"project"} (:flags %))))
@@ -658,12 +667,12 @@
        distinct))
 
 (defn- try-instrument
-  "What features/instrument returns for sym, tag, ctx and lines, as
+  "What debug/instrument returns for sym, tag, ctx and lines, as
   place-lines has them, or nil when it can't, but for a lost connection,
   which still throws."
   [client sym ctx tag lines]
   (try
-    (features/instrument client sym ctx tag {:lines lines})
+    (debug/instrument client sym ctx tag {:lines lines})
     (catch clojure.lang.ExceptionInfo e
       (when (= ::nrepl/disconnected (:type (ex-data e)))
         (throw e)))))
@@ -684,9 +693,9 @@
       :else
       (let [_ (debugger)
             causes (try
-                     (features/last-error client session)
+                     (errors/last-error client session)
                      (catch clojure.lang.ExceptionInfo _ nil))
-            stepped (set (features/instrumented client {}))
+            stepped (set (debug/instrumented client {}))
             lines (place-lines @places)
             instrumented (some #(try-instrument client % state "#dbg!" lines) (throwing-vars causes))]
         ;; The input stays what failed, rather than what runs now, and the
@@ -719,8 +728,8 @@
   REPL :evaluates code, as show-inspector shows it."
   [{:keys [client session evaluate] :as state} code]
   (show-inspector state (fn [page-size]
-                          (:lines (evaluate #(features/inspect client session (or code "*1")
-                                                               (assoc % :page-size page-size)))))))
+                          (:lines (evaluate #(inspect/inspect client session (or code "*1")
+                                                              (assoc % :page-size page-size)))))))
 
 (defn- inspect-tapped
   "Inspects the value tapped last, the :tapped summary says, as
@@ -730,7 +739,7 @@
   (cond
     (nil? @taps) (out "Taps take cider-nrepl 0.64 or later on the server")
     (nil? @tapped) (out "Nothing's been tapped yet")
-    :else (show-inspector state #(:lines (features/inspect-tap client session (:idx @tapped) %)))))
+    :else (show-inspector state #(:lines (inspect/inspect-tap client session (:idx @tapped) %)))))
 
 (defn- autoreload
   "Turns reloading what changed before each evaluation on or off, as arg
@@ -746,7 +755,7 @@
     true (cond
            (:autoreload @settings) (out "Already reloading what changed before each evaluation")
            ;; Having said why.
-           (evaluate #(features/reload-changed client session %)) (out "Not reloading before evaluations")
+           (evaluate #(reload/reload-changed client session %)) (out "Not reloading before evaluations")
            :else (do (swap! settings assoc :autoreload true)
                      (out "Reloading what changed before each evaluation")))
     (out "Usage: ,autoreload [on|off]")))
@@ -800,10 +809,10 @@
   does. Returns what to print, as command-output does."
   [{:keys [client ns browse] :as state} names]
   (let [ask {:namespaces #(if %
-                            (features/loaded-namespaces client state {:tooling? (some-> (:settings state) deref :tooling)})
-                            (features/namespaces client state))
-             :vars #(features/ns-vars client % state {})
-             :doc #(some-> (features/info client % state) render/doc-text)}]
+                            (namespaces/loaded-namespaces client state {:tooling? (some-> (:settings state) deref :tooling)})
+                            (namespaces/namespaces client state))
+             :vars #(namespaces/ns-vars client % state {})
+             :doc #(some-> (symbols/info client % state) render/doc-text)}]
     (loop [view nil]
       (let [{picked :ns :keys [edit view]} (ns-browser/browse browse names ns ask {:view view})]
         (cond
@@ -816,13 +825,13 @@
   spec, or at those with spec in their names, or prints that when there's
   no browsing. Returns what to print, as command-output does."
   [{:keys [client browse width]} spec]
-  (let [names (features/specs client {})]
+  (let [names (specs/specs client {})]
     (cond
       browse (do (spec-browser/browse browse names spec
-                                      {:form #(features/spec-form client % (width) {})
-                                       :example #(features/spec-example client % (width) {})})
+                                      {:form #(specs/spec-form client % (width) {})
+                                       :example #(specs/spec-example client % (width) {})})
                  {})
-      (some #{spec} names) (out (or (some-> (features/spec-form client spec (width) {}) str/trimr)
+      (some #{spec} names) (out (or (some-> (specs/spec-form client spec (width) {}) str/trimr)
                                     (str "No spec called " spec)))
       ;; Whatever the case, as the browser filters.
       :else (out (or (some->> names
@@ -839,11 +848,11 @@
   REPL's in now as its :ns."
   [{:keys [client session evaluate browse] :as state} ns]
   (if ns
-    (let [{:keys [status] :as result} (evaluate #(features/enter-ns client session ns %))]
+    (let [{:keys [status] :as result} (evaluate #(namespaces/enter-ns client session ns %))]
       (if (= "ok" status)
         {:ns (or (:ns result) ns)}
         {}))
-    (let [names (features/namespaces client state)]
+    (let [names (namespaces/namespaces client state)]
       (cond
         browse (browse-namespaces state names)
         (seq names) (out (str/join "\n" names))
@@ -912,11 +921,11 @@
                                                          [(str "," name (some->> arg (str " "))) help]))))
       (nil? command) (out (str "No command called ," name ", ,help lists them"))
       (and arg-name (nil? arg) (not optional?)) (out (str "Usage: ," name " " arg-name))
-      (and (:debugger? command) (not (features/debugger? client))) (out no-debugger)
+      (and (:debugger? command) (not (debug/debugger? client))) (out no-debugger)
       :else (try
               (if-let [run (:run command)]
-                (if (and (:clojure? command) (quietly #(features/clojurescript? client (:session state) {:timeout-ms 2000})))
-                  (out features/clojure-only)
+                (if (and (:clojure? command) (quietly #(debug/clojurescript? client (:session state) {:timeout-ms 2000})))
+                  (out debug/clojure-only)
                   (run state arg))
                 (let [{:keys [tooling reload-tool]} (some-> (:settings state) deref)
                       args (when args? (some-> arg (str/split #"\s+")))
@@ -1003,18 +1012,18 @@
                                ;; ,debug whether the session's ClojureScript.
                                (let [deadline (+ (System/currentTimeMillis) 2000)
                                      left #(hash-map :timeout-ms (max 1 (- deadline (System/currentTimeMillis))))
-                                     causes (when (features/analyzes-errors? client)
-                                              (features/last-error client (:session place) (left)))]
+                                     causes (when (errors/analyzes-errors? client)
+                                              (errors/last-error client (:session place) (left)))]
                                  {:details (some->> causes (hints/details client place (left)))
                                   :debuggable? (and hinting?
-                                                    (features/debugger? client)
+                                                    (debug/debugger? client)
                                                     ;; Compiling, or printing the value
                                                     ;; after the input's done.
                                                     (not-any? #(some-> (:phase %) (not= "execution")) causes)
                                                     (not (some->> err (re-find #"Syntax error|Error printing return value")))
                                                     ;; Too little time left to ask is a no.
                                                     (< 200 (:timeout-ms (left)))
-                                                    (not (features/clojurescript? client (:session place) (left))))}))))))
+                                                    (not (debug/clojurescript? client (:session place) (left))))}))))))
           ;; They're only hints, which a server that can't give them
           ;; shouldn't get in the way of.
           (catch Exception _ nil))
@@ -1097,18 +1106,18 @@
         ;; one isn't worth more than that.
         show-traces #(when-not @traces
                        (reset! traces (try
-                                        (features/subscribe-traces client)
+                                        (trace/subscribe-traces client)
                                         (catch clojure.lang.ExceptionInfo _ nil))))
         ;; So the server prints them for other clients again.
         hide-traces #(when-let [subscription (first (reset-vals! traces nil))]
                        (try
-                         (features/unsubscribe-traces client subscription)
+                         (trace/unsubscribe-traces client subscription)
                          (catch Exception _)))
         ;; The session that has the server forward what gets printed on
         ;; threads no session started, once it's forced, which is once
         ;; that's shown.
         forwarding (delay (try
-                            (features/forward-system-output client)
+                            (ops/forward-system-output client)
                             (catch clojure.lang.ExceptionInfo _ nil)))
         shows-server-output? #(and (:server-output %) (not (:quiet %)))
         ;; The subscription to what gets tapped, once there's an answer, and
@@ -1123,7 +1132,7 @@
                    (reset! debug-state {})
                    (let [run (if (:autoreload @settings)
                                ;; Nothing to reload for ClojureScript.
-                               #(or (let [failed (features/reload-changed client session %)]
+                               #(or (let [failed (reload/reload-changed client session %)]
                                       (when-not (:clojurescript? failed) failed))
                                     (run %))
                                run)
@@ -1193,7 +1202,7 @@
         ;; The session the debugger answers in, starting it the first time,
         ;; or nil when the server has none.
         debugger (fn []
-                   (when (features/debugger? client)
+                   (when (debug/debugger? client)
                      (locking debug-session-atom
                        (or @debug-session-atom
                            (let [debug-session (nrepl/clone-session client session)
@@ -1201,7 +1210,7 @@
                                                  (fn [lines ns]
                                                    (print-response (show-inspector (assoc io :client client :session debug-session :ns ns)
                                                                                    (constantly lines)))))]
-                             (features/start-debugger client debug-session (partial on-debugger debug-session debug-io))
+                             (debug/start-debugger client debug-session (partial on-debugger debug-session debug-io))
                              (print-message "The server's breakpoints stop in this REPL now, the last client to start its debugger")
                              (reset! debug-session-atom debug-session))))))
         ;; ,stop: answers the breakpoint parked first on this thread, and the
@@ -1248,7 +1257,7 @@
     ;; Without waiting, since cider-nrepl loads what it takes the first time.
     (future
       (deliver taps (try
-                      (features/subscribe-taps client)
+                      (inspect/subscribe-taps client)
                       (catch clojure.lang.ExceptionInfo _ nil))))
     (shutdown/call-with-cleanup
      ;; Or the server goes on sending the events nowhere, rather than
@@ -1256,7 +1265,7 @@
      #(do (hide-traces)
           (when-let [subscription (deref taps 1000 nil)]
             (try
-              (features/unsubscribe-taps client subscription)
+              (inspect/unsubscribe-taps client subscription)
               (catch Exception _)))
           ;; cider-nrepl's breakpoints wait for good once the debugger's
           ;; client is gone (cider-nrepl#1085), so the ones waiting go on,
@@ -1271,9 +1280,9 @@
                     :let [left (- deadline (System/currentTimeMillis))]
                     :while (pos? left)]
               (try
-                (features/instrument client name {:ns "user"} nil {:timeout-ms left})
+                (debug/instrument client name {:ns "user"} nil {:timeout-ms left})
                 (catch Exception _)))
-            (let [forms-of (memoize features/file-forms)]
+            (let [forms-of (memoize debug/file-forms)]
               (doseq [place @places
                       :let [left (- deadline (System/currentTimeMillis))]
                       :while (pos? left)]
@@ -1323,7 +1332,7 @@
                    _ (when (and tagged? (nil? @debug-session-atom))
                        (debugger))
                    stepped (when (and tagged? @debug-session-atom)
-                             (try (set (features/instrumented client {})) (catch Exception _ nil)))
+                             (try (set (debug/instrumented client {})) (catch Exception _ nil)))
                    started (System/nanoTime)
                    result (evaluate session #(evaluation/evaluate client (eval-msg session code (width) @settings) %))
                    ms (quot (- (System/nanoTime) started) 1000000)
@@ -1334,7 +1343,7 @@
                                (hint client place code (:err result)
                                      (assoc io :hinted hinted :command-thread command-thread :quietly quietly))))
                (when stepped
-                 (swap! mine into (remove stepped (try (features/instrumented client {}) (catch Exception _ nil)))))
+                 (swap! mine into (remove stepped (try (debug/instrumented client {}) (catch Exception _ nil)))))
                (reset! failed (when (= "eval-error" (:status result)) {:code code :ns ns}))
                (some-> (first (reset-vals! after-eval nil)) (apply []))
                (recur place nil {:status (:status result) :ms ms})))))))))
@@ -1482,7 +1491,7 @@
         ;; so a slow first lookup gets another go.
         found (atom {})
         looking (atom #{})
-        ;; What the names mean where the REPL is, as features/symbol-kinds
+        ;; What the names mean where the REPL is, as symbols/symbol-kinds
         ;; has it, in a delay once it's been asked for.
         kinds (atom nil)
         ;; Short timeouts, since these happen as the user types.
@@ -1492,7 +1501,7 @@
                  (if (contains? cache sym)
                    (get cache sym)
                    (try
-                     (let [info (features/info client sym place {:timeout-ms 500})]
+                     (let [info (symbols/info client sym place {:timeout-ms 500})]
                        ;; Unless the REPL's somewhere else by now.
                        (swap! found #(cond-> % (identical? place @ctx) (assoc sym info)))
                        info)
@@ -1525,7 +1534,7 @@
                  (or (command-completions text cursor)
                      ;; Everything would be too much.
                      (when (seq prefix)
-                       (features/complete client prefix @ctx {:timeout-ms 2000}))))
+                       (symbols/complete client prefix @ctx {:timeout-ms 2000}))))
      :eldoc (fn [text cursor refresh]
               ;; The call the cursor's in first, which can be in the code
               ;; a command takes.
@@ -1536,10 +1545,10 @@
             (some-> (subject text cursor) info render/doc-text))
      :source (fn [text cursor _]
                (when-let [sym (subject text cursor)]
-                 (features/source client sym @ctx asked)))
+                 (symbols/source client sym @ctx asked)))
      :apropos (fn [text cursor width]
                 (when-let [sym (symbol-at text cursor)]
-                  (some-> (features/apropos client (Pattern/quote sym) (assoc asked :tooling? (:tooling @settings)))
+                  (some-> (symbols/apropos client (Pattern/quote sym) (assoc asked :tooling? (:tooling @settings)))
                           not-empty
                           (render/apropos-text width))))
      ;; What's there of it, with the rest on its way, as with eldoc.
@@ -1550,7 +1559,7 @@
               ([refresh wait-ms]
                (when-let [place @ctx]
                  (let [ask #(let [found (try
-                                          (features/symbol-kinds client (:ns place) {:timeout-ms 2000})
+                                          (symbols/symbol-kinds client (:ns place) {:timeout-ms 2000})
                                           (catch Exception _ nil))]
                               (when found
                                 (refresh))

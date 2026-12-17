@@ -4,9 +4,11 @@
   CIDER has for them, or lines without a terminal."
   (:require [clojure.string :as str]
             [neorepl.cli :as cli]
-            [neorepl.features :as features]
             [neorepl.lexer :as lexer]
             [neorepl.nrepl :as nrepl]
+            [neorepl.nrepl.debug :as debug]
+            [neorepl.nrepl.errors :as errors]
+            [neorepl.nrepl.inspect :as inspect]
             [neorepl.render :as render]))
 
 (def commands
@@ -109,13 +111,13 @@
   (and (nrepl/status? response "need-debug-input") (sequential? input-type)))
 
 (defn let-go
-  "Answers response, what the debugger says, as features/start-debugger
+  "Answers response, what the debugger says, as debug/start-debugger
   has it, when there's no one to ask: a breakpoint goes on, past the ones
   after it in what it's evaluating. Without the debugger's session, which
   the REPL closes right after letting go of what waits when it exits."
   [client {:keys [input-type key] :as response}]
   (when (nrepl/status? response "need-debug-input")
-    (features/debug-input client nil key (if (sequential? input-type) ":continue-all" "nil"))))
+    (debug/debug-input client nil key (if (sequential? input-type) ":continue-all" "nil"))))
 
 (defn said
   "What the debugger says in response, as text: the error an expression it
@@ -123,10 +125,10 @@
   [{:keys [causes] :as response}]
   (cond
     (nrepl/status? response "eval-error") (str/join "\n" (map #(str "  " (render/cause-text 0 %)) causes))
-    (nrepl/status? response "stack") (render/error-text (features/normalize-causes causes))))
+    (nrepl/status? response "stack") (render/error-text (errors/normalize-causes causes))))
 
 (defn handle
-  "Answers what the debugger says in response, as features/start-debugger
+  "Answers what the debugger says in response, as debug/start-debugger
   has it, for session, the debugger's: a breakpoint gets shown and the
   user's command sent, read with io's :read-key, given a prompt, which
   returns a key, :enter, :ctrl-c, [:expression text] or nil at the end of
@@ -140,7 +142,7 @@
    {print :print-line :keys [read-key read-form echo inspect-lines width] :or {echo (fn [_])}} state]
   (let [send! (fn [name]
                 (swap! state #(cond-> (assoc % :last name) (= "quit" name) (assoc :quit true)))
-                (features/debug-input client session key (str ":" name)))
+                (debug/debug-input client session key (str ":" name)))
         ;; Asked for after its command, so that one the user cancels sends nothing.
         with-expression (fn [name text]
                           (swap! state assoc :expression text)
@@ -150,11 +152,11 @@
 
       ;; Asking for the expression its command went out with.
       (not (sequential? input-type))
-      (features/debug-input client session key (or (:expression (first (swap-vals! state dissoc :expression))) "nil"))
+      (debug/debug-input client session key (or (:expression (first (swap-vals! state dissoc :expression))) "nil"))
 
       :else
       (do (when inspect
-            (inspect-lines (features/inspector-lines inspect) original-ns))
+            (inspect-lines (inspect/inspector-lines inspect) original-ns))
           (case (:last @state)
             "eval" (print (str "  => " debug-value))
             ;; The same stop, after what was asked for.

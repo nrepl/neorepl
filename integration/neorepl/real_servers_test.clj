@@ -8,10 +8,14 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [neorepl.discovery :as discovery]
-            [neorepl.features :as features]
             [neorepl.jack-in :as jack-in]
             [neorepl.json :as json]
             [neorepl.nrepl :as nrepl]
+            [neorepl.nrepl.inspect :as inspect]
+            [neorepl.nrepl.namespaces :as namespaces]
+            [neorepl.nrepl.reload :as reload]
+            [neorepl.nrepl.specs :as specs]
+            [neorepl.nrepl.symbols :as symbols]
             [neorepl.render :as render]
             [neorepl.servers :as servers :refer [*dir* project-dir run run-with]]
             [neorepl.test-server :as test-server :refer [spit-file with-client]]))
@@ -251,7 +255,7 @@
                 values #(keep :value (nrepl/request client {:op "eval" :session session :code %}))]
             (values "(in-ns 'demo.core)")
             (save! "\n(defn more [] :more)\n")
-            (is (pos? (:count (features/reload client [] {:session session} {}))))
+            (is (pos? (:count (reload/reload client [] {:session session} {}))))
             (is (= [":more"] (values "(more)"))))))
       (testing "keeping what defonce defined, however it reloads"
         (let [before (state)]
@@ -340,31 +344,31 @@
    (fn [server]
      (with-client [client {:port (discovery/read-port (io/file (project-dir server) ".nrepl-port"))}]
        ;; Completion loads compliment, with cider-nrepl.
-       (features/complete client "gre" {:ns "demo.core"})
-       (let [names (features/loaded-namespaces client {} {})]
+       (symbols/complete client "gre" {:ns "demo.core"})
+       (let [names (namespaces/loaded-namespaces client {} {})]
          (is (every? (set names) ["clojure.core" "demo.core"]))
          (is (not-any? #(re-find #"^(cider\.nrepl|nrepl|compliment|orchard)\." %) names)))
        ;; cider-nrepl's apropos matches qualified names, the fallback's
        ;; unqualified ones, so the regex leaves out ^.
        (testing "apropos, without compliment's and nREPL's split-by-leading-literals"
-         (is (= [] (features/apropos client "split-by-leading-literals$"))))
+         (is (= [] (symbols/apropos client "split-by-leading-literals$"))))
        (is (= [{:name "boom" :arglists "([x])"}
                {:name "greet" :arglists "([who])" :doc "Says hi."}
                {:name "welcome" :arglists "([who])"}]
-              (features/ns-vars client "demo.core" {} {})))
+              (namespaces/ns-vars client "demo.core" {} {})))
        (testing "what the names mean there, for highlighting them"
-         (let [{:keys [names aliases]} (features/symbol-kinds client "demo.core" {})]
+         (let [{:keys [names aliases]} (symbols/symbol-kinds client "demo.core" {})]
            (is (= {"greet" :function "boom" :function "when" :macro "map" :function "String" :class "*ns*" :var}
                   (select-keys names ["greet" "boom" "when" "map" "String" "*ns*" "nope"])))
            (is (map? aliases)))
          (testing "and what's up with them, a traced one where the server traces"
            (when (zero? (:status (run server "trace" "demo.core/greet")))
              (is (= {"greet" :traced}
-                    (select-keys (get-in (features/symbol-kinds client "demo.core" {}) [:states :names]) ["greet" "boom"])))
+                    (select-keys (get-in (symbols/symbol-kinds client "demo.core" {}) [:states :names]) ["greet" "boom"])))
              (run server "untrace" "demo.core/greet")
              ;; What's left is clojure.core's deprecated vars, like replicate.
              (is (= {"replicate" :deprecated}
-                    (select-keys (get-in (features/symbol-kinds client "demo.core" {}) [:states :names]) ["greet" "replicate"]))))))))))
+                    (select-keys (get-in (symbols/symbol-kinds client "demo.core" {}) [:states :names]) ["greet" "replicate"]))))))))))
 
 (deftest specs-test
   ;; What the spec browser shows: the list from cider-nrepl's spec-list,
@@ -373,17 +377,17 @@
    (fn [server]
      (run server "eval" "(require '[clojure.spec.alpha :as s]) (s/def :demo/age pos-int?) (s/def :demo/person (s/keys :req [:demo/age]))")
      (with-client [client {:port (discovery/read-port (io/file (project-dir server) ".nrepl-port"))}]
-       (is (every? (set (features/specs client {})) [":demo/age" ":demo/person"]))
-       (is (= "(s/keys :req [:demo/age])\n" (features/spec-form client ":demo/person" 80 {})))
+       (is (every? (set (specs/specs client {})) [":demo/age" ":demo/person"]))
+       (is (= "(s/keys :req [:demo/age])\n" (specs/spec-form client ":demo/person" 80 {})))
        (testing "and an example, from cider-nrepl's spec-example, which takes test.check, as only the Leiningen project has"
          (case server
            ;; bb before 1.13.230 has no spec-example, and the code neorepl
            ;; evaluates instead pretty prints the example.
            :bb (is (re-matches (if (old-bb? server) #"#:demo\{:age \d+\}\n" #"#:demo\{:age \d+\}")
-                               (features/spec-example client ":demo/person" 80 {})))
-           :lein (is (re-matches #"\{:demo/age \d+\}" (features/spec-example client ":demo/person" 80 {})))
+                               (specs/spec-example client ":demo/person" 80 {})))
+           :lein (is (re-matches #"\{:demo/age \d+\}" (specs/spec-example client ":demo/person" 80 {})))
            :clojure (is (thrown-with-msg? clojure.lang.ExceptionInfo #"^Generating examples takes test.check on the server$"
-                                          (features/spec-example client ":demo/person" 80 {})))))))))
+                                          (specs/spec-example client ":demo/person" 80 {})))))))))
 
 (deftest taps-test
   (on-each-server
@@ -392,17 +396,17 @@
        (with-client [client {:port (discovery/read-port (io/file (project-dir server) ".nrepl-port"))
                              :on-unclaimed #(some->> (:cider/tap-value %) (deliver tapped))}]
          (if (= :bb server)
-           (is (nil? (features/subscribe-taps client)))
-           (let [subscription (features/subscribe-taps client)
+           (is (nil? (inspect/subscribe-taps client)))
+           (let [subscription (inspect/subscribe-taps client)
                  session (nrepl/clone-session client)]
              (try
                (run server "eval" "(tap> {:tapped [1 2]})")
                (let [{:keys [summary idx]} (deref tapped 5000 nil)]
                  (is (= "{:tapped [1 2]}" summary))
-                 (is (str/includes? (render/inspector-text (:lines (features/inspect-tap client session idx 10)))
+                 (is (str/includes? (render/inspector-text (:lines (inspect/inspect-tap client session idx 10)))
                                     ":tapped")))
                (finally
-                 (features/unsubscribe-taps client subscription)
+                 (inspect/unsubscribe-taps client subscription)
                  (nrepl/close-session client session))))))))))
 
 (deftest system-output-test

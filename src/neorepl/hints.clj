@@ -6,9 +6,9 @@
   the error has to say past its message."
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
-            [neorepl.features :as features]
             [neorepl.lexer :as lexer]
-            [neorepl.nrepl :as nrepl]))
+            [neorepl.nrepl :as nrepl]
+            [neorepl.nrepl.symbols :as symbols]))
 
 (def ^:private unresolved-patterns
   "What Clojure's compiler and babashka say when code names something that
@@ -127,7 +127,7 @@
   there go unnoticed."
   [client ctx prefix s opts]
   (when (< 2 (count s))
-    (map :candidate (features/complete client (str prefix (subs s 0 2)) ctx opts))))
+    (map :candidate (symbols/complete client (str prefix (subs s 0 2)) ctx opts))))
 
 (defn- name-typos
   "The fixes to {:replace} sym, written as alias/name, or name, with the
@@ -197,8 +197,8 @@
                          (future (try
                                    (f {:timeout-ms timeout-ms})
                                    (catch Exception _ nil)))))
-              aliases (lookup (and alias (not= :var kind)) #(features/resolve-alias client alias ctx %))
-              missing (lookup (not= :var kind) #(features/resolve-missing client sym ctx %))
+              aliases (lookup (and alias (not= :var kind)) #(symbols/resolve-alias client alias ctx %))
+              missing (lookup (not= :var kind) #(symbols/resolve-missing client sym ctx %))
               alias-names (lookup (= :namespace kind) #(completions client ctx nil alias %))
               names (lookup (not= :namespace kind) #(completions client ctx (some-> alias (str "/")) bare %))
               found #(some-> % deref)
@@ -242,7 +242,7 @@
     "A sequence function got a value that isn't a collection"]])
 
 (defn- explanation
-  "What cause, as features/last-error has it, tends to mean, if it's one of
+  "What cause, as errors/last-error has it, tends to mean, if it's one of
   the commonest errors: arithmetic getting nil is a NullPointerException in
   clojure.lang.Numbers."
   [{:keys [class message stacktrace]}]
@@ -280,7 +280,7 @@
       (catch Exception _ nil))))
 
 (defn details
-  "What the error whose causes features/last-error found says past its
+  "What the error whose causes errors/last-error found says past its
   message, as a vector of maps: an :explanation of what the commonest
   errors tend to mean, the :fields of a cause's ex-data, or its :data when
   it's no map, the :arglists of the function an arity error is about, by
@@ -293,7 +293,7 @@
         ;; interpreter's, which it names.
         arglists (when (and called (re-matches #"[^/$]+/[^/$]+" called) (not (re-find #"--|/eval\d" called)))
                    (try
-                     (:arglists (features/info client called ctx opts))
+                     (:arglists (symbols/info client called ctx opts))
                      (catch clojure.lang.ExceptionInfo _ nil)))
         ;; A file's, unlike the REPL's frames, which babashka flags project too.
         frame (some #(when (and (:path %) (some #{"project"} (:flags %))) %) (:stacktrace root))

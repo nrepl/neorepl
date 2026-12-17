@@ -5,7 +5,6 @@
             [neorepl.cli :as cli]
             [neorepl.discovery :as discovery]
             [neorepl.evaluation :as evaluation]
-            [neorepl.features :as features]
             [neorepl.hints :as hints]
             [neorepl.jack-in :as jack-in]
             [neorepl.json :as json]
@@ -13,6 +12,12 @@
             [neorepl.lookups :as lookups]
             [neorepl.mcp :as mcp]
             [neorepl.nrepl :as nrepl]
+            [neorepl.nrepl.inspect :as inspect]
+            [neorepl.nrepl.namespaces :as namespaces]
+            [neorepl.nrepl.ops :as ops]
+            [neorepl.nrepl.reload :as reload]
+            [neorepl.nrepl.symbols :as symbols]
+            [neorepl.nrepl.tests :as tests]
             [neorepl.render :as render]
             [neorepl.repair :as repair]
             [neorepl.sessions :as sessions]
@@ -119,9 +124,9 @@ when it times out.")
 
 (defn- file-text
   "The text of the file at path, an existing-file, checked as
-  features/checked-text checks it."
+  ops/checked-text checks it."
   [path]
-  (features/checked-text (existing-file path) path "neorepl check --fix"))
+  (ops/checked-text (existing-file path) path "neorepl check --fix"))
 
 (defn- connect [{:keys [url host port]} dir]
   (cond
@@ -190,7 +195,7 @@ when it times out.")
                          (fn [{:keys [host port] :as server}]
                            ;; babashka's has no cider-nrepl to start it.
                            (f (cond-> server
-                                (not= "bb" tool) (assoc :noting-changes (features/note-changes host port))))))))
+                                (not= "bb" tool) (assoc :noting-changes (reload/note-changes host port))))))))
 
 (defn- with-started-server
   "Calls f with a client for a server started for project, the way
@@ -414,7 +419,7 @@ neorepl didn't start, the first reload only starts noting what changes."
 (defn- read-code [file args]
   (cond
     ;; FILE's text, as an editor sends a buffer that isn't saved.
-    (and file (= ["-"] args)) (features/checked-text *in* file "neorepl check --fix")
+    (and file (= ["-"] args)) (ops/checked-text *in* file "neorepl check --fix")
     (and file (seq args)) (throw (usage-error "Give either CODE or --file, not both"))
     file (file-text file)
     (= ["-"] args) (slurp *in*)
@@ -439,7 +444,7 @@ neorepl didn't start, the first reload only starts noting what changes."
                  (assoc msg :code (subs code start end) :line line :column column)))]
     (when-not start
       (throw (ex-info (str (render/location-text {:file file :line line :column column}) ": No form there or before it to evaluate")
-                      {:type ::features/failed})))
+                      {:type ::ops/failed})))
     (let [ns-form (when-not ns
                     (last (take-while #(<= (:start %) start) (lexer/ns-forms lexed))))]
       {:msg (part start end)
@@ -458,10 +463,10 @@ neorepl didn't start, the first reload only starts noting what changes."
         evaluate-options (when (= ["-"] args)
                            {:read-line (constantly nil)})]
     (report-run (fn [client session opts]
-                  (features/evaluate-in-ns client (assoc msg :session session) ns ns-msg
-                                           (merge opts evaluate-options
-                                                  {:reload? reload
-                                                   :then (partial hints/with-suggestions client session ns (:code msg))})))
+                  (namespaces/evaluate-in-ns client (assoc msg :session session) ns ns-msg
+                                             (merge opts evaluate-options
+                                                    {:reload? reload
+                                                     :then (partial hints/with-suggestions client session ns (:code msg))})))
                 options
                 ctx
                 (constantly nil))))
@@ -754,10 +759,10 @@ errors and 3 when there's no server to talk to."
   (let [prefix (the-arg args "PREFIX")]
     (with-lookup-context options ctx
       (fn [client ctx]
-        (let [completions (features/complete client prefix ctx)]
+        (let [completions (symbols/complete client prefix ctx)]
           (cond
             (nil? completions) (throw (ex-info "The server can't complete names, which takes cider-nrepl or nREPL 0.8"
-                                               {:type ::features/failed}))
+                                               {:type ::ops/failed}))
             (seq completions) (do (print-rows format (juxt :candidate (comp str :type)) :completions completions)
                                   0)
             :else (do (report format {:status "not-found" :message (str "No completions for " prefix)})
@@ -994,11 +999,11 @@ run or a namespace named has none, 2 on usage errors, 3 when there's no
 server to talk to or the connection to it drops and 124 when they time out.")
 
 (defn- report-tests
-  "Runs the tests names names, as features/run-tests takes them, the way
+  "Runs the tests names names, as tests/run-tests takes them, the way
   report-run runs things."
   [names options ctx]
   (report-run (fn [client session opts]
-                (let [{:keys [report] :as result} (features/run-tests client session names opts)]
+                (let [{:keys [report] :as result} (tests/run-tests client session names opts)]
                   ;; The report's at the top in edn and json.
                   (merge (dissoc result :report) report)))
               options ctx #(when (:summary %) (render/test-report-text %))))
@@ -1054,7 +1059,7 @@ server."
    [{:long "--prev-page" :doc "Show the previous page"} "inspect-prev-page"]
    [{:long "--view" :doc "Switch to the next view mode, like the object's fields"}
     "inspect-toggle-view-mode"]
-   [{:long "--def" :arg "NAME" :parse #(when (features/var-name? %) %)
+   [{:long "--def" :arg "NAME" :parse #(when (ops/var-name? %) %)
      :doc "Define what's being inspected as NAME in the session's namespace"}
     "inspect-def-current-value" :var-name]])
 
@@ -1090,7 +1095,7 @@ babashka on the server."
   neorepl inspect --format json '{:a [1 2 3]}'"))
 
 (defn- inspector-result
-  "result, as features/inspect and inspector have it, with the view as :text."
+  "result, as inspect/inspect and inspector have it, with the view as :text."
   [{:keys [lines] :as result}]
   (cond-> (dissoc result :lines)
     lines (assoc :text (render/inspector-text lines))))
@@ -1108,9 +1113,9 @@ babashka on the server."
       (seq args)
       (let [code (read-code nil args)]
         (report-run (fn [client session opts]
-                      (inspector-result (features/inspect client session code
-                                                          (cond-> opts
-                                                            (= ["-"] args) (assoc :read-line (constantly nil))))))
+                      (inspector-result (inspect/inspect client session code
+                                                         (cond-> opts
+                                                           (= ["-"] args) (assoc :read-line (constantly nil))))))
                     options ctx :text))
 
       :else
@@ -1120,7 +1125,7 @@ babashka on the server."
             (let [{:keys [var-name] :as action} (or (first actions) {:op "inspect-refresh"})
                   ns (when var-name (nrepl/evaluation-ns client id))
                   opts (cond-> {} timeout (assoc :timeout-ms (long (* 1000 timeout))))
-                  result (inspector-result (features/inspector client id (cond-> action ns (assoc :ns ns)) opts))
+                  result (inspector-result (inspect/inspector client id (cond-> action ns (assoc :ns ns)) opts))
                   {:keys [text] :as result} (cond-> result
                                               ;; Rather than the view again, which --def leaves as it was.
                                               var-name (assoc :text (str "#'" ns "/" var-name)))]
@@ -1412,7 +1417,7 @@ version."))
                                       (= "text" format) (str "\nRun neorepl " (when spec (str command " ")) "--help for usage.")))
             (::nrepl/no-server ::nrepl/disconnected) (fail (name type) 3 message)
             ::nrepl/timeout (fail "timeout" 124 message)
-            (::features/failed ::jack-in/failed ::jack-in/no-project ::server-running) (fail "error" 1 message)
+            (::ops/failed ::jack-in/failed ::jack-in/no-project ::server-running) (fail "error" 1 message)
             ;; Nothing failed: neorepl's exiting, on Ctrl-C, and stopped it.
             ::jack-in/stopped 130
             ;; Whatever else neorepl says went wrong.

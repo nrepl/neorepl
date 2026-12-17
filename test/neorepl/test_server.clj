@@ -746,6 +746,15 @@
   `(let [~sym (nrepl/connect ~opts)]
      (try ~@body (finally (nrepl/close ~sym)))))
 
+(def user
+  "The ctx of a lookup from the user namespace."
+  {:ns "user"})
+
+(defn without
+  "client, pretending its server doesn't have ops."
+  [client & ops]
+  (update client :ops #(apply disj % ops)))
+
 (defn windows? []
   (str/starts-with? (System/getProperty "os.name") "Windows"))
 

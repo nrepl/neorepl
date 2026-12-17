@@ -1,10 +1,10 @@
 (ns neorepl.hints-test
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
-            [neorepl.features :as features]
             [neorepl.hints :as hints]
             [neorepl.lexer :as lexer]
             [neorepl.nrepl :as nrepl]
+            [neorepl.nrepl.symbols :as symbols]
             [neorepl.test-server :as test-server :refer [*port* with-client]]))
 
 (use-fixtures :once (test-server/fixture))
@@ -67,16 +67,16 @@
         (testing "in its namespace"
           (is (= "clojure.string/join" (:replace (first (:fixes (suggest "(clojure.string/joinn \",\" [1])")))))))
         (testing "keeping a constructor call's dot"
-          (with-redefs [features/complete (fn [_ prefix _ _] (when (= "St" prefix) [{:candidate "String"}]))]
+          (with-redefs [symbols/complete (fn [_ prefix _ _] (when (= "St" prefix) [{:candidate "String"}]))]
             (is (= {:replace "String." :in-place-of "Strng." :input "(String. \"a\")"}
                    (first (:fixes (suggest "(Strng. \"a\")" "Unable to resolve classname: Strng\n"))))))))
       (testing "an alias it's a typo of, everywhere, ahead of what to require under it"
-        (with-redefs [features/complete (fn [_ prefix _ _] (when (= "st" prefix) [{:candidate "str/" :type "namespace"}]))]
+        (with-redefs [symbols/complete (fn [_ prefix _ _] (when (= "st" prefix) [{:candidate "str/" :type "namespace"}]))]
           (is (= {:replace "str/" :in-place-of "strr/" :input "(str/join (str/split \"a\" #\",\"))"}
                  (first (:fixes (suggest "(strr/join (strr/split \"a\" #\",\"))"
                                          "Syntax error compiling at (REPL:1:1).\nNo such namespace: strr\n")))))))
       (testing "the fixes the other lookups find when one fails"
-        (with-redefs [features/complete (fn [& _] (throw (ex-info "Too slow" {})))]
+        (with-redefs [symbols/complete (fn [& _] (throw (ex-info "Too slow" {})))]
           (is (run "(require '[clojure.string :refer [join]])" (:fixes (suggest "(join \", \" [\"a\"])"))))))
       (testing "the symbol where the error says, rather than one before it"
         (let [code "(let [mapp inc] (mapp 1))\n(mapp inc [1])"

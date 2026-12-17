@@ -5,10 +5,13 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [neorepl.editor :as editor]
-            [neorepl.features :as features]
             [neorepl.lexer :as lexer]
             [neorepl.main :as main]
             [neorepl.nrepl :as nrepl]
+            [neorepl.nrepl.debug :as debug]
+            [neorepl.nrepl.errors :as errors]
+            [neorepl.nrepl.profile :as profile]
+            [neorepl.nrepl.trace :as trace]
             [neorepl.repl :as repl]
             [neorepl.sessions :as sessions]
             [neorepl.settings :as settings]
@@ -1514,7 +1517,7 @@
             (is (screen #"\(user/traced-in-repl 1\)\n└─→ 2\n2\nuser=> $")))))
       (finally
         (reset! test-server/refuse-trace-subscriptions? false)
-        (features/untrace-all client)))))
+        (trace/untrace-all client)))))
 
 (deftest tap-test
   (call-with-repl {}
@@ -1534,7 +1537,7 @@
 
 (deftest profile-test
   (with-client [client {:port *port*}]
-    (features/clear-profile client)
+    (profile/clear-profile client)
     (try
       (call-with-repl {}
         (fn [type screen]
@@ -1552,7 +1555,7 @@
           (type ",unprofile profiled-in-repl\r")
           (is (screen #"Stopped profiling user/profiled-in-repl\nuser=> $"))))
       (finally
-        (features/clear-profile client)))))
+        (profile/clear-profile client)))))
 
 (deftest inspect-test
   (let [{:keys [out]}
@@ -1641,7 +1644,7 @@
                           :suspended #(%)}
                    [{:keys [stacktrace]}] (do (nrepl/request client {:op "eval" :session session
                                                                     :code (str "(load-file " (pr-str (str file)) ") (st.demo/f)")})
-                                              (features/last-error client session))
+                                              (errors/last-error client session))
                    open #(#'repl/open-frame state (first (filter % stacktrace)))]
                (testing "at the frame's line"
                  (is (nil? (open #(= "st.demo/f" (:var %)))))
@@ -1887,9 +1890,9 @@
     (call-with-temp-dir
      (fn [dir]
        (let [file (test-server/spit-file dir "dbg/err.clj" "(ns dbg.err)\n\n(defn f [x]\n  (/ x 0))\n")]
-         (with-redefs [features/last-error (fn [& _] [{:class "java.lang.ArithmeticException"
-                                                      :stacktrace [{:name "dbg.err$f/invokeStatic" :var "dbg.err/f" :flags ["project" "clj"]
-                                                                    :path (str file) :line 4}]}])]
+         (with-redefs [errors/last-error (fn [& _] [{:class "java.lang.ArithmeticException"
+                                                    :stacktrace [{:name "dbg.err$f/invokeStatic" :var "dbg.err/f" :flags ["project" "clj"]
+                                                                  :path (str file) :line 4}]}])]
            (call-with-repl {}
              (fn [type screen]
                (type (str "(load-file " (pr-str (str file)) ")\r"))
@@ -1919,15 +1922,15 @@
        (let [file (test-server/spit-file dir "dbg/exits.clj" "(ns dbg.exits)\n\n(defn mine [])\n\n(defn theirs [])\n")]
          (with-client [client {:port *port*}]
            (nrepl/request client {:op "eval" :code (str "(load-file " (pr-str (str file)) ")")} {})
-           (features/instrument client "dbg.exits/theirs" {:ns "user"} "#dbg" {})
+           (debug/instrument client "dbg.exits/theirs" {:ns "user"} "#dbg" {})
            (call-with-repl {}
              (fn [type screen]
                (type ",break dbg.exits/mine\r")
                (screen #"dbg\.exits/mine stops at each step now\nuser=> $")))
-           (let [left (set (features/instrumented client {}))]
+           (let [left (set (debug/instrumented client {}))]
              (is (not (left "dbg.exits/mine")))
              (is (left "dbg.exits/theirs")))
-           (features/instrument client "dbg.exits/theirs" {:ns "user"} nil {}))))))
+           (debug/instrument client "dbg.exits/theirs" {:ns "user"} nil {}))))))
   (testing "a breakpoint on a thread of its own, which waits for ,stop"
     (let [stop "(neorepl.test-server/break! \"(f x)\" [1] \"1\" [[\"x\" \"1\"]])"]
       (call-with-repl {}
