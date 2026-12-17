@@ -6,7 +6,7 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [neorepl.discovery :as discovery]
-            [neorepl.features :as features]
+            [neorepl.nrepl.symbols :as symbols]
             [neorepl.servers :as servers :refer [project-dir run run-with]]
             [neorepl.test-server :refer [with-client]]))
 
@@ -74,7 +74,7 @@
   ;; functions, and nbb gives no value for the code that calls them, so its
   ;; symbols stay as the lexer has them.
   (let [kinds #(with-client [client {:port (discovery/read-port (io/file (project-dir %) ".nrepl-port"))}]
-                 (features/symbol-kinds client "demo.core" {:timeout-ms 5000}))]
+                 (symbols/symbol-kinds client "demo.core" {:timeout-ms 5000}))]
     (is (nil? (kinds :nbb)))
     (is (= {"greet" :function "when" :macro "map" :function}
            (select-keys (:names (kinds :basilisp)) ["greet" "when" "map"])))))

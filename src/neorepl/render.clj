@@ -279,7 +279,7 @@
                          (str "  " (format (str "%" digits "d") n) (if (= n (:line frame)) "> " "  ") text)))))))
 
 (defn references-text
-  "Cross-references, from features/references, a line each: the function's
+  "Cross-references, from symbols/references, a line each: the function's
   name and where it's defined."
   [references]
   (str/join "\n" (cli/columns (map (juxt :name location-text) references))))
@@ -303,7 +303,7 @@
   (str n " " word (when-not (= 1 n) "s")))
 
 (defn reload-text
-  "What features/reload returns as text: what loading the code printed, and
+  "What reload/reload returns as text: what loading the code printed, and
   the namespaces it reloaded, or how many when there are more than ten, as
   after reloading everything, or when the server only says that."
   [{:keys [reloaded output] n :count}]
@@ -356,7 +356,7 @@
                                     (counted fail "failure") ", " (counted error "error") "."))])))
 
 (defn inspector-text
-  "The inspector's view, as features/inspector has it, as text, with each
+  "The inspector's view, as inspect/inspector has it, as text, with each
   value to inspect further marked with the index to push it by, as [1],
   unless marks? is false."
   ([lines] (inspector-text lines true))
@@ -389,7 +389,7 @@
     :else "Nothing's traced"))
 
 (defn tap-text
-  "A value tapped, as features/subscribe-taps summarizes it."
+  "A value tapped, as inspect/subscribe-taps summarizes it."
   [{:keys [summary]}]
   (str "tap> " summary))
 
@@ -476,7 +476,7 @@
                                 [(clojure.core/name name) (setting-value-text (boolean (on? name))) help]))))
 
 (defn profile-summary-text
-  "What profiling measured, the rows of features/profile-summary, in
+  "What profiling measured, the rows of profile/profile-summary, in
   columns under their names."
   [rows]
   (let [columns (keys (first rows))]

@@ -8,12 +8,14 @@
             [clojure.string :as str]
             [neorepl.discovery :as discovery]
             [neorepl.evaluation :as evaluation]
-            [neorepl.features :as features]
             [neorepl.hints :as hints]
             [neorepl.json :as json]
             [neorepl.lexer :as lexer]
             [neorepl.lookups :as lookups]
             [neorepl.nrepl :as nrepl]
+            [neorepl.nrepl.namespaces :as namespaces]
+            [neorepl.nrepl.ops :as ops]
+            [neorepl.nrepl.tests :as tests]
             [neorepl.render :as render]
             [neorepl.repair :as repair]
             [neorepl.sessions :as sessions])
@@ -108,11 +110,11 @@
                  (not (#{"ok" "failed"} status))))))))
 
 (defn- run-tests
-  "Runs the tests names names, as features/run-tests takes them, the way
+  "Runs the tests names names, as tests/run-tests takes them, the way
   evaluate runs things."
   [server args on-send names]
   (evaluate server args on-send
-            #(let [{:keys [report] :as r} (features/run-tests %1 %2 names %3)]
+            #(let [{:keys [report] :as r} (tests/run-tests %1 %2 names %3)]
                ;; The report's at the top, as in neorepl test's edn and json.
                (merge (dissoc r :report) report))
             #(when (:summary %) (render/test-report-text %))))
@@ -204,9 +206,9 @@
     :run (fn [server {:keys [code ns reload] :as args} on-send]
            (evaluate server args on-send
                      (fn [client session opts]
-                       (features/evaluate-in-ns client {:op "eval" :code code :session session} ns nil
-                                                (assoc opts :reload? reload
-                                                       :then (partial hints/with-suggestions client session ns code))))
+                       (namespaces/evaluate-in-ns client {:op "eval" :code code :session session} ns nil
+                                                  (assoc opts :reload? reload
+                                                         :then (partial hints/with-suggestions client session ns code))))
                      #(str/join "\n" (render/suggestion-lines (:suggestions %)))))}
    {:name "load"
     :evaluates? true
@@ -219,7 +221,7 @@
                (not (.isFile f)) (error (str "No such file: " file))
                (not (.canRead f)) (error (str "Can't read the file " file))
                :else
-               (let [text (features/checked-text f file "check with fix")]
+               (let [text (ops/checked-text f file "check with fix")]
                  (evaluate server args on-send
                            #(evaluation/evaluate %1 {:op "load-file" :session %2 :file text
                                                      :file-path (.getAbsolutePath f) :file-name (.getName f)}

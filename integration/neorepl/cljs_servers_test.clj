@@ -7,7 +7,8 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [neorepl.discovery :as discovery]
-            [neorepl.features :as features]
+            [neorepl.nrepl.errors :as errors]
+            [neorepl.nrepl.symbols :as symbols]
             [neorepl.servers :as servers :refer [project-dir run run-with]]
             [neorepl.test-server :refer [with-client]]))
 
@@ -109,7 +110,7 @@
                                (get sessions "cljs")))
                            (edn/read-string (slurp (servers/sessions-file))))]
          (with-client [client {:port port}]
-           (let [[{:keys [stacktrace]}] (features/last-error client session {:timeout-ms 10000})
+           (let [[{:keys [stacktrace]}] (errors/last-error client session {:timeout-ms 10000})
                  frame (some #(when (= "demo.core/boom" (:var %)) %) stacktrace)]
              (is (= {:path (str (io/file (project-dir server) "src" "demo" "core.cljc")) :flags ["project"]}
                     (select-keys frame [:path :flags])))
@@ -137,8 +138,8 @@
    (fn [server]
      (run-cljs server "eval" "(+ 1 2)")
      (with-client [client {:port (:port (first (discovery/find-ports (project-dir server))))}]
-       (is (nil? (features/symbol-kinds client "cljs.user" {:timeout-ms 5000})))
-       (is (nil? (features/symbol-kinds client "demo.core" {:timeout-ms 5000})))))))
+       (is (nil? (symbols/symbol-kinds client "cljs.user" {:timeout-ms 5000})))
+       (is (nil? (symbols/symbol-kinds client "demo.core" {:timeout-ms 5000})))))))
 
 (deftest test-test
   (on-each-server

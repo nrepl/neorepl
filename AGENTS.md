@@ -22,9 +22,17 @@ issues filed upstream.
 - `nrepl.clj`: the client on top of `nrepl.core`'s transports, one reader
   thread per connection handing responses to the handler for their id.
 - `evaluation.clj`: following an eval's responses, stdin and interrupts.
-- `features.clj`: everything else asked of a server. `lookups.clj` is what
-  the commands and the REPL share, `render.clj` turns it into text, and
-  `hints.clj` finds what could fix an error.
+- `nrepl`: everything else asked of a server, a namespace for each kind
+  of thing: `symbols.clj` (info, source, references, completion, apropos,
+  macroexpansion), `errors.clj`, `tests.clj`, `reload.clj`,
+  `namespaces.clj`, `inspect.clj`, `trace.clj`, `profile.clj`, `debug.clj`
+  and `specs.clj`. `ops.clj` has what they share: asking a server,
+  evaluating code outside the user's sessions, and `::failed`. A namespace
+  there requires the ones it builds on, never the other way round, and
+  `ops.clj` requires none of them. `javadoc.clj` turns a Javadoc's
+  HTML into text.
+- `lookups.clj` is what the commands and the REPL share, `render.clj`
+  turns it into text, and `hints.clj` finds what could fix an error.
 - `mcp.clj`: the MCP server, over the same features as the commands.
 - `inspector.clj`, `stacktrace.clj`, `ns_browser.clj`, `spec_browser.clj` and
   `browser.clj`: the full-screen views. `debugger.clj` is the REPL's side of
@@ -72,7 +80,10 @@ Clojure 1.10 to 1.12, and bb 1.13.227 and the latest, on Linux, macOS and
 Windows.
 
 The tests run against an in-process nREPL server from
-`test/neorepl/test_server.clj`, with fakes for the cider-nrepl ops, and
+`test/neorepl/test_server.clj`, with fakes for the cider-nrepl ops (the tests
+under `nrepl` are in `test/neorepl/nrepl`, a file for each namespace, and
+`ops_test.clj` has the shared part's and the ones that take a server with
+cider-nrepl's ops ahead of nREPL's), and
 `test/orchard/namespace.clj` stands in for orchard. On bb they start servers
 with the `bb` on the PATH, so putting another build first on the PATH tests
 that one. `skill-test` and `agents-doc-test` run every command the skill and

@@ -33,7 +33,7 @@
 
 (defn vars-view
   "The view of vars, the public vars of the namespace called ns, as
-  features/ns-vars has them, each with the first line of its doc, with
+  namespaces/ns-vars has them, each with the first line of its doc, with
   back, the view to go back to."
   [ns vars back]
   (browser/list-view {:kind :vars

@@ -13,7 +13,7 @@
   "↑↓ move  Enter edit  i inspect  d data  a all frames  q quit")
 
 (defn- cause-lines
-  "causes, as features/last-error has them, as lines for browser/view: each
+  "causes, as errors/last-error has them, as lines for browser/view: each
   cause's class and message, its data and its frames, as values whose
   :index is [e cause frame], e being the error's. The frames
   render/error-text leaves out are left out unless all?, and faint then."
@@ -33,7 +33,7 @@
     line))
 
 (defn- lines
-  "errors, maps with their :causes, as features/last-error has them, and a
+  "errors, maps with their :causes, as errors/last-error has them, and a
   :heading, if any, as lines for browser/view, a blank one between two."
   [errors all?]
   (vec (apply concat
@@ -44,7 +44,7 @@
 
 (defn error-view
   "The browser/view of errors, maps with their :causes, as
-  features/last-error has them, and a :heading, if any, like the test a test
+  errors/last-error has them, and a :heading, if any, like the test a test
   error's from, with all their frames if all?, and the same frame selected
   as in previous, if there's one and it's there, or the one before it."
   ([errors] (error-view errors false nil))

@@ -6,9 +6,9 @@
             [clojure.string :as str]
             [clojure.test :refer [testing]]
             [neorepl.discovery :as discovery]
-            [neorepl.features :as features]
             [neorepl.jack-in :as jack-in]
             [neorepl.nrepl :as nrepl]
+            [neorepl.nrepl.ops :as ops]
             [neorepl.test-server :as test-server :refer [call-with-temp-dir spit-file with-client]]))
 
 (def ^:dynamic *dir*
@@ -131,7 +131,7 @@
     (with-client [client {:port (discovery/read-port port-file)
                           :on-unclaimed #(when (= "system" (:source %))
                                            (some->> (:out %) (swap! printed conj)))}]
-      (and (features/forward-system-output client)
+      (and (ops/forward-system-output client)
            (do (nrepl/request client {:op "eval" :code "(.start (Thread. #(println \"printed elsewhere\")))"})
                (loop [tries 250]
                  (or (str/includes? (test-server/lf (str/join @printed)) "printed elsewhere\n")

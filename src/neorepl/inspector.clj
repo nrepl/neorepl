@@ -4,13 +4,14 @@
   The inspector itself lives in the session, on the server."
   (:require [clojure.string :as str]
             [neorepl.browser :as browser]
-            [neorepl.features :as features]))
+            [neorepl.nrepl.inspect :as inspect]
+            [neorepl.nrepl.ops :as ops]))
 
 (def ^:private help
   "↑↓ move  → inspect  ← back  [ ] page  v view  P pretty  d def  g refresh  q quit")
 
 (defn view
-  "The browser/view of lines, as features/inspector has them, with the first
+  "The browser/view of lines, as inspect/inspector has them, with the first
   value under a heading selected, like the first item of a collection, if
   there's one."
   [lines]
@@ -31,7 +32,7 @@
   (max 1 (- height 1 surroundings)))
 
 (defn- page-info
-  "The page size and the page of lines, as features/inspector has them, if
+  "The page size and the page of lines, as inspect/inspector has them, if
   the value has more than one."
   [lines]
   (some (fn [line]
@@ -61,7 +62,7 @@
   selection where it was, when that's what it showed already, as after
   defining it as a var."
   [client session current msg]
-  (let [{:keys [lines]} (features/inspector client session msg)]
+  (let [{:keys [lines]} (inspect/inspector client session msg)]
     (if (= lines (:lines current))
       current
       (merge current (view lines)))))
@@ -93,7 +94,7 @@
         name (str/trim (:text prompt))]
     (cond
       (str/blank? name) view
-      (not (features/var-name? name)) (assoc view :message (str "Not a name for a var: " name))
+      (not (ops/var-name? name)) (assoc view :message (str "Not a name for a var: " name))
       :else (let [asked (ask view {:op "inspect-def-current-value" :ns ns :var-name name})]
               (cond-> asked
                 (not (:message asked)) (assoc :message (str "Defined #'" ns "/" name)))))))

@@ -5,10 +5,10 @@
             [clojure.string :as str]
             [clojure.test :refer [are deftest is testing use-fixtures]]
             [neorepl.discovery :as discovery]
-            [neorepl.features :as features]
             [neorepl.json :as json]
             [neorepl.main :as main]
             [neorepl.nrepl :as nrepl]
+            [neorepl.nrepl.symbols :as symbols]
             [neorepl.sessions :as sessions]
             [neorepl.test-server :as test-server :refer [*port* call-with-temp-dir lf spit-file with-client]])
   (:import (java.util.concurrent TimeUnit)))
@@ -639,7 +639,7 @@
     (is (= {:status "not-found" :message "No completions for nope-nope-"}
            (edn/read-string (:out (run-command "complete" "--format" "edn" "nope-nope-"))))))
   (testing "a server that can't complete"
-    (with-redefs [features/complete (constantly nil)]
+    (with-redefs [symbols/complete (constantly nil)]
       (is (= {:status 1 :out "" :err "neorepl: The server can't complete names, which takes cider-nrepl or nREPL 0.8\n"}
              (run-command "complete" "map"))))))
 
@@ -1120,7 +1120,7 @@
       (is (= {:status 0 :out "{:status \"ok\"}\n" :err ""}
              (run-command "sessions" "close" "contract-error" "--format" "edn"))))
     (testing "a server that takes too long to answer is a timeout, as an evaluation's is"
-      (with-redefs [features/info (fn [& _] (throw (ex-info "No response to info within 10000ms" {:type ::nrepl/timeout})))]
+      (with-redefs [symbols/info (fn [& _] (throw (ex-info "No response to info within 10000ms" {:type ::nrepl/timeout})))]
         (is (= {:status 124 :out "{:status \"timeout\", :message \"No response to info within 10000ms\"}\n" :err ""}
                (run-command "doc" "map" "--format" "edn")))
         (is (= 124 (:status (run-command "where" "map"))))))))
