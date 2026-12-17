@@ -15,7 +15,14 @@ issues filed upstream.
 
 `src/neorepl`:
 
-- `main.clj`: the command line, every command and its help.
+- `main.clj`: the command line: the table of commands, the help and what
+  `neorepl` exits with. The commands and their help are under `commands`:
+  `code.clj` has the ones that run code in a session (`eval`, `load`,
+  `test`, `retest`, `inspect`, `interrupt`, `sessions`), `lookup.clj` the ones that
+  ask about code (`doc`, `source`, `refs`, `reload`, `trace` and so on),
+  `servers.clj` has `ports`, `server` and `repl`, and `check.clj` has
+  `check`. `command.clj` has what they share: the common options,
+  connecting, and reporting a result in the format asked for.
 - `repl.clj`: the REPL, with the line editor on a terminal and plain lines
   elsewhere. Under `repl`, `breakpoints.clj` has the commands that have the
   debugger stop somewhere, and `open.clj` opens things in the user's editor.
