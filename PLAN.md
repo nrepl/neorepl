@@ -266,6 +266,7 @@ src/neorepl/
   lexer.clj         completeness, highlighting, symbol at point, delimiter checks
   editor.cljc       JLine glue; the only namespace that imports org.jline
   repl.clj          interactive loop and comma commands
+  repl/             breakpoints.clj, the commands that have the debugger stop; open.clj, opening $EDITOR
   browser.clj       full-screen views to move around in, on JLine's Display
   inspector.clj     the full-screen inspector, on cider-nrepl's inspect ops
   stacktrace.clj    the full-screen stack trace browser

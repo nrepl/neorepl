@@ -13,6 +13,7 @@
             [neorepl.nrepl.profile :as profile]
             [neorepl.nrepl.trace :as trace]
             [neorepl.repl :as repl]
+            [neorepl.repl.open :as open]
             [neorepl.sessions :as sessions]
             [neorepl.settings :as settings]
             [neorepl.test-server :as test-server :refer [*port* call-with-temp-dir lf with-client]])
@@ -1645,12 +1646,12 @@
                    [{:keys [stacktrace]}] (do (nrepl/request client {:op "eval" :session session
                                                                     :code (str "(load-file " (pr-str (str file)) ") (st.demo/f)")})
                                               (errors/last-error client session))
-                   open #(#'repl/open-frame state (first (filter % stacktrace)))]
+                   open #(open/open-frame state (first (filter % stacktrace)))]
                (testing "at the frame's line"
                  (is (nil? (open #(= "st.demo/f" (:var %)))))
                  (is (= (str "+4 " (.getAbsolutePath file) "\n") (slurp edited))))
                (testing "or at the frame's own path, when the server says"
-                 (is (nil? (#'repl/open-frame state {:path (str file) :line 2})))
+                 (is (nil? (open/open-frame state {:path (str file) :line 2})))
                  (is (= (str "+2 " file "\n") (slurp edited))))
                (testing "which a Java frame hasn't"
                  (is (= "No source to open for clojure.lang.Numbers/divide (Numbers.java:190)"
@@ -1992,7 +1993,7 @@
                           (with-open [zip (ZipOutputStream. (io/output-stream jar))]
                             (.putNextEntry zip (ZipEntry. "st/demo.clj"))
                             (.write zip (.getBytes ^String code "UTF-8"))))
-               open #(#'repl/open state (str "jar:" (.toURI ^java.io.File %1) "!/" %2) 2)
+               open #(#'open/open state (str "jar:" (.toURI ^java.io.File %1) "!/" %2) 2)
                ;; The copy the editor got, at line 2.
                opened #(second (re-matches #"\+2 (.*)\n" (slurp edited)))]
            (spit-jar jar "(ns st.demo)\n(def x 1)\n")
