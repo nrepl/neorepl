@@ -17,8 +17,10 @@ issues filed upstream.
 
 - `main.clj`: the command line, every command and its help.
 - `repl.clj`: the REPL, with the line editor on a terminal and plain lines
-  elsewhere. `editor.cljc` is the line editor, and the only namespace that
-  touches JLine.
+  elsewhere. Under `repl`, `breakpoints.clj` has the commands that have the
+  debugger stop somewhere, and `open.clj` opens things in the user's editor.
+  `editor.cljc` is the line editor, and the only namespace that touches
+  JLine.
 - `nrepl.clj`: the client on top of `nrepl.core`'s transports, one reader
   thread per connection handing responses to the handler for their id.
 - `evaluation.clj`: following an eval's responses, stdin and interrupts.
