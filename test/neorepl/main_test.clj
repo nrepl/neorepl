@@ -4,6 +4,7 @@
             [clojure.set :as set]
             [clojure.string :as str]
             [clojure.test :refer [are deftest is testing use-fixtures]]
+            [neorepl.commands.servers :as servers]
             [neorepl.discovery :as discovery]
             [neorepl.json :as json]
             [neorepl.main :as main]
@@ -443,7 +444,7 @@
          (testing "passing on what it prints, as what the server prints itself, so it gets no output forwarded"
            (let [{:keys [shares-output? passed-on]}
                  (binding [*err* (java.io.StringWriter.)]
-                   (#'main/with-started-server {:dir (str dir) :tool "bb"} {}
+                   (#'servers/with-started-server {:dir (str dir) :tool "bb"} {}
                     (fn [client]
                       (let [passed-on (promise)]
                         (nrepl/on-unclaimed! client #(when (= "passed on\n" (:err %)) (deliver passed-on %)))
@@ -489,7 +490,7 @@
     (is (= {:status 0 :out "user=> 3\nuser=> \n" :err ""}
            (run-in *dir* "(+ 1 2)\n" "repl" "--in-process")))
     (testing "which prints where the REPL does already, so it gets no output forwarded"
-      (is (true? (#'main/with-in-process-server :shares-output?)))))
+      (is (true? (#'servers/with-in-process-server :shares-output?)))))
   (testing "options that don't go together"
     (are [args message] (let [{:keys [status err]} (apply run-in *dir* "" "repl" args)]
                           (and (= 2 status) (str/includes? err message)))

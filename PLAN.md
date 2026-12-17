@@ -249,7 +249,9 @@ Prior art to beat: Bruce Hauman's clojure-mcp-light (`clj-nrepl-eval`, session p
 deps.edn            clojure, nrepl, jline; aliases for tests and in-process mode
 bb.edn              same paths, no deps (bb bundles them), bb tasks
 src/neorepl/
-  main.clj          entry point, subcommands
+  main.clj          entry point, the table of commands, exit statuses
+  command.clj       what the commands share: options, connecting, reporting in a format
+  commands/         the commands and their help: code, lookup, servers, check
   cli.clj           arg parsing, help text layout
   nrepl.clj         on top of nrepl.core: URLs, sessions, routing responses by id, async output
   evaluation.clj    following an evaluation: output, stdin, interrupts, output caps, the result
@@ -277,7 +279,7 @@ src/neorepl/
   xdg.clj           where the config, cache and history files go
 ```
 
-Size goal: the core was meant to stay around 3-4k lines through 1.0, and at 0.3 it's 5.7k, with `main.clj` at 1.1k and `features.clj` at 900. The goal is now around 6k through 1.0, with an audit of `main.clj` before then. If it grows well past that, something probably belongs on the server. At 0.7 (2026-12-17) it's 12.9k, and the answer was to split by area, not to cut: `features.clj`, at 2.5k, became the namespaces under `nrepl`, none past 400 lines, with the dependencies between them going one way.
+Size goal: the core was meant to stay around 3-4k lines through 1.0, and at 0.3 it's 5.7k, with `main.clj` at 1.1k and `features.clj` at 900. The goal is now around 6k through 1.0, with an audit of `main.clj` before then. If it grows well past that, something probably belongs on the server. At 0.7 (2026-12-17) it's 12.9k, and the answer was to split by area, not to cut: `features.clj`, at 2.5k, became the namespaces under `nrepl`, none past 400 lines, with the dependencies between them going one way. `main.clj`, at 1.4k, went the same way, to `command.clj` and the namespaces under `commands`, and `repl.clj` lost its breakpoints and its editor commands to `repl/`, which leaves it at 1.2k, 300 of them `run-loop`.
 
 ## Testing
 
