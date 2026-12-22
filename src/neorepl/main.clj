@@ -11,7 +11,6 @@
             [neorepl.jack-in :as jack-in]
             [neorepl.mcp :as mcp]
             [neorepl.nrepl :as nrepl]
-            [neorepl.nrepl.ops :as ops]
             [neorepl.xdg :as xdg])
   (:import (java.io BufferedReader)))
 
@@ -45,6 +44,8 @@ agent and the eval tool see the same *ns*, *1 and *e."
 
 (defn- mcp-command [options args {:keys [dir sessions-file]}]
   (command/reject-args args)
+  ;; Now, rather than on every call.
+  (command/check-connection options)
   (mcp/serve (BufferedReader. *in*) *out*
              (assoc (select-keys options [:timeout :max-output])
                     :version version
@@ -160,19 +161,15 @@ version."))
                          (when (or (nil? spec) (some #(= "--format" (:long %)) (:options spec)))
                            (asked-format args))
                          "text")
-              fail #(do (command/report format {:status %1 :message %3}) %2)
-              message (ex-message e)
-              type (:type (ex-data e))]
-          (case type
-            ::command/usage (fail "usage" 2 (cond-> message
-                                               (= "text" format) (str "\nRun neorepl " (when spec (str command " ")) "--help for usage.")))
-            (::nrepl/no-server ::nrepl/disconnected) (fail (name type) 3 message)
-            ::nrepl/timeout (fail "timeout" 124 message)
-            (::ops/failed ::jack-in/failed ::jack-in/no-project ::servers/server-running) (fail "error" 1 message)
+              fail #(do (command/report format {:status %1 :message %2})
+                        (command/exit-status %1))
+              message (ex-message e)]
+          (case (:type (ex-data e))
+            ::command/usage (fail "usage" (cond-> message
+                                            (= "text" format) (str "\nRun neorepl " (when spec (str command " ")) "--help for usage.")))
             ;; Nothing failed: neorepl's exiting, on Ctrl-C, and stopped it.
             ::jack-in/stopped 130
-            ;; Whatever else neorepl says went wrong.
-            (fail "error" 1 message)))))))
+            (fail (nrepl/failure-status e) message)))))))
 
 (defn -main [& args]
   (let [status (run args {:dir (System/getProperty "user.dir")

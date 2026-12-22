@@ -19,6 +19,7 @@
   - A command line that doesn't parse, or names no command there is, says so in the format it asks for.
   - The MCP tools' structured content is the same map, so it has the `status` too.
 - [#152](https://github.com/nrepl/neorepl/pull/152): In edn and JSON a key there's no value for is left out, rather than `nil`, and `ex` and `root-ex` are just the class's name, without `class` in front.
+- [#152](https://github.com/nrepl/neorepl/pull/152): The MCP tools fail with the status the command has, like `no-server`, `timeout` or `usage`, rather than `error`, and `neorepl mcp` checks its connection options when it starts.
 
 ### Bug fixes
 

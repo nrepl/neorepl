@@ -136,5 +136,7 @@ map the command by the same name prints with `--format json`, when it works
 and when it has an answer like a test that doesn't pass or a lookup that
 finds nothing. When the tool can't do its job, as with arguments that don't
 fit, no server or a session that isn't there, the result is an error, as
-MCP has it, and the map has the `message` and a `status` that's `error`
-more often than the command's.
+MCP has it, and the map has the `message` and the `status` the command has
+for it: `usage` for the arguments, `no-server`, `no-session` and so on.
+Some are more forgiving: a lookup in a session that isn't there looks
+in `user`, and `ports` finding no server is an answer, not an error.

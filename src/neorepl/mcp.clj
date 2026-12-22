@@ -63,9 +63,10 @@
    {:text text :data (render/data data) :error? error?}))
 
 (defn- error
-  "A tool's result saying it failed, and why."
-  [message]
-  (result message {:status "error" :message message} true))
+  "A tool's result saying it failed, with the status the command has for
+  it, and why."
+  [status message]
+  (result message {:status status :message message} true))
 
 (defn- output
   "What an evaluation, r, printed and came to, as text cut at max-output
@@ -141,7 +142,7 @@
       (lookup server args "reload" (seq namespaces) (constantly {:timeout-ms (long (* 1000 seconds)) :all? all}))
       (catch clojure.lang.ExceptionInfo e
         (if (= ::nrepl/timeout (:type (ex-data e)))
-          (error (str "Gave up waiting after " seconds "s, while the server may still be reloading"))
+          (error "timeout" (str "Gave up waiting after " seconds "s, while the server may still be reloading"))
           (throw e))))))
 
 (defn- check
@@ -218,8 +219,8 @@
     :run (fn [server {:keys [file] :as args} on-send]
            (let [f (io/file file)]
              (cond
-               (not (.isFile f)) (error (str "No such file: " file))
-               (not (.canRead f)) (error (str "Can't read the file " file))
+               (not (.isFile f)) (error "usage" (str "No such file: " file))
+               (not (.canRead f)) (error "usage" (str "Can't read the file " file))
                :else
                (let [text (ops/checked-text f file "check with fix")]
                  (evaluate server args on-send
@@ -294,14 +295,15 @@
     :description "List the nREPL servers this project's port files point at, and whether they answer."
     :inputSchema (schema {})
     :run (fn [{:keys [dir]} _ _]
-           (let [ports (try
-                         (discovery/probe dir)
-                         (catch clojure.lang.ExceptionInfo _ []))]
-             (result (if (seq ports)
-                       (str/join "\n" (for [{:keys [file port live]} ports]
+           (try
+             (let [ports (discovery/probe dir)]
+               (result (str/join "\n" (for [{:keys [file port live]} ports]
                                         (str file " " port (when-not live " (not answering)"))))
-                       "No port files")
-                     {:status (if (some :live ports) "ok" "no-server") :ports ports})))}])
+                       {:status (if (some :live ports) "ok" "no-server") :ports ports}))
+             ;; That there are none is an answer.
+             (catch clojure.lang.ExceptionInfo e
+               (let [message (ex-message e)]
+                 (result message {:status (nrepl/failure-status e) :message message})))))}])
 
 (def ^:private tools-by-name
   (into {} (map (juxt :name identity)) tools))
@@ -338,11 +340,11 @@
   [{:keys [run] :as tool} arguments server on-send]
   (let [{:keys [text data error?]}
         (if-let [message (problem tool arguments)]
-          (error message)
+          (error "usage" message)
           (try
             (run server arguments on-send)
             (catch clojure.lang.ExceptionInfo e
-              (error (ex-message e)))))]
+              (error (nrepl/failure-status e) (ex-message e)))))]
     {:content [{:type "text" :text (if (str/blank? text) "(nothing)" text)}]
      :structuredContent data
      :isError (boolean error?)}))
