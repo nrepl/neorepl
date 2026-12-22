@@ -111,9 +111,18 @@ A few things in the tests break in ways that look unrelated to the change:
   colors with a regex like `\u001b\[33[;0-9]*m`.
 
 Some CI jobs fail now and then without anything being wrong: `kill-test`
-timing out on bb 1.13.227 on macOS, the hang watcher in the JVM's
-integration job, and Maven Central answering with a 429. Rerun the failed
-jobs once before believing them.
+timing out on bb 1.13.227 on macOS, `debugger-test` hanging in the
+integration jobs on Linux, a lookup or a server's start outlasting its wait
+in the integration jobs on Windows, and macOS jobs cancelled before they
+start, when GitHub has no runner for them. Rerun the failed jobs once
+before believing them.
+
+The test runner helps tell which it is. A test that runs for five minutes,
+or a namespace's fixtures for ten, is taken for hung: it prints what the
+runs of neorepl it was waiting for had printed, and every thread's stack.
+And a failure comes with what the run of neorepl before it exited with and
+printed to stderr, as `test-server/run-in` keeps it. When a flake shows up
+again with that in the log, fix it or add what it said here.
 
 On bb, `SocketException` traces from `nREPL-session` show up in the test
 output. They're [babashka#2227](https://github.com/babashka/babashka/issues/2227),
