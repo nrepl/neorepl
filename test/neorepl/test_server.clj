@@ -775,18 +775,36 @@
   [s]
   (some-> s (str/replace "\r\n" "\n")))
 
+(def running
+  "The runs of neorepl run-in hasn't returned from, each with its :args,
+  the :dir it runs in and the writers its :out and :err go to, for the
+  test runner to show what a run that hangs had printed."
+  (atom #{}))
+
+(def last-run
+  "The run of neorepl run-in returned from last: its :args, the :dir it
+  ran in, its exit :status and what went to :err, for the test runner to
+  show next to an assertion that fails, which most often only has :out."
+  (atom nil))
+
 (defn run-in
   "Runs neorepl with args, and ctx for main/run's, with stdin as standard
   input. Returns the exit :status and what went to :out and :err, their
   lines ending in \n."
   [ctx stdin & args]
-  (let [err (StringWriter.)
-        status (atom nil)
-        out (with-out-str
-              (binding [*err* err]
-                (with-in-str stdin
-                  (reset! status (main/run args ctx)))))]
-    {:status @status :out (lf out) :err (lf (str err))}))
+  (let [out (StringWriter.)
+        err (StringWriter.)
+        run {:args args :dir (:dir ctx) :out out :err err}]
+    (swap! running conj run)
+    (try
+      (let [status (binding [*out* out
+                             *err* err]
+                     (with-in-str stdin
+                       (main/run args ctx)))]
+        (reset! last-run {:args args :dir (:dir ctx) :status status :err (lf (str err))})
+        {:status status :out (lf (str out)) :err (lf (str err))})
+      (finally
+        (swap! running disj run)))))
 
 (defn clojure-command
   "The command that runs Clojure the way the tests run, on babashka or the
