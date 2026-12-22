@@ -28,6 +28,18 @@
           (is (deref taken 5000 false))
           (is (= ["done"] (last @said))))))))
 
+(deftest start-debugger-race-test
+  (testing "a breakpoint reached before the server's done replacing the first init-debugger gets answered"
+    (with-client [client {:port *port*}]
+      (test-server/call-with-late-debugger
+       (fn []
+         (let [session (nrepl/clone-session client)]
+           (debug/start-debugger client session
+                                 (fn [{:keys [key]}]
+                                   (when key
+                                     (debug/debug-input client session key ":continue"))))
+           (is (= ":continue" (test-server/break! "(inc 1)" [] "2" [])))))))))
+
 (deftest instrument-test
   (test-server/call-with-temp-dir
    (fn [dir]

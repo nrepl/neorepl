@@ -24,6 +24,7 @@
 - [#142](https://github.com/nrepl/neorepl/pull/142): On Windows, `neorepl` and `neorepl server` start servers with Leiningen and the Clojure CLI, where only babashka's started.
 - [#142](https://github.com/nrepl/neorepl/pull/142): A failed test's file on babashka on Windows shows as a path there, not as `/C:/...`.
 - [#145](https://github.com/nrepl/neorepl/pull/145): On Windows, `neorepl` and `neorepl server` start shadow-cljs, taking `npx.cmd` where they took the `npx` next to it, which Windows can't run.
+- [#150](https://github.com/nrepl/neorepl/pull/150): The first evaluation to stop at a breakpoint after `,break`, `,break-at`, `,debug` or `#dbg` no longer hangs now and then.
 
 ## 0.7.0 (2026-12-12)
 
