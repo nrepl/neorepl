@@ -410,7 +410,16 @@
 
 (deftest tap-test
   (testing "the REPL without a terminal printing the value tapped last"
-    (is (str/includes? (:out (run-in *dir* "(tap> 42) (Thread/sleep 1000)\n,tap\n" "repl" "-p" (str *port*)))
+    ;; The REPL subscribes to taps without waiting for the answer, so the
+    ;; code waits for the subscription, and for its value to be on its way,
+    ;; ten seconds at most.
+    (is (str/includes? (:out (run-in *dir* (str "(def tap-test-wait #(loop [tries 1000] (when (and (pos? tries) (%)) (Thread/sleep 10) (recur (dec tries)))))\n"
+                                                "(tap-test-wait #(zero? (neorepl.test-server/tap-subscribers)))\n"
+                                                "(let [sent (neorepl.test-server/taps-sent)]"
+                                                " (tap> 42)"
+                                                " (tap-test-wait #(= sent (neorepl.test-server/taps-sent))))\n"
+                                                ",tap\n")
+                                     "repl" "-p" (str *port*)))
                        "Value: 42"))))
 
 (deftest settings-test

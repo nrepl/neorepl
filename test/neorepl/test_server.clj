@@ -307,6 +307,16 @@
   []
   (count @tap-subscriptions))
 
+(def ^:private tap-values-sent
+  (atom 0))
+
+(defn taps-sent
+  "How many tapped values wrap-fake-taps has sent its subscribers, for code
+  that waits for the one it tapped to be on its way, ahead of what the
+  server sends next."
+  []
+  @tap-values-sent)
+
 (def ^:private tap-ops
   #{"cider/tap-subscribe" "cider/tap-unsubscribe" "cider/tap-inspect"})
 
@@ -324,9 +334,11 @@
                   (transport/respond-to msg "cider/tap-value" {:summary (pr-str value)
                                                                :type (if (nil? value) "nil" (.getName (class value)))
                                                                :idx idx}
-                                        :status "cider/tap-value")))]
-        (swap! tap-subscriptions assoc id f)
+                                        :status "cider/tap-value")
+                  (swap! tap-values-sent inc)))]
+        ;; In that order, for code that waits for a subscriber before it taps.
         (add-tap f)
+        (swap! tap-subscriptions assoc id f)
         (transport/respond-to msg "cider/tap-subscribe" id :status "done"))
       "cider/tap-unsubscribe"
       (do (some-> (get @tap-subscriptions subscription) remove-tap)
