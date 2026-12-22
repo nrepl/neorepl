@@ -219,6 +219,11 @@ time, grouped by theme, not a batch.
   Open the PR first, then amend the link in.
 - PRs get rebase-merged, for a linear history. A change that's only to
   PLAN.md goes straight to main, without a PR.
+- [CodeRabbit](https://coderabbit.ai) reviews pull requests, by
+  `.coderabbit.yaml`: what to look for in each part of the code, and checks
+  for the CHANGELOG entry, tests on both runtimes, the scripting contract
+  and new dependencies. A rule added here that a reviewer could check goes
+  there too.
 - The help fits in 80 columns, which a test checks. Prose in docs,
   docstrings and comments doesn't use `--` as a dash.
 - `neorepl.main/version` reads `X.Y.Z-snapshot` between releases. A release
