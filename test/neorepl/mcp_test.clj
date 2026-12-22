@@ -7,6 +7,7 @@
             [neorepl.main :as main]
             [neorepl.mcp :as mcp]
             [neorepl.nrepl :as nrepl]
+            [neorepl.nrepl.symbols :as symbols]
             [neorepl.sessions :as sessions]
             [neorepl.test-server :as test-server :refer [*port* call-with-temp-dir spit-file with-client]])
   (:import (clojure.lang LineNumberingPushbackReader)
@@ -244,13 +245,41 @@
            (is (true? isError))
            (is (= "Cross-references take cider-nrepl on the server" (text {:result result})))))))))
 
+(deftest status-test
+  (testing "a call that can't do its job has the status and the message the command has"
+    (let [status #(select-keys (get-in % [:result :structuredContent]) [:status :message])]
+      (call-with-mcp
+       (fn [send receive]
+         (doseq [[id tool arguments command]
+                 [[1 "eval" {:code "1" :port 1} ["eval" "-p" "1" "1"]]
+                  [2 "doc" {:symbol "map" :port 1} ["doc" "-p" "1" "map"]]
+                  [3 "load" {:file "no-such.clj"} ["load" "no-such.clj"]]
+                  [4 "macroexpand" {:form "(when"} ["macroexpand" "-p" (str *port*) "(when"]]
+                  [5 "pst" {:session "no-such"} ["pst" "-p" (str *port*) "-s" "no-such"]]
+                  [6 "interrupt" {:session "no-such"} ["interrupt" "-p" (str *port*) "-s" "no-such"]]]]
+           (testing (str tool " " arguments)
+             (send (tool-call id tool arguments))
+             (let [response (receive)
+                   {:keys [out]} (apply test-server/run-in {:dir *dir* :sessions-file (sessions-file)} ""
+                                        (concat command ["--format" "json"]))]
+               (is (get-in response [:result :isError]))
+               (is (= (select-keys (json/read-str out) [:status :message]) (status response))))))
+         (testing "arguments that don't fit"
+           (send (tool-call 7 "eval" {}))
+           (is (= {:status "usage" :message "Missing code"} (status (receive)))))
+         (testing "a server that takes too long to answer"
+           (with-redefs [symbols/info (fn [& _] (throw (ex-info "No response" {:type ::nrepl/timeout})))]
+             (send (tool-call 8 "doc" {:symbol "map"}))
+             (is (= {:status "timeout" :message "No response"} (status (receive)))))))))))
+
 (deftest reload-test
   (call-with-mcp
    (fn [send receive]
      (testing "giving up once the timeout's up"
        (send (tool-call 1 "reload" {:namespaces ["neorepl.sample-sleepy"] :timeout 0.5}))
-       (let [{{:keys [isError] :as result} :result} (receive)]
+       (let [{{:keys [isError structuredContent] :as result} :result} (receive)]
          (is isError)
+         (is (= "timeout" (:status structuredContent)))
          (is (= "Gave up waiting after 0.5s, while the server may still be reloading" (text {:result result})))))
      (testing "what changed, or everything"
        (send (tool-call 2 "reload" {}))
@@ -265,9 +294,12 @@
    (fn [send receive]
      (testing "none, for a project without port files"
        (send (tool-call 1 "ports" {}))
-       (let [{{:keys [isError] :as result} :result} (receive)]
+       (let [{{:keys [isError structuredContent] :as result} :result} (receive)]
          (is (false? isError))
-         (is (= "No port files" (text {:result result}))))))))
+         (is (str/starts-with? (text {:result result}) "No nREPL port file"))
+         (is (= (json/read-str (:out (test-server/run-in {:dir *dir*} "" "ports" "--format" "json")))
+                structuredContent)
+             "as the command has it"))))))
 
 (deftest client-test
   (testing "a connection whose server went away gets replaced"

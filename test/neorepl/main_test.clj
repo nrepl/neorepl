@@ -1135,6 +1135,8 @@
       (is (= {:status 2 :out "{\"status\":\"usage\",\"message\":\"Unknown command: nosuch\"}\n" :err ""}
              (run-in *dir* "" "nosuch" "--format=json")))
       (is (= "" (:out (run-in *dir* "" "eval" "--format" "xml" "1")))))
+    (testing "mcp says right away that its options don't go together"
+      (is (= 2 (:status (run-in *dir* "" "mcp" "--host" "localhost")))))
     (testing "the ones that change something say ok too"
       (is (= {:status 0 :out "{:status \"ok\"}\n" :err ""}
              (run-command "sessions" "close" "contract-error" "--format" "edn"))))

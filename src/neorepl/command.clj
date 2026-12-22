@@ -80,12 +80,19 @@ and the like carry over from one call to the next.")
   (when (seq args)
     (throw (usage-error (str "Unexpected argument: " (first args))))))
 
-(defn connect [{:keys [url host port]} dir]
+(defn check-connection
+  "Throws a usage-error when the options saying where the server is don't go
+  together."
+  [{:keys [url host port]}]
   (cond
     (and url (or host port)) (throw (usage-error "--url doesn't go with --host or --port"))
+    (and host (not port)) (throw (usage-error "--host needs a --port"))))
+
+(defn connect [{:keys [url host port] :as options} dir]
+  (check-connection options)
+  (cond
     url (nrepl/connect url)
     port (nrepl/connect (cond-> {:port port} host (assoc :host host)))
-    host (throw (usage-error "--host needs a --port"))
     :else (discovery/connect dir)))
 
 (defn call-with-client
@@ -119,6 +126,16 @@ and the like carry over from one call to the next.")
     (case format
       "edn" (prn data)
       "json" (println (json/write-str data)))))
+
+(defn exit-status
+  "What a command whose result has status exits with."
+  [status]
+  (case status
+    "ok" 0
+    "usage" 2
+    ("no-server" "disconnected") 3
+    "timeout" 124
+    1))
 
 (defn print-rows
   "Prints items in format: as text, with each item's (row item), a vector
@@ -184,4 +201,4 @@ and the like carry over from one call to the next.")
               (some-> message warn)
               (run! warn (render/suggestion-lines (:suggestions result))))
           (emit format result))
-        (case status "ok" 0 "timeout" 124 "disconnected" 3 1)))))
+        (exit-status status)))))

@@ -126,6 +126,16 @@
 
        :else all))))
 
+(defn failure-status
+  "The status of a result, in edn and JSON, for what e, an ex-info neorepl
+  threw, says went wrong."
+  [e]
+  (case (:type (ex-data e))
+    ::no-server "no-server"
+    ::disconnected "disconnected"
+    ::timeout "timeout"
+    "error"))
+
 (defn close
   "Closes the client's connection. Requests still waiting get the
   disconnected status."
