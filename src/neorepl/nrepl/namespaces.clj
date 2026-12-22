@@ -161,12 +161,14 @@
   that, as reload/reload-changed does. The :timeout covers it all, and the session
   stays in its namespace. opts' :then, if any, gets the result of
   evaluating msg itself, rather than of reloading or loading the namespace,
-  and the opts with the :deadline, if there's one, for what to return."
+  which has no values, and the opts with the :deadline, if there's one, for what to return."
   [client {:keys [session] :as msg} name ns-msg {:keys [timeout reload? then] :or {then (fn [result _] result)} :as opts}]
   (let [opts (cond-> opts
                timeout (assoc :deadline (+ (System/currentTimeMillis) (long (* 1000 timeout)))))]
-    (or (when reload?
-          (reload/reload-changed client session opts))
-        (when name
-          (ensure-ns client session name ns-msg opts))
+    (or (some-> (or (when reload?
+                      (reload/reload-changed client session opts))
+                    (when name
+                      (ensure-ns client session name ns-msg opts)))
+                ;; msg didn't get to run.
+                (assoc :values []))
         (then (evaluation/evaluate client (cond-> msg name (assoc :ns name)) opts) opts))))

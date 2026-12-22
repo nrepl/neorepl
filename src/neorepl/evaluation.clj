@@ -17,6 +17,14 @@
   collect what it prints: what an error's message takes."
   2000)
 
+(defn- class-name
+  "The name of the class in ex, an nREPL server's :ex or :root-ex, which
+  has \"class \" in front, as Java's Class prints. nil when it's something
+  else: nbb's :ex is the whole error, printed, and Basilisp's the
+  traceback."
+  [ex]
+  (some->> ex (re-matches #"(?:class )?([^\s\"#(){}\[\]:]+)") second))
+
 (defn- add-response
   "Adds response to acc, keeping only the size of its output, and the end of
   its stderr, unless collect?"
@@ -37,7 +45,7 @@
     out (update :out-size + (count out))
     err (update :err-size + (count err))
     ns (assoc :ns ns)
-    (and ex (not (:ex acc))) (assoc :ex ex :root-ex root-ex)))
+    (and ex (not (:ex acc))) (assoc :ex (class-name ex) :root-ex (class-name root-ex))))
 
 (defn cut
   "s cut down to n characters, short of splitting a surrogate pair."
@@ -77,7 +85,9 @@
                   "disconnected" "Lost the connection to the nREPL server"
                   "error" (str "The server reported " (str/join ", " (sort (disj statuses "done" "error"))))
                   nil)]
-    (cond-> {:status status :values values :out (str/join out) :err (or err-end (str/join err)) :ns ns}
+    (cond-> {:status status :values values :out (str/join out) :err (or err-end (str/join err))
+             ;; Blank from nbb after an error.
+             :ns (not-empty ns)}
       truncated? (assoc :truncated true)
       ex (assoc :ex ex :root-ex root-ex)
       message (assoc :message message))))

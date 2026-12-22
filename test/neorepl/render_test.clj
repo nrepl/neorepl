@@ -6,6 +6,11 @@
             [neorepl.render :as render]
             [neorepl.settings :as settings]))
 
+(deftest data-test
+  (is (= {:status "ok" :causes [{:class "E"}] :macro false :values ["nil"] :refs []}
+         (render/data {:status "ok" :ns nil :causes [{:class "E" :data nil}] :macro false :values ["nil"] :refs []})))
+  (is (= [nil 1] (render/data [nil 1])) "a list keeps its places"))
+
 (deftest doc-text-test
   (testing "like clojure.repl/doc"
     (is (= "clojure.core/map\n([f] [f coll])\n  Maps."

@@ -5,6 +5,16 @@
             [neorepl.lexer :as lexer]
             [neorepl.settings :as settings]))
 
+(defn data
+  "x, a result, as edn and JSON have it: without the keys whose value is
+  nil, at any depth, so that what the server didn't say is always left out."
+  [x]
+  (cond
+    (map? x) (into {} (keep (fn [[k v]] (when (some? v) [k (data v)]))) x)
+    (vector? x) (mapv data x)
+    (sequential? x) (map data x)
+    :else x))
+
 (defn doc-pieces
   "info as pieces of text, each [text] or [text style], the way
   clojure.repl/doc prints it, minus the dashes: the name a :heading, the

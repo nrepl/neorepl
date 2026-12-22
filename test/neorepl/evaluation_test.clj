@@ -1,6 +1,6 @@
 (ns neorepl.evaluation-test
   (:require [clojure.string :as str]
-            [clojure.test :refer [deftest is testing use-fixtures]]
+            [clojure.test :refer [are deftest is testing use-fixtures]]
             [neorepl.evaluation :as evaluation]
             [neorepl.nrepl :as nrepl]
             [neorepl.test-server :as test-server :refer [*port* with-client]]))
@@ -74,7 +74,19 @@
       (testing "shadow-cljs's word for ClojureScript code that threw"
         (is (= "eval-error" (:status (evaluate {:op "eval" :code ":repl/exception!"} {})))))
       (testing "nbb's, an :ex without eval-error"
-        (is (= "eval-error" (:status (evaluate {:op "eval" :code "(nbb-throw)"} {}))))))))
+        (let [result (evaluate {:op "eval" :code "(nbb-throw)"} {})]
+          (is (= "eval-error" (:status result)))
+          (is (nil? (:ex result)) "which has the error, not its class")
+          (is (nil? (:ns result)) "with a blank namespace"))))))
+
+(deftest class-name-test
+  (are [ex class] (= class (#'evaluation/class-name ex))
+    "class clojure.lang.Compiler$CompilerException" "clojure.lang.Compiler$CompilerException"
+    "java.lang.Exception" "java.lang.Exception"
+    "class my_app.core.My_Error" "my_app.core.My_Error"
+    "#error {:message \"boom\", :data {}}" nil
+    "Traceback (most recent call last):\n  File \"x.py\", line 1\nValueError: boom\n" nil
+    nil nil))
 
 (deftest many-forms-test
   (with-client [client {:port *port*}]

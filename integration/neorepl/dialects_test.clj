@@ -2,7 +2,8 @@
   "neorepl against the servers of other Clojure dialects, which jack-in
   doesn't start: nbb's, with nbb from npm, and Basilisp's, in a venv. They
   take Node and npm, and Python 3."
-  (:require [clojure.java.io :as io]
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [neorepl.discovery :as discovery]
@@ -42,7 +43,16 @@
      (testing "with an error"
        (let [{:keys [status err]} (run server "eval" "(demo.core/boom 1)")]
          (is (= 1 status))
-         (is (str/includes? err "boom")))))))
+         (is (str/includes? err "boom")))
+       ;; nbb's :ex is the whole error and its :ns blank, and Basilisp's
+       ;; :ex the traceback.
+       (testing "whose class they don't say"
+         (let [{:keys [out]} (run server "eval" "--format" "edn" "(demo.core/boom 1)")
+               result (edn/read-string out)]
+           (is (= "eval-error" (:status result)))
+           (is (str/includes? (:err result) "boom"))
+           (is (not-any? result [:ex :root-ex]))
+           (is (not= "" (:ns result)))))))))
 
 (deftest load-test
   ;; nbb's load-file gives a value for each form.

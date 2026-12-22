@@ -113,11 +113,12 @@ and the like carry over from one call to the next.")
   (print-err (str line "\n")))
 
 (defn emit
-  "Prints data in format, edn or json."
+  "Prints data in format, edn or json, as render/data has it."
   [format data]
-  (case format
-    "edn" (prn data)
-    "json" (println (json/write-str data))))
+  (let [data (render/data data)]
+    (case format
+      "edn" (prn data)
+      "json" (println (json/write-str data)))))
 
 (defn print-rows
   "Prints items in format: as text, with each item's (row item), a vector

@@ -85,7 +85,7 @@
         (do (transport/respond-to msg :ns "cljs.user" :value "true")
             (transport/respond-to msg :status "done"))
         (= "(nbb-throw)" code) (do (transport/respond-to msg :err "bad\n")
-                                   (transport/respond-to msg :ex "#error {:message \"bad\"}")
+                                   (transport/respond-to msg :ex "#error {:message \"bad\"}" :ns "")
                                    (transport/respond-to msg :status "done"))
         :else (handler msg)))))
 
