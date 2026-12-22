@@ -222,7 +222,9 @@
   (when (and (not (windows?)) (jack-in/on-path? "npx"))
     (call-with-temp-dir
      (fn [dir]
-       (let [with-server #(jack-in/with-server dir ["npx" "-c" "echo 1 > .nrepl-port; echo 'nREPL server started on port 1 on host x'; sleep 60"] ".nrepl-port"
+       (let [;; npm 12 prints the command it runs, which mustn't read as the
+             ;; line that says the server's up, so the quotes split a word.
+             with-server #(jack-in/with-server dir ["npx" "-c" "echo 1 > .nrepl-port; echo 'nREPL server sta''rted on port 1 on host x'; sleep 60"] ".nrepl-port"
                             (fn [_])
                             %)
              gone? #(not (.isAlive (doto % (-> .onExit (deref 5000 nil)))))]
