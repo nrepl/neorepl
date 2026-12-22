@@ -60,7 +60,7 @@
   whether it's an error."
   ([text data] (result text data false))
   ([text data error?]
-   {:text text :data data :error? error?}))
+   {:text text :data (render/data data) :error? error?}))
 
 (defn- error
   "A tool's result saying it failed, and why."

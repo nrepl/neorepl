@@ -44,7 +44,7 @@ and the map to standard error.
 | `status` | Exit status | Meaning |
 |---|---|---|
 | `ok` | 0 | It worked |
-| `eval-error` | 1 | The code threw. `err` has the error, `ex` and `root-ex` the classes |
+| `eval-error` | 1 | The code threw. `err` has the error, `ex` and `root-ex` the names of the classes, when the server says, which nbb and Basilisp don't |
 | `interrupted` | 1 | Something interrupted the evaluation |
 | `failed` | 1 | It ran and the answer is no: a test didn't pass, a delimiter doesn't balance, a function can't be traced |
 | `not-found` | 1 | There's nothing to show: no such var, no completions, no error yet |
@@ -58,7 +58,8 @@ and the map to standard error.
 
 edn and JSON have the same keys, keywords in edn. Clojure values come as the
 text the server printed, so `values` is a list of strings, and so are
-`arglists`. A key whose value the server didn't give is left out, or `nil`.
+`arglists`. A key there's no value for is left out, rather than `nil` or
+`null`.
 
 ## What each command prints
 
@@ -67,7 +68,7 @@ evaluating ones when it doesn't.
 
 | Command | Keys |
 |---|---|
-| `eval`, `load` | `values`, `out`, `err`, `ns` the session ends up in, `ex` and `root-ex` for an error, `suggestions` for a name that isn't there, `truncated` when `--max-output` cut something, `message` when it didn't run to the end |
+| `eval`, `load` | `values`, `out`, `err`, `ns` the session ends up in, for `eval` that gives a value, `ex` and `root-ex` for an error, `suggestions` for a name that isn't there, `truncated` when `--max-output` cut something, `message` when it didn't run to the end |
 | `test`, `retest` | `out`, `err`, `summary` and `failures`, see below, `elapsed-ms` when the server says, `truncated`, and `message` when the tests didn't run |
 | `inspect` | `text`, the inspector's view, and for code what `eval` has but the `values` |
 | `doc` | `ns`, `name`, `arglists`, `doc`, `file`, `line`, `column`, `macro` for a macro, `special-form` and its `forms` for a special form, `class` for a Java class or member |

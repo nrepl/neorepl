@@ -78,7 +78,9 @@
           result (edn/read-string out)]
       (is (= 1 status))
       (is (= "eval-error" (:status result)))
-      (is (= "class java.lang.ArithmeticException" (:ex result)))))
+      (is (= ["java.lang.ArithmeticException" "java.lang.ArithmeticException"] ((juxt :ex :root-ex) result)))
+      (testing "without the namespace, which the server only says with a value"
+        (is (not (contains? result :ns))))))
   (testing "the fixes to try for a name that isn't there"
     (let [{:keys [status err]} (run "(mapp inc [1])")]
       (is (= 1 status))
@@ -276,6 +278,10 @@
           (is (= "" out))
           (is (str/includes? err "Unable to resolve symbol: whom"))
           (is (str/ends-with? err "Reloading what changed failed\n")))
+        (is (= {:status "error" :values []}
+               (select-keys (edn/read-string (:out (test-server/answering-reloads :error
+                                                     #(run "-s" "reload" "--reload" "--format" "edn" "1"))))
+                            [:status :values])))
         (is (= (inc before) @test-server/reloads))))))
 
 (deftest eval-in-ns-test
@@ -358,7 +364,7 @@
   (testing "structured output"
     (let [file (spit-file *dir* "src/demo/value.clj" "(ns demo.value)\n:a\n(range 10)")]
       ;; load-file doesn't say which namespace the session's in.
-      (is (= {:status "ok" :values ["(0 1 2"] :out "" :err "" :ns nil :truncated true}
+      (is (= {:status "ok" :values ["(0 1 2"] :out "" :err "" :truncated true}
              (edn/read-string (:out (run-command "load" "--format" "edn" "--max-output" "6" (str file))))))))
   (testing "a file that doesn't balance, said as neorepl check would, rather than the reader's REPL:3:1"
     (let [file (str (spit-file *dir* "src/demo/unbalanced.clj" "(ns demo.unbalanced)\n(defn f []\n"))]
@@ -1086,6 +1092,7 @@
         ;; The arguments, the exit status, the status and keys that are there.
         cases [[(into ["eval" "-s" "contract" "1"] server) 0 "ok" #{:values :out :err :ns}]
                [(into ["eval" "(/ 1 0)"] server) 1 "eval-error" #{:values :out :err :ex}]
+               [(into ["eval" "--ns" "no.such" "1"] server) 1 "eval-error" #{:values :out :err :ex}]
                [(into ["eval" "--timeout" "0.1" "(Thread/sleep 5000)"] server) 124 "timeout" #{:message}]
                [["eval"] 2 "usage" #{:message}]
                [["eval" "-p" (str (test-server/free-port)) "1"] 3 "no-server" #{:message}]
@@ -1119,7 +1126,9 @@
             (is (map? data))
             (is (= status (:status data)))
             (is (= (zero? code) (= "ok" (:status data))))
-            (is (set/subset? ks (set (keys data))))))))
+            (is (set/subset? ks (set (keys data))))
+            (is (not-any? #(and (map-entry? %) (nil? (val %))) (tree-seq coll? seq data))
+                "with what there's no value for left out")))))
     (testing "a command line that doesn't parse, in the format it asks for"
       (is (= {:status 2 :out "{:status \"usage\", :message \"Unknown option: --bogus\"}\n" :err ""}
              (run-in *dir* "" "eval" "--bogus" "--format" "edn")))
