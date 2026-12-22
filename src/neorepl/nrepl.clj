@@ -87,6 +87,15 @@
         (throw e)))
     id))
 
+(defn keep-handling!
+  "Has handler get what else comes for id, a message's that's done, for a
+  server that goes on answering after it's said so. For a handler to call
+  when it gets the done, before the next response is read."
+  [{:keys [pending]} id handler]
+  ;; There's none to come once the connection's gone.
+  (swap! pending #(some-> % (assoc id handler)))
+  nil)
+
 (defn request
   "Sends msg and waits for all of its responses, returning them as a vector.
   Throws when the connection drops or when the responses don't arrive within

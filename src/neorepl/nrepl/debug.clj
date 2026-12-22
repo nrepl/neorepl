@@ -58,8 +58,11 @@
   there before. And init-debugger answers nothing, so it's sent twice: the
   second takes the place of the first, and the done that tells the first
   is the answer. With another request in between, since two that get there
-  together both tell the client before them, and neither the other. Goes
-  on after wait-ms in all, 2000 unless opts say, without that answer."
+  together both tell the client before them, and neither the other. The
+  server says done before the second has taken over, though, so a breakpoint
+  right after can still ask as the first, which handler goes on answering
+  for (cider-nrepl before 0.66). Goes on after wait-ms in all, 2000 unless
+  opts say, without that answer."
   ([client session handler] (start-debugger client session handler {}))
   ([client session handler {:keys [wait-ms] :or {wait-ms 2000}}]
    (let [msg {:op (debug-op client "init-debugger") :session session}
@@ -71,7 +74,8 @@
          answered (atom false)
          handle (fn [response]
                   (if (and (nrepl/done? response) (compare-and-set! answered false true))
-                    (deliver there true)
+                    (do (nrepl/keep-handling! client (:id response) handler)
+                        (deliver there true))
                     (handler response)))]
      (nrepl/send! client msg handle)
      (try

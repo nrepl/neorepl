@@ -111,10 +111,9 @@ A few things in the tests break in ways that look unrelated to the change:
   colors with a regex like `\u001b\[33[;0-9]*m`.
 
 Some CI jobs fail now and then without anything being wrong: `kill-test`
-timing out on bb 1.13.227 on macOS, `debugger-test` hanging in the
-integration jobs on Linux, a lookup or a server's start outlasting its wait
-in the integration jobs on Windows, and macOS jobs cancelled before they
-start, when GitHub has no runner for them. Rerun the failed jobs once
+timing out on bb 1.13.227 on macOS, a lookup or a server's start outlasting
+its wait in the integration jobs on Windows, and macOS jobs cancelled before
+they start, when GitHub has no runner for them. Rerun the failed jobs once
 before believing them. The source lookups timing out on bb were babashka
 downloading its own dependencies the first time it's asked for a built-in
 var's source, which the workflow has it do before the tests now.

@@ -670,6 +670,28 @@
       [answer (debug-ask {:input-type "expression" :prompt "Expression to evaluate: "})]
       answer)))
 
+(def ^:private init-debugger-gate
+  "While call-with-late-debugger runs, the promises :open, which an
+  init-debugger waits for between telling the client before it and taking
+  its place, and :taken, for once it has."
+  (atom nil))
+
+(defn call-with-late-debugger
+  "Calls f with a debugger that has no client yet, and whose second one only
+  takes the first's place once f returns, after the first is told, as
+  cider-nrepl's before 0.66 can be late to. Returns once it has, so that it
+  doesn't replace a later test's."
+  [f]
+  (let [{:keys [open taken] :as gate} {:open (promise) :taken (promise)}]
+    (swap! debugger assoc :msg nil)
+    (reset! init-debugger-gate gate)
+    (try
+      (f)
+      (finally
+        (deliver open true)
+        (deref taken 5000 nil)
+        (reset! init-debugger-gate nil)))))
+
 (defn wrap-fake-debugger
   "cider-nrepl's debugger, roughly: init-debugger takes the breakpoints
   break! has the client stop at, debug-input answers them, and evaluating
@@ -681,10 +703,16 @@
     (case op
       ;; Telling the client before it's done, which one that's gone
       ;; doesn't hear.
-      "init-debugger" (when-let [before (:msg (first (swap-vals! debugger assoc :msg msg)))]
-                        (try
-                          (transport/respond-to before :status "done")
-                          (catch Exception _ nil)))
+      "init-debugger" (let [{:keys [open taken]} (when (:msg @debugger) @init-debugger-gate)
+                            tell #(try
+                                    (transport/respond-to % :status "done")
+                                    (catch Exception _ nil))]
+                        (if open
+                          (do (tell (:msg @debugger))
+                              (deref open 20000 nil)
+                              (swap! debugger assoc :msg msg)
+                              (deliver taken true))
+                          (some-> (:msg (first (swap-vals! debugger assoc :msg msg))) tell)))
       "debug-input" (some-> (get-in @debugger [:answers key]) (deliver input))
       "debug-instrumented-defs"
       (transport/respond-to msg :status "done"
