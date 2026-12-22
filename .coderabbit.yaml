@@ -1,0 +1,296 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# How CodeRabbit reviews neorepl's pull requests. The rules it holds a
+# change to are AGENTS.md's, and the instructions below say where each
+# part of the code tends to go wrong.
+language: en-US
+tone_instructions: >-
+  Terse and concrete. State the defect, the input that triggers it and
+  what happens. No praise, no summaries of the change, no emojis, no
+  hedging. If you are not sure something is a bug, say what would tell.
+
+reviews:
+  profile: chill
+  # The description is written by hand and stays that way.
+  high_level_summary: false
+  collapse_walkthrough: true
+  changed_files_summary: false
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  related_issues: false
+  related_prs: false
+  suggested_labels: false
+  suggested_reviewers: false
+  in_progress_fortune: false
+  poem: false
+  review_status: false
+  auto_review:
+    enabled: true
+    drafts: false
+  # Nothing gets pushed to a branch on the reviewer's initiative.
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    simplify:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+  path_filters:
+    - "!site/casts/**"
+    - "!site/static/**"
+    - "!doc/images/**"
+    - "!**/*.gif"
+    - "!**/*.cast"
+    - "!spike/**"
+  tools:
+    # CI runs clj-kondo. These cover what it doesn't.
+    actionlint:
+      enabled: true
+    zizmor:
+      enabled: true
+    shellcheck:
+      enabled: true
+    gitleaks:
+      enabled: true
+    yamllint:
+      enabled: false
+    markdownlint:
+      enabled: false
+    languagetool:
+      enabled: false
+  pre_merge_checks:
+    title:
+      mode: warning
+      requirements: >-
+        Imperative mood, under 70 characters, no issue or PR numbers, no
+        trailing period, no "feat:" or "fix:" prefix.
+    description:
+      mode: "off"
+    issue_assessment:
+      mode: warning
+    custom_checks:
+      - name: Changelog entry
+        mode: warning
+        instructions: >-
+          Pass if the PR changes nothing a user of neorepl could notice:
+          only tests, CI, PLAN.md, AGENTS.md, .coderabbit.yaml, comments,
+          or a refactoring with no change in behaviour. Otherwise the PR
+          must add a line under "## main (unreleased)" in CHANGELOG.md, in
+          the commit that makes the change, that starts with a link to this
+          PR, like "- [#34](https://github.com/nrepl/neorepl/pull/34): ...",
+          and is one sentence. A fix to something added since the last
+          release may instead reword that feature's existing entry. Fail if
+          the entry is missing, links to another PR, or is in a commit of
+          its own.
+      - name: Tests on both runtimes
+        mode: warning
+        instructions: >-
+          Pass if the PR changes no behaviour of the code under src. A
+          change in behaviour needs a test under test/ that fails without
+          it, written so that it runs on the JVM and on babashka (no
+          reader conditional or runtime check that skips it on one of
+          them, unless a comment says why that runtime can't do it). If
+          the behaviour depends on what a server answers (anything under
+          src/neorepl/nrepl/, jack_in.clj, discovery.clj, js_stack.clj),
+          it also needs a test under integration/. Fail when either is
+          missing, naming the behaviour that's untested.
+      - name: The scripting contract
+        mode: error
+        instructions: >-
+          site/content/docs/scripting.md is a contract for what the
+          commands print with --format edn and json, what they exit with,
+          and the MCP tools and their arguments. Fail if the PR renames or
+          removes a key, changes a value's type, changes what an exit
+          status means, renames or removes a command, an option, an MCP
+          tool or one of its arguments, or makes a command print anything
+          other than one map with a "status" that is "ok" exactly when it
+          exits with 0. Adding keys, commands, tools and statuses for
+          failures passes, as long as scripting.md documents them in the
+          same PR. Pass if the PR touches none of this.
+      - name: No new runtime dependency
+        mode: error
+        instructions: >-
+          Fail if the PR adds anything to :deps in deps.edn, or has a file
+          under src require or import a library other than Clojure itself,
+          nrepl, org.jline and the JDK. Aliases in deps.edn (:test,
+          :build and the like) and bb.edn tasks may have their own. Pass
+          otherwise.
+  path_instructions:
+    - path: "**"
+      instructions: |
+        neorepl is a terminal nREPL client. The same source runs on the
+        JVM and on babashka 1.13.227 or later, and in-process inside a
+        user's project on Clojure 1.10. AGENTS.md has the layout and the
+        rules, and PLAN.md's "What we verified" says what real servers
+        answer: a change that contradicts a note there is a finding.
+
+        Report, most severe first:
+        1. Bugs: an input or a sequence of events that gives a wrong
+           result, a hang, an exception or a leaked thread or process.
+           Give the input.
+        2. Broken project rules (below).
+        3. A behaviour change with no test, or with a test that passes
+           without the change.
+
+        Don't report: style, naming, formatting or line length in code
+        (clj-kondo and the maintainer have those), missing docstrings,
+        "consider extracting" refactorings, defensive nil checks for
+        values that can't be nil, or anything a general Clojure style
+        guide would say. Long lines and long functions are the house
+        style. Don't suggest adding a library. Don't restate what the
+        code does.
+
+        Rules that hold everywhere:
+        - Clojure 1.10 APIs only. These are findings in src: parse-long,
+          parse-double, parse-boolean, parse-uuid, update-vals,
+          update-keys, random-uuid, abs, iteration, NaN?, infinite?,
+          partitionv, partitionv-all, splitv-at, stream-seq!,
+          stream-reduce!, clojure.math, clojure.java.process, the
+          :as-alias require option, and Class/method or Class/new values
+          (Clojure 1.12's qualified methods).
+        - babashka: no gen-class, no AOT, no proxy, reify only of
+          interfaces babashka has, and only classes babashka exposes. A new import in src deserves a look:
+          say when you can't tell that babashka 1.13.227 has the class.
+          Where the runtimes differ the file is .cljc with :bb and :clj
+          branches, and both branches must do the same thing.
+        - Prose in docs, docstrings, comments and messages doesn't use
+          "--" as a dash.
+        - Every wait has a limit or a way to be interrupted. A new deref,
+          .take or .waitFor without one is a finding unless the comment
+          next to it says what ends it.
+    - path: "src/neorepl/{nrepl,evaluation,sessions,shutdown}.clj"
+      instructions: |
+        The connection. One reader thread hands responses to the handler
+        registered for their id, and handlers run on that thread. Look
+        for: a handler that blocks or sends a request and waits for its
+        answer (it would wait on its own thread), a handler that's never
+        removed, a promise or queue nobody delivers to when the
+        connection drops, responses that arrive after "done", after an
+        interrupt or after the caller gave up, two threads writing to the
+        transport, and state read outside the lock that guards it. A
+        timeout throws an ex-info of type :neorepl.nrepl/timeout and a
+        dropped connection :neorepl.nrepl/disconnected: callers tell them
+        apart, so a new failure needs the right one. Cleanup registered
+        with shutdown runs when neorepl is killed, so it can't wait for
+        long or assume the server still answers.
+    - path: "src/neorepl/{nrepl/**,hints.clj,js_stack.clj,lookups.clj}"
+      instructions: |
+        What neorepl asks of a server. A feature uses cider-nrepl's op
+        when the server has it, nREPL's built-in op next, and evaluating
+        code last. Check that every rung still works, and what a server
+        with none of the ops gets (babashka, nbb, Basilisp, an old
+        cider-nrepl): a clear message, never an exception or a hang.
+
+        For code built as a string and evaluated on the server:
+        - It runs in a session of neorepl's own, never the user's, so
+          the user's *1, *2, *3 and *e stay put. Sending an eval with the
+          user's session for a lookup is a finding.
+        - Every symbol is fully qualified (clojure.core/require,
+          clojure.core/let), since the session can be in a namespace that
+          doesn't refer clojure.core. ClojureScript needs a reader
+          conditional there, as its require only works unqualified.
+        - Anything from the user spliced into code goes through pr-str
+          and is turned into what's needed on the server, as with
+          (symbol %s). String concatenation of user text into code is a
+          finding: say what input breaks out of it.
+        - Its value is read back with clojure.edn, so it has to print as
+          plain data.
+        A dependency between these namespaces goes one way: ops.clj
+        requires none of the others.
+    - path: "src/neorepl/{editor.cljc,repl.clj,repl/**,inspector.clj,stacktrace.clj,ns_browser.clj,spec_browser.clj,browser.clj,debugger.clj,theme.clj,paredit.clj,repair.clj,lexer.clj,render.clj}"
+      instructions: |
+        The terminal. For anything that takes input or a cursor position,
+        walk through: empty input, the cursor at either end, unbalanced
+        and unfinished input (an open string, a lone backslash, a reader
+        macro at the end), characters outside the BMP and combining
+        characters (an index into a string is not a column, and
+        .codePointCount is not a width), vi keys as well as emacs keys,
+        and no terminal at all, where there's no line editor and no ANSI
+        escape may be printed. editor.cljc is the only namespace that may
+        touch JLine, and only the JLine classes babashka exposes. The
+        lexer classifies text without reading it: read-string or
+        clojure.edn/read-string on what the user typed is a finding, as
+        the reader evaluates #= and fails on unfinished input. Output
+        from other threads goes through the REPL's agent, never straight
+        to *out* while the line editor has the terminal. A new setting or
+        style has to appear in the ,set listing, in theme.clj's terminal
+        theme and palette, and in site/content/docs/repl.md.
+    - path: "src/neorepl/{main.clj,command.clj,commands/**,mcp.clj,tool.cljc,cli.clj,json.clj}"
+      instructions: |
+        What scripts and agents see, which site/content/docs/scripting.md
+        fixes as a contract. Besides the pre-merge check for it, walk the
+        failure paths of anything changed: no server, a session that
+        isn't there, a request that times out, arguments that don't
+        parse, an ex-info without a :type. Each must print one map in the
+        format asked for and exit with the status the page gives (2 for
+        usage, 3 for no server, 124 for a timeout, 1 otherwise), with
+        nothing but that map on stdout. Help text fits in 80 columns. A
+        command or option added here also goes in the REPL's comma
+        command when it makes sense there, the MCP tool, tool.cljc, the
+        manual's page, skills/neorepl/SKILL.md and doc/agents.md: name
+        the ones the PR missed. JSON and option parsing are done by hand
+        on purpose.
+    - path: "src/neorepl/{jack_in.clj,discovery.clj}"
+      instructions: |
+        Starting and finding servers. Child processes must stop when
+        neorepl does, however it's stopped, and a port file neorepl's
+        server left behind gets removed unless another server's taken it
+        over. On Windows only names with a PATHEXT extension are
+        programs, batch files run through cmd with their own quoting
+        rules, the Clojure CLI may be a PowerShell module, there's no
+        SIGTERM and lines end with \r\n. Text from a project's files or
+        the user's options that ends up on a command line needs quoting
+        for the shell that runs it: say what value breaks it.
+    - path: "{test,integration}/**"
+      instructions: |
+        Tests run on the JVM and on babashka, on Linux, macOS and
+        Windows, and CI has slow runners. A new Thread/sleep is a finding
+        unless the delay is what's being tested: wait for the condition
+        with a limit instead. So is an assertion on exact timing, on the
+        order of things two threads do, or on output that ends lines
+        without going through test-server/lf. Tests of the line editor
+        match colors with a regex like \u001b\[33[;0-9]*m, since JLine
+        only writes what changed. A fake in test_server.clj that answers
+        differently from what PLAN.md says the real server answers is a
+        finding. Check that a new test would fail without the change it
+        comes with.
+    - path: "site/content/docs/**"
+      instructions: |
+        The manual. Check it against the code in the same PR: an option,
+        key, setting or status the page names has to exist and do what
+        the page says, and the examples have to be commands that run.
+        scripting.md is the contract, so nothing there gets reworded into
+        a different promise. The site builds with Hugo's
+        --panicOnWarning: a broken ref or shortcode fails the deploy.
+        Don't comment on prose style.
+    - path: "CHANGELOG.md"
+      instructions: |
+        An entry is one sentence that starts with a link to its PR, under
+        "main (unreleased)", and says what changed for the user, not how.
+        A few bullets under it are fine when one sentence can't carry it.
+        Entries for the same unreleased feature get folded into one.
+    - path: ".github/workflows/**"
+      instructions: |
+        Third-party actions pinned to a version, no secrets in pull
+        request jobs, least permissions. A step that downloads something
+        retries or is cached, since Maven Central answers 429 now and
+        then. Jobs that can hang have timeout-minutes.
+
+chat:
+  art: false
+  auto_reply: true
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - AGENTS.md
+      - PLAN.md
+      - site/content/docs/scripting.md
+  learnings:
+    scope: local
+  web_search:
+    enabled: true
