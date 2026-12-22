@@ -60,6 +60,18 @@ jobs:
       - uses: DeLaGuardo/setup-clojure@13.7.0
         with:
           bb: ${{ matrix.bb }}
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.deps.clj
+          key: bb-${{ runner.os }}-${{ matrix.bb }}
+      # babashka resolves its own dependencies the first time it's asked for
+      # the source of a built-in var, which takes longer than a lookup waits
+      # when they have to be downloaded.
+      - name: Fetch what babashka reads its sources from
+        shell: bash
+        run: for try in 1 2 3; do bb -e "(require 'clojure.repl) (clojure.repl/source-fn 'when)" && exit 0; sleep 30; done; exit 1
       - run: bb test
 
   # Against real servers: nREPL with cider-nrepl, started by the Clojure CLI
@@ -98,6 +110,12 @@ jobs:
             ~/.cache/pip
           key: integration-${{ runner.os }}-${{ hashFiles('deps.edn', 'src/neorepl/jack_in.clj', 'integration/neorepl/cljs_servers_test.clj', 'integration/neorepl/dialects_test.clj') }}
           restore-keys: integration-${{ runner.os }}-
+      # babashka resolves its own dependencies the first time it's asked for
+      # the source of a built-in var, which takes longer than a lookup waits
+      # when they have to be downloaded.
+      - name: Fetch what babashka reads its sources from
+        shell: bash
+        run: for try in 1 2 3; do bb -e "(require 'clojure.repl) (clojure.repl/source-fn 'when)" && exit 0; sleep 30; done; exit 1
       - run: bb ${{ matrix.task }}
 
   # Jack-in on Windows, where the build tools are batch files and programs
@@ -145,6 +163,12 @@ jobs:
             ~/.deps.clj
           key: integration-${{ runner.os }}-${{ hashFiles('deps.edn', 'src/neorepl/jack_in.clj') }}
           restore-keys: integration-${{ runner.os }}-
+      # babashka resolves its own dependencies the first time it's asked for
+      # the source of a built-in var, which takes longer than a lookup waits
+      # when they have to be downloaded.
+      - name: Fetch what babashka reads its sources from
+        shell: bash
+        run: for try in 1 2 3; do bb -e "(require 'clojure.repl) (clojure.repl/source-fn 'when)" && exit 0; sleep 30; done; exit 1
       - run: bb ${{ matrix.task }} ${{ matrix.tests }}
 
   # The jar for Clojars and the uberjar the releases carry: that they build,
