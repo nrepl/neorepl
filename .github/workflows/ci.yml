@@ -37,7 +37,14 @@ jobs:
             ~/.m2/repository
             ~/.gitlibs
             ~/.deps.clj
-          key: deps-${{ runner.os }}-${{ hashFiles('deps.edn') }}
+          # A cache for each Clojure, since the first job to finish saves
+          # it, and the others would download theirs on every run.
+          key: deps-${{ runner.os }}-clojure-${{ matrix.clojure }}-${{ hashFiles('deps.edn') }}
+          restore-keys: deps-${{ runner.os }}-clojure-${{ matrix.clojure }}-
+      # Maven Central answers 429 now and then.
+      - name: Fetch the dependencies
+        shell: bash
+        run: for try in 1 2 3; do bb clojure -P -M:test:${{ matrix.clojure }} && exit 0; sleep 30; done; exit 1
       - run: bb test:jvm :${{ matrix.clojure }}
 
   babashka:
