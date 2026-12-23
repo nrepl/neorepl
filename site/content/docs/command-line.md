@@ -140,6 +140,30 @@ neorepl test my.app-test my.app.db-test
 neorepl test --format json my.app-test/start-test
 ```
 
+`neorepl test --watch` stays around and runs them again whenever you save a
+Clojure file. It reloads what changed first, as `neorepl reload` does, then
+reruns the tests that didn't pass the last time and, once they do, all the
+ones you asked for:
+
+```shell
+neorepl test --watch
+neorepl test --watch my.app-test
+```
+
+When a file doesn't balance or compile, it says so and waits for the next
+save. It watches the directories on the server's classpath, like `src` and
+`test`, for `.clj`, `.cljc` and `.bb` files, and goes on until you press
+Ctrl-C or the server goes away, when it exits with 3. The tests run in a server that's already
+up, so there's no JVM to wait for. It's for Clojure sessions, and only
+prints text. A test that writes Clojure files into those directories sets it
+off again each time.
+
+Without cider-nrepl, as on babashka, it starts with the code the server has
+loaded, so reload what you changed before that yourself. After that it
+reloads the files that changed, when their namespaces are loaded, but not
+the namespaces that use them, so one that uses a macro you changed needs
+saving too.
+
 In a session in ClojureScript they run the ClojureScript tests, which takes
 cider-nrepl, 0.64 or later on shadow-cljs. An error there has its frames
 from the JavaScript stack, like `pst`'s.

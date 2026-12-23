@@ -20,8 +20,8 @@ issues filed upstream.
   `code.clj` has the ones that run code in a session (`eval`, `load`,
   `test`, `retest`, `inspect`, `interrupt`, `sessions`), `lookup.clj` the ones that
   ask about code (`doc`, `source`, `refs`, `reload`, `trace` and so on),
-  `servers.clj` has `ports`, `server` and `repl`, and `check.clj` has
-  `check`. `command.clj` has what they share: the common options,
+  `servers.clj` has `ports`, `server` and `repl`, `check.clj` has `check`,
+  and `watch.clj` is `test --watch`. `command.clj` has what they share: the common options,
   connecting, and reporting a result in the format asked for.
 - `repl.clj`: the REPL, with the line editor on a terminal and plain lines
   elsewhere. Under `repl`, `breakpoints.clj` has the commands that have the
@@ -40,6 +40,7 @@ issues filed upstream.
   there requires the ones it builds on, never the other way round, and
   `ops.clj` requires none of them. `javadoc.clj` turns a Javadoc's
   HTML into text.
+- `watch.clj` notices that the project's files changed.
 - `lookups.clj` is what the commands and the REPL share, `render.clj`
   turns it into text, and `hints.clj` finds what could fix an error.
 - `mcp.clj`: the MCP server, over the same features as the commands.

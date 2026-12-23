@@ -309,7 +309,7 @@
          fixed ", repaired from the indentation"
          fix-error (str ", left alone: " fix-error))))
 
-(defn- counted [n word]
+(defn counted [n word]
   (str n " " word (when-not (= 1 n) "s")))
 
 (defn reload-text

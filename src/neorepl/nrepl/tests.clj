@@ -304,6 +304,26 @@
                         :else {:ns-query (cond-> {:project? "true"}
                                            (not loaded?) (assoc :load-project-ns? "true"))})}))
 
+(defn- ops?
+  "Whether client's server has the op that runs the tests names names, rather
+  than leaving that to clojure.test."
+  [client names]
+  (ops/supports? client (if (= :failed names) "retest" "test-var-query")))
+
+(defn check-names
+  "Throws ::failed when client's server can't run the tests names names, as
+  run-tests takes them, whatever's in the project."
+  [client names]
+  (let [failed? (= :failed names)]
+    (when (and (not failed?) (some qualified? names) (not-every? qualified? names))
+      (throw (ex-info "Give namespaces or tests to run, not both" {:type ::ops/failed})))
+    (when-not (ops? client names)
+      (cond
+        failed? (throw (ex-info "Rerunning the tests that failed takes cider-nrepl or babashka on the server"
+                                {:type ::ops/failed}))
+        (empty? names) (throw (ex-info "Running every test takes cider-nrepl or babashka on the server; name the namespaces to test"
+                                       {:type ::ops/failed}))))))
+
 (defn run-tests
   "Runs tests in session: those in the namespaces names names, or the tests
   it names, as ns/name, every test in the project when it's empty and the
@@ -318,65 +338,58 @@
   namespace named has none, with a :message saying so then. The :timeout
   covers the whole run, loading the tests too. The :on-response gets a
   Testing line for each namespace, as output, when the server says, as
-  cider-nrepl does."
-  [client session names {:keys [timeout] :as opts}]
+  cider-nrepl does, unless :progress? is false."
+  [client session names {:keys [timeout progress?] :or {progress? true} :as opts}]
+  (check-names client names)
   (let [failed? (= :failed names)
-        ops? (ops/supports? client (if failed? "retest" "test-var-query"))]
-    (when (and (not failed?) (some qualified? names) (not-every? qualified? names))
-      (throw (ex-info "Give namespaces or tests to run, not both" {:type ::ops/failed})))
-    (when-not ops?
-      (cond
-        failed? (throw (ex-info "Rerunning the tests that failed takes cider-nrepl or babashka on the server"
-                                {:type ::ops/failed}))
-        (empty? names) (throw (ex-info "Running every test takes cider-nrepl or babashka on the server; name the namespaces to test"
-                                       {:type ::ops/failed}))))
-    (let [check? (and (not failed?) (seq names))
-          ;; cider-nrepl's orchard finds the project's namespaces.
-          project? (and ops? (not failed?) (empty? names) (ops/supports? client "cider-version"))
-          deadline (when timeout (+ (System/currentTimeMillis) (long (* 1000 timeout))))
-          ;; The timeout left, for what waits on the server.
-          left-ms #(when deadline (max 1 (- deadline (System/currentTimeMillis))))
-          ;; The check, the loading and the eval ones run in a copy.
-          copy (when (or check? project?) (ops/loading-copy client session {:timeout-ms (left-ms)}))
-          report (atom nil)]
-      (try
-        (when check?
-          (when-let [unknown (seq (unknown-tests client copy names {:timeout-ms (left-ms)}))]
-            (throw (ex-info (str "No test called " (str/join ", " unknown)) {:type ::ops/failed}))))
-        (let [loaded? (and project? (load-project! client copy {:timeout-ms (left-ms)}))
-              {:keys [status] :as result}
-              (-> (ops/evaluate-for client
-                                    (test-msg session (when-not ops? copy) names loaded?)
-                                    (cond-> opts
-                                      deadline (assoc :deadline deadline)
-                                      ;; It would cut the report short, which is the eval's value.
-                                      (not ops?) (dissoc :max-output)
-                                      (:on-response opts) (update :on-response comp progress))
-                                    #(cond
-                                       (:summary %) (reset! report (op-report %))
-                                       (and (not ops?) (:value %)) (reset! report (eval-report (:value %)))))
-                  (dissoc :ns))
-              {{:keys [var fail error]} :summary :as report} @report]
-          (cond
-            ;; Only a run that ended by itself, since clojure.test reports
-            ;; an interrupted test as an error and carries on.
-            (not= "ok" status) result
-            report (cond-> (assoc result :report (update report :failures #(->> (locate client session ops? %)
-                                                                                  ;; A second at least, past the deadline.
-                                                                                  (with-causes client session
-                                                                                    (cond-> {}
-                                                                                      deadline (assoc :timeout-ms (max 1000 (left-ms))))))))
-                     (pos? (+ fail error)) (assoc :status "failed")
-                     ;; A source namespace for its tests' one, say.
-                     ;; Not when a fixture failed before them.
-                     (and check? (zero? (+ var fail error))) (assoc :status "failed"
-                                                     :message (str "No tests in " (str/join ", " names))))
-            :else (throw (ex-info "The server didn't run the tests" {:type ::ops/failed}))))
-        (catch clojure.lang.ExceptionInfo e
-          (if (= ::nrepl/timeout (:type (ex-data e)))
-            {:status "timeout" :message (str "Timed out after " timeout "s, loading the tests")}
-            (throw e)))
-        (finally
-          (when copy
-            ;; There's nothing to close when the connection is gone.
-            (try (nrepl/close-session client copy) (catch Exception _ nil))))))))
+        ops? (ops? client names)
+        check? (and (not failed?) (seq names))
+        ;; cider-nrepl's orchard finds the project's namespaces.
+        project? (and ops? (not failed?) (empty? names) (ops/supports? client "cider-version"))
+        deadline (when timeout (+ (System/currentTimeMillis) (long (* 1000 timeout))))
+        ;; The timeout left, for what waits on the server.
+        left-ms #(when deadline (max 1 (- deadline (System/currentTimeMillis))))
+        ;; The check, the loading and the eval ones run in a copy.
+        copy (when (or check? project?) (ops/loading-copy client session {:timeout-ms (left-ms)}))
+        report (atom nil)]
+    (try
+      (when check?
+        (when-let [unknown (seq (unknown-tests client copy names {:timeout-ms (left-ms)}))]
+          (throw (ex-info (str "No test called " (str/join ", " unknown)) {:type ::ops/failed}))))
+      (let [loaded? (and project? (load-project! client copy {:timeout-ms (left-ms)}))
+            {:keys [status] :as result}
+            (-> (ops/evaluate-for client
+                                  (test-msg session (when-not ops? copy) names loaded?)
+                                  (cond-> opts
+                                    deadline (assoc :deadline deadline)
+                                    ;; It would cut the report short, which is the eval's value.
+                                    (not ops?) (dissoc :max-output)
+                                    (:on-response opts) (update :on-response comp (if progress? progress #(dissoc % :test-event))))
+                                  #(cond
+                                     (:summary %) (reset! report (op-report %))
+                                     (and (not ops?) (:value %)) (reset! report (eval-report (:value %)))))
+                (dissoc :ns))
+            {{:keys [var fail error]} :summary :as report} @report]
+        (cond
+          ;; Only a run that ended by itself, since clojure.test reports
+          ;; an interrupted test as an error and carries on.
+          (not= "ok" status) result
+          report (cond-> (assoc result :report (update report :failures #(->> (locate client session ops? %)
+                                                                                ;; A second at least, past the deadline.
+                                                                                (with-causes client session
+                                                                                  (cond-> {}
+                                                                                    deadline (assoc :timeout-ms (max 1000 (left-ms))))))))
+                   (pos? (+ fail error)) (assoc :status "failed")
+                   ;; A source namespace for its tests' one, say.
+                   ;; Not when a fixture failed before them.
+                   (and check? (zero? (+ var fail error))) (assoc :status "failed"
+                                                   :message (str "No tests in " (str/join ", " names))))
+          :else (throw (ex-info "The server didn't run the tests" {:type ::ops/failed}))))
+      (catch clojure.lang.ExceptionInfo e
+        (if (= ::nrepl/timeout (:type (ex-data e)))
+          {:status "timeout" :message (str "Timed out after " timeout "s, loading the tests")}
+          (throw e)))
+      (finally
+        (when copy
+          ;; There's nothing to close when the connection is gone.
+          (try (nrepl/close-session client copy) (catch Exception _ nil)))))))
