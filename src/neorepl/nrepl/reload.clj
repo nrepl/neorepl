@@ -116,6 +116,37 @@
         n (some reloaded-count responses)]
     [(cond-> {} n (assoc :count n)) (concat cleared responses) reloaded-in]))
 
+(def ^:private require-code
+  "Reloads the namespaces it's given the names of, as strings."
+  "(apply require (concat (map symbol %s) [:reload]))")
+
+(def ^:private bb-require-code
+  "What require-code does, for babashka. When loading a namespace fails, bb
+  drops it, or leaves an empty one in its place, and once it loads again
+  what used the old one still does. So the ones that have it as an alias, or
+  refer to its vars, reload after it then. Which ones failed is in a system
+  property, as nothing else tells, though one that's gone did too."
+  "(let [names (map symbol %s)
+         property \"neorepl.failed-reloads\"
+         failed (set (concat (map symbol (.split (or (System/getProperty property) \"\") \" \"))
+                             (remove find-ns names)))
+         again (set (filter failed names))
+         users (when (seq again)
+                 (vec (for [n (all-ns)
+                            :let [uses (concat (vals (ns-aliases n))
+                                               (keep (fn [v] (:ns (meta v))) (vals (ns-refers n))))]
+                            :when (and (not (some #{(ns-name n)} (cons 'user names)))
+                                       (some again (map ns-name uses)))]
+                        (ns-name n))))
+         note (fn [failed] (System/setProperty property (apply str (interpose \" \" failed))))]
+     (try
+       (apply require (concat names users [:reload]))
+       (note (remove (set names) failed))
+       nil
+       (catch Throwable e
+         (note (into failed names))
+         (throw e))))")
+
 (defn reload
   "Reloads code and returns how many namespaces as :count, {:reloaded [the
   namespaces]} when the server says which, and the :output loading them
@@ -145,7 +176,8 @@
            [{:reloaded (vec nses) :count (count nses)}
             (ops/ask client {:op "eval"
                              :ns "user"
-                             :code (format "(apply require (concat (map symbol %s) [:reload]))" (pr-str (vec nses)))}
+                             :code (format (if (get-in client [:versions :babashka]) bb-require-code require-code)
+                                           (pr-str (vec nses)))}
                      opts)]
            (if (ops/supports? client "cider/reload")
              (cider-reload client session opts)

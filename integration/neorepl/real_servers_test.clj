@@ -293,6 +293,21 @@
         (.setLastModified file (System/currentTimeMillis))
         (run :clojure "reload")))))
 
+(deftest reload-after-failure-test
+  (testing "babashka, which drops a namespace that fails to load: what uses it gets the new one"
+    (let [file (io/file (project-dir :bb) "src" "demo" "core.clj")]
+      (try
+        (spit file (str/replace servers/core "(str \"hi \" who)" "nope"))
+        (is (= 1 (:status (run :bb "reload" "demo.core"))))
+        (spit file servers/core)
+        (is (= {:status 0 :out "Reloaded demo.core\n" :err ""} (run :bb "reload" "demo.core")))
+        (spit file (str/replace servers/core "hi " "yo "))
+        (run :bb "reload" "demo.core")
+        (is (str/includes? (:out (run :bb "test" "demo.core-test/greet-test")) "yo you"))
+        (finally
+          (spit file servers/core)
+          (run :bb "reload" "demo.core"))))))
+
 (deftest eval-reload-test
   (testing "cider-nrepl"
     ;; Gone after, so the other tests have the project as it was.
