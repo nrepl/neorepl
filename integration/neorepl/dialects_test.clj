@@ -89,6 +89,19 @@
     (is (= {"greet" :function "when" :macro "map" :function}
            (select-keys (:names (kinds :basilisp)) ["greet" "when" "map"])))))
 
+(deftest reload-test
+  (on-each-server
+   (fn [server]
+     (let [file (io/file (project-dir server) "src" "demo" "core.cljc")
+           code (slurp file)]
+       (try
+         (spit file (str/replace code "hi " "reloaded "))
+         (is (= {:status 0 :out "Reloaded demo.core\n" :err ""} (run server "reload" "demo.core")))
+         (is (= "\"reloaded you\"\n" (:out (run server "eval" "(demo.core/greet \"you\")"))))
+         (finally
+           (spit file code)
+           (run server "reload" "demo.core")))))))
+
 (deftest repl-test
   (on-each-server
    (fn [server]
