@@ -37,7 +37,8 @@ unless the map's other keys say it already, as `err` does for code that
 threw and `failures` for tests that didn't pass.
 
 There are a few exceptions. `--help` prints the help, whatever the format.
-`server` prints its map once the server is up, and exits later, with what
+`test --watch` has no map, as it only prints text, and it doesn't end by
+itself. `server` prints its map once the server is up, and exits later, with what
 ended it. And with `check --fix -` the repaired code goes to standard output
 and the map to standard error.
 

@@ -173,32 +173,39 @@ and the like carry over from one call to the next.")
         (do (report format (sessions/missing sessions-file client session))
             1)))))
 
+(defn print-result
+  "Prints what an evaluation came to, a result as evaluation/evaluate has it,
+  after what printer, a text-printer, has printed of it: what (text result)
+  says, if anything, and on stderr its :message, its :suggestions and that
+  the output was cut at max-output."
+  [printer {:keys [message truncated out] :as result} max-output text]
+  ;; So that a warning after it, or the shell's prompt, gets a line of its
+  ;; own.
+  (printer :end)
+  (when truncated (warn (str "Cut the output at " max-output " characters")))
+  (when-let [text (text result)]
+    (when-not (or (empty? out) (str/ends-with? out "\n"))
+      (newline))
+    (println text))
+  (some-> message warn)
+  (run! warn (render/suggestion-lines (:suggestions result))))
+
 (defn report-run
   "Runs (run client session opts) on the server options point at, in the
   session they name, where opts are evaluation/evaluate's, prints the result
-  in the format they ask for, with (text result) after the output for text,
-  if it says anything, and on stderr, its message and the :suggestions it
-  has, and returns the exit status."
+  in the format they ask for, for text as print-result does, and returns the
+  exit status."
   [run {:keys [session timeout max-output format] :as options} {:keys [dir sessions-file]} text]
   (with-client options dir
     (fn [client]
       (let [printer (if (= "text" format) (evaluation/text-printer) (fn [_]))
-            {:keys [status message truncated out] :as result}
+            {:keys [status] :as result}
             (run client
                  (sessions/ensure! sessions-file client session (replaced-session session))
                  {:timeout timeout
                   :max-output max-output
                   :on-response printer})]
         (if (= "text" format)
-          ;; So that a warning after it, or the shell's prompt, gets a
-          ;; line of its own.
-          (do (printer :end)
-              (when truncated (warn (str "Cut the output at " max-output " characters")))
-              (when-let [text (text result)]
-                (when-not (or (empty? out) (str/ends-with? out "\n"))
-                  (newline))
-                (println text))
-              (some-> message warn)
-              (run! warn (render/suggestion-lines (:suggestions result))))
+          (print-result printer result max-output text)
           (emit format result))
         (exit-status status)))))

@@ -18,7 +18,8 @@
             [neorepl.nrepl.symbols :as symbols]
             [neorepl.render :as render]
             [neorepl.servers :as servers :refer [*dir* project-dir run run-with]]
-            [neorepl.test-server :as test-server :refer [spit-file with-client]]))
+            [neorepl.test-server :as test-server :refer [spit-file with-client]]
+            [neorepl.watch :as watch]))
 
 (def ^:private servers
   "The servers the tests run against, by name, with the build tool that
@@ -292,6 +293,46 @@
         (spit file servers/core)
         (.setLastModified file (System/currentTimeMillis))
         (run :clojure "reload")))))
+
+(deftest watch-test
+  (doseq [server [:clojure :bb]
+          :let [file (io/file (project-dir server) "src" "demo" "core.clj")
+                save! (fn [from to]
+                        (spit file (str/replace servers/core from to))
+                        (.setLastModified file (System/currentTimeMillis)))
+                edits (atom [#(save! "hi " "yo ")
+                             #(save! "(str \"hi \" who))" "(str \"hi \" who)")
+                             #(save! "(str \"hi \" who)" "nope")
+                             #(save! "" "")])
+                await-change watch/await-change]]
+    (testing server
+      (try
+        (let [{:keys [status out err]}
+              ;; Each edit's made once the watch has nothing left to do, and
+              ;; after the last the connection drops, as far as it can tell.
+              (with-redefs [watch/await-change (fn [client dirs before]
+                                                 (if-let [edit (ffirst (swap-vals! edits rest))]
+                                                   (do (edit)
+                                                       (await-change client dirs before))
+                                                   (throw (ex-info "Gone" {:type ::nrepl/disconnected}))))]
+                (run server "test" "--watch" "demo.core-test/greet-test"))
+              passed "Ran 1 test containing 1 assertion.\n0 failures, 0 errors.\n"
+              saved #"\d\d:\d\d:\d\d src.demo.core\.clj changed\n"
+              [started failed unbalanced broken fixed] (str/split out saved)]
+          (is (= 3 status))
+          (is (= (str "Watching src, test for changes, until Ctrl-C\n" passed "\n") started))
+          (is (str/includes? failed "FAIL in demo.core-test/greet-test"))
+          (testing "saying where a file doesn't balance, or what doesn't compile, and running nothing"
+            (is (= ["\n" "\n"] [unbalanced broken]))
+            (is (re-find #"src.demo.core\.clj:\d+:1: Unclosed \(" err))
+            (is (str/includes? err "Unable to resolve symbol: nope")))
+          (testing "and with the new code once it's fixed"
+            (is (= (str "Rerunning 1 test that didn't pass\n" passed passed) fixed))))
+        (finally
+          (save! "" "")
+          (if (= :bb server)
+            (run server "reload" "demo.core" "demo.core-test")
+            (run server "reload")))))))
 
 (deftest reload-after-failure-test
   (testing "babashka, which drops a namespace that fails to load: what uses it gets the new one"

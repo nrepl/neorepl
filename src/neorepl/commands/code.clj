@@ -6,6 +6,7 @@
             [clojure.string :as str]
             [neorepl.cli :as cli]
             [neorepl.command :as command]
+            [neorepl.commands.watch :as watch]
             [neorepl.evaluation :as evaluation]
             [neorepl.hints :as hints]
             [neorepl.lexer :as lexer]
@@ -254,8 +255,15 @@ errors and 3 when there's no server to talk to."
                                                                                {:name name :id id}))
                       0))))))
 
-(def test-options
+(def retest-options
   (concat command/connection-options command/evaluation-options command/common-options))
+
+(def test-options
+  (concat command/connection-options
+          command/evaluation-options
+          [{:long "--watch"
+            :doc "Run them again whenever the code changes, the ones that failed first"}]
+          command/common-options))
 
 (def ^:private test-exit-statuses
   "Exit status: 0 when every test passes, 1 when one doesn't, the tests can't
@@ -281,18 +289,29 @@ didn't pass and how many did. It loads namespaces that aren't loaded yet,
 but not the changes to ones that are, which neorepl load and reload are for.
 Without arguments it runs every test in the project, which takes cider-nrepl
 or babashka on the server. --format edn and json have the counts and what
-each failure expected, got and where."
+each failure expected, got and where.
+
+With --watch it reloads what changed whenever you save a file, reruns the
+tests that didn't pass and, once they do, the rest, until you stop it with
+Ctrl-C. Without cider-nrepl it starts with the code that's loaded, and
+reloads just the files that changed, not the ones that use them."
    test-options
    command/discovery-note
    command/sessions-note
    test-exit-statuses
+   "With --watch only the server ends it, with 3, or Ctrl-C, with 130."
    "Examples:
   neorepl test
   neorepl test my.app-test my.app.db-test
+  neorepl test --watch
   neorepl test --format json my.app-test/start-test"))
 
-(defn test-command [options args ctx]
-  (report-tests (vec args) options ctx))
+(defn test-command [{:keys [format] :as options} args ctx]
+  (if (:watch options)
+    (do (when (not= "text" format)
+          (throw (command/usage-error (str "--watch doesn't go with --format " format))))
+        (watch/watch-tests (vec args) options ctx))
+    (report-tests (vec args) options ctx)))
 
 (def retest-help
   (command/help-text
@@ -300,7 +319,7 @@ each failure expected, got and where."
    "Reruns the tests that didn't pass the last time tests ran on the server, by
 neorepl test, a REPL or an editor. It takes cider-nrepl or babashka on the
 server."
-   test-options
+   retest-options
    command/discovery-note
    command/sessions-note
    test-exit-statuses

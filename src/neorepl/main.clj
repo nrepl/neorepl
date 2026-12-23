@@ -86,7 +86,7 @@ agent and the eval tool see the same *ns*, *1 and *e."
    {:name "reload" :summary "Reload code" :options lookup/reload-options :help lookup/reload-help
     :main lookup/reload-command}
    {:name "test" :summary "Run tests" :options code/test-options :help code/test-help :main code/test-command}
-   {:name "retest" :summary "Rerun the tests that didn't pass" :options code/test-options :help code/retest-help
+   {:name "retest" :summary "Rerun the tests that didn't pass" :options code/retest-options :help code/retest-help
     :main code/retest-command}
    {:name "inspect" :summary "Inspect a value" :options code/inspect-options :help code/inspect-help
     :main code/inspect-command}

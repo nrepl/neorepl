@@ -200,6 +200,11 @@
   [client]
   (first (filter #(ops/supports? client %) ["cider/reload" "cider.clj-reload/reload"])))
 
+(defn reloads-changed?
+  "Whether client's server can reload what changed, as reload-changed does."
+  [client]
+  (some? (clj-reload-op client)))
+
 (defn reload-changed
   "Reloads the namespaces whose files changed since the last time, the ones
   that depend on them after them, with cider-nrepl's clj-reload, which

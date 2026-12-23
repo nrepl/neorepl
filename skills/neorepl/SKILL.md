@@ -101,6 +101,8 @@ them as `suggestions`, each with the code to evaluate for it as its `input`.
 `neorepl pst -s agent` prints the stack trace of the session's last error.
 `neorepl test` prints each failure with what it expected, what it got and
 where, and `neorepl retest -s agent` reruns only the tests that didn't pass.
+Don't run `neorepl test --watch`, which is for people and doesn't end by
+itself.
 
 To see how a function gets called, and what it returns, trace it, run the
 code that calls it, and stop tracing it after. It takes cider-nrepl on the
