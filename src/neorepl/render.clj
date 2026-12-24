@@ -288,6 +288,15 @@
                        (for [[n text] lines]
                          (str "  " (format (str "%" digits "d") n) (if (= n (:line frame)) "> " "  ") text)))))))
 
+(defn examples-text
+  "The examples of a var, from symbols/examples, as code: each after a
+  comment saying which it is, and the URL of their page in one at the end."
+  [{:keys [examples url]}]
+  (str/join "\n\n" (concat (map-indexed (fn [i example]
+                                          (str ";; Example " (inc i) " of " (count examples) "\n" example))
+                                        examples)
+                           [(str ";; " url)])))
+
 (defn references-text
   "Cross-references, from symbols/references, a line each: the function's
   name and where it's defined."

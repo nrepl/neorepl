@@ -127,6 +127,16 @@
      (is (str/starts-with? (:out (run-cljs server "doc" "clj->js")) "cljs.core/clj->js\n"))
      (is (= {:status 0 :out (str (io/file (project-dir server) "src" "demo" "core.cljc") ":3:1\n") :err ""}
             (run-cljs server "where" "demo.core/greet")))
+     (testing "ClojureDocs' examples, the Clojure var's"
+       (is (str/ends-with? (:out (run-cljs server "examples" "map")) "\n;; https://clojuredocs.org/clojure.core/map\n"))
+       (is (= {:status 1 :out "" :err "neorepl: No examples of clj->js from ClojureDocs\n"}
+              (run-cljs server "examples" "clj->js")))
+       (testing "but not a special form's for a var named like one"
+         (run-cljs server "eval" "(require 'cljs.spec.alpha)")
+         ;; Whether ClojureDocs has any depends on how new the server's copy is.
+         (is (re-find #"No examples of cljs.spec.alpha/def|clojuredocs.org/clojure.spec.alpha/def"
+                      (let [{:keys [out err]} (run-cljs server "examples" "cljs.spec.alpha/def")]
+                        (str out err))))))
      (is (str/starts-with? (:out (run-cljs server "complete" "demo.core/gr")) "demo.core/greet"))
      (is (= {:status 0 :out "(let [t (cljs.core/js-this)] t)\n" :err ""}
             (run-cljs server "macroexpand" "(this-as t t)"))))))

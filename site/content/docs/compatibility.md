@@ -25,6 +25,7 @@ does there:
 | `,autoreload` | yes | no | no |
 | `,break`, `,break-at`, `,debug` | yes | no | no |
 | `,trace`, `,profile` | yes | no | no |
+| `,examples` | yes | no | yes, the Clojure var's |
 | `,refs`, `,deps` | yes | no | no |
 | `,ns` and its browser | yes | yes | yes |
 | `,spec` | yes | yes | Clojure's specs only |

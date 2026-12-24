@@ -113,8 +113,8 @@ an Enter typed ahead of the prompt comes as.
 
 ## Commands
 
-Commands start with a comma, the CIDER way: `,doc`, `,source`, `,apropos`,
-`,macroexpand`, `,pst` for the last error's stack trace, `,stacktrace` to
+Commands start with a comma, the CIDER way: `,doc`, `,source`,
+`,examples` for ClojureDocs' examples of a var, `,apropos`, `,macroexpand`, `,pst` for the last error's stack trace, `,stacktrace` to
 browse it, `,reload` for what changed, with `--all` for everything and `--clear` to forget what's loaded first,
 `,autoreload` to reload what changed before each evaluation, `,test`, `,inspect`, `,trace`, `,profile`, `,edit` to open a
 definition in your `$EDITOR`, a copy of it for one in a jar, or with
@@ -264,8 +264,8 @@ A name you bind yourself in what you're typing (e.g. a parameter called
 `name`, or `type` in a `let`) is a local and stays plain, and so does a
 qualified name without an alias, like `clojure.string/join`. neorepl asks
 the server what the names mean after each evaluation, so something you've
-just defined gets its color at the next prompt. The code `,source` and
-`,macroexpand` print gets the same colors, where values stay data.
+just defined gets its color at the next prompt. The code `,source`,
+`,examples` and `,macroexpand` print gets the same colors, where values stay data.
 
 `unresolved` goes by the same names to show the symbols that aren't any of
 them, which is a typo more often than not: `(mapp inc xs)` has `mapp` in
