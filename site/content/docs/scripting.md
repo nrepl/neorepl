@@ -74,6 +74,7 @@ evaluating ones when it doesn't.
 | `inspect` | `text`, the inspector's view, and for code what `eval` has but the `values` |
 | `doc` | `ns`, `name`, `arglists`, `doc`, `file`, `line`, `column`, `macro` for a macro, `special-form` and its `forms` for a special form, `class` for a Java class or member |
 | `source` | `source` |
+| `examples` | `ns`, `name`, `examples`, a list of strings, and the `url` of their page |
 | `where` | `file`, `line`, `column` |
 | `macroexpand` | `expansion` |
 | `complete` | `completions`: maps with `candidate`, `type` and `ns` |
@@ -121,7 +122,7 @@ evaluate first, a require or an import, and one with `replace` and
 |---|---|---|
 | `eval` | `code` | `ns`, `reload`, `timeout`, `session`, `port` |
 | `load` | `file` | `timeout`, `session`, `port` |
-| `doc`, `source`, `where` | `symbol` | `ns`, `session`, `port` |
+| `doc`, `source`, `examples`, `where` | `symbol` | `ns`, `session`, `port` |
 | `refs` | `symbol` | `deps`, `ns`, `session`, `port` |
 | `apropos` | `regex` | `port` |
 | `macroexpand` | `form` | `all`, `ns`, `session`, `port` |

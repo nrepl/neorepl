@@ -130,11 +130,15 @@ neorepl unprofile my.app.db
 ```shell
 neorepl doc clojure.core/update-in
 neorepl source --ns my.app start
+neorepl examples clojure.core/reduce-kv
 neorepl where my.app/start
 neorepl refs my.app/start
 neorepl apropos update
 neorepl macroexpand --all '(-> x (f) (g))'
 ```
+
+`examples` has ClojureDocs' examples of a var of Clojure's, and takes
+cider-nrepl or babashka's server.
 
 `refs` lists the functions that use a function, with where each is, from the
 project's code that's loaded: look before changing what it takes or returns.

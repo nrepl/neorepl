@@ -695,6 +695,26 @@
       (is (= {:status 1 :out "" :err "neorepl: Cross-references take cider-nrepl on the server\n"}
              (apply run-command args))))))
 
+(deftest examples-test
+  (testing "takes cider-nrepl, which the integration tests have"
+    (is (= {:status 1 :out "" :err "neorepl: ClojureDocs examples take cider-nrepl on the server\n"}
+           (run-command "examples" "map"))))
+  (testing "found and not"
+    (with-redefs [symbols/examples (fn [_ sym _]
+                                     (when (= "inc" sym)
+                                       {:ns "clojure.core" :name "inc" :examples ["(inc 1)"]
+                                        :url "https://clojuredocs.org/clojure.core/inc"}))]
+      (is (= {:status 0 :out ";; Example 1 of 1\n(inc 1)\n\n;; https://clojuredocs.org/clojure.core/inc\n" :err ""}
+             (run-command "examples" "inc")))
+      (is (= {:status "ok" :ns "clojure.core" :name "inc" :examples ["(inc 1)"]
+              :url "https://clojuredocs.org/clojure.core/inc"}
+             (edn/read-string (:out (run-command "examples" "inc" "--format" "edn")))
+             (json/read-str (:out (run-command "examples" "inc" "--format" "json")))))
+      (is (= {:status 1 :out "" :err "neorepl: No examples of dec from ClojureDocs\n"}
+             (run-command "examples" "dec")))
+      (is (= {:status "not-found" :message "No examples of dec from ClojureDocs"}
+             (edn/read-string (:out (run-command "examples" "dec" "--format" "edn"))))))))
+
 (deftest reload-test
   (is (= {:status 0 :out "Reloaded clojure.set\n" :err ""} (run-command "reload" "clojure.set")))
   (let [{:keys [status err]} (run-command "reload" "no.such.ns")]
@@ -1100,6 +1120,7 @@
                [(into ["doc" "map"] server) 0 "ok" #{:ns :name :arglists}]
                [(into ["doc" "no-such-thing"] server) 1 "not-found" #{:message}]
                [(into ["source" "when"] server) 0 "ok" #{:source}]
+               [(into ["examples" "map"] server) 1 "error" #{:message}]
                [(into ["where" "map"] server) 0 "ok" #{:file :line}]
                [(into ["complete" "mapc"] server) 0 "ok" #{:completions}]
                [(into ["complete" "no-such-thing"] server) 1 "not-found" #{:message}]
@@ -1162,6 +1183,7 @@
     ["repl" "--help"] "Usage: neorepl [repl]"
     ["doc" "--help"] "Usage: neorepl doc"
     ["source" "--help"] "Usage: neorepl source"
+    ["examples" "--help"] "Usage: neorepl examples"
     ["complete" "--help"] "Usage: neorepl complete"
     ["apropos" "--help"] "Usage: neorepl apropos"
     ["macroexpand" "--help"] "Usage: neorepl macroexpand"
