@@ -126,6 +126,11 @@ And a failure comes with what the run of neorepl before it exited with and
 printed to stderr, as `test-server/run-in` keeps it. When a flake shows up
 again with that in the log, fix it or add what it said here.
 
+`kill-test` did, on bb 1.13.227 on macOS: the eval after the kill printed its
+value, `1`, and then timed out after 5 seconds, as did interrupting it. So
+the session was free again, and what went missing was the server's `done`,
+which makes a slow machine an unlikely cause.
+
 On bb, `SocketException` traces from `nREPL-session` show up in the test
 output. They're [babashka#2227](https://github.com/babashka/babashka/issues/2227),
 not a failure.
