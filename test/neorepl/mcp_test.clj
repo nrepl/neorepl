@@ -84,7 +84,7 @@
      (testing "the curated tools"
        (send {:id 4 :method "tools/list"})
        (let [tools (get-in (receive) [:result :tools])]
-         (is (= ["eval" "load" "doc" "source" "where" "refs" "apropos" "macroexpand" "reload" "test" "retest"
+         (is (= ["eval" "load" "doc" "source" "examples" "where" "refs" "apropos" "macroexpand" "reload" "test" "retest"
                  "pst" "interrupt" "check" "ports"]
                 (map :name tools)))
          (is (every? (comp #{"object"} :type :inputSchema) tools))
@@ -94,6 +94,7 @@
                    "load" [{:file "string" :port "integer" :session "string" :timeout "number"} ["file"]]
                    "doc" [{:ns "string" :port "integer" :session "string" :symbol "string"} ["symbol"]]
                    "source" [{:ns "string" :port "integer" :session "string" :symbol "string"} ["symbol"]]
+                   "examples" [{:ns "string" :port "integer" :session "string" :symbol "string"} ["symbol"]]
                    "where" [{:ns "string" :port "integer" :session "string" :symbol "string"} ["symbol"]]
                    "refs" [{:deps "boolean" :ns "string" :port "integer" :session "string" :symbol "string"} ["symbol"]]
                    "apropos" [{:port "integer" :regex "string"} ["regex"]]

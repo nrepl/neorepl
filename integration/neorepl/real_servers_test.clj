@@ -231,6 +231,30 @@
     (is (= {:status 1 :out "" :err "neorepl: Cross-references take cider-nrepl on the server\n"}
            (run :bb "refs" "demo.core/greet")))))
 
+(deftest examples-test
+  (testing "cider-nrepl, with the copy of ClojureDocs it brings"
+    (let [{:keys [status out]} (run :clojure "examples" "reduce-kv")]
+      (is (zero? status))
+      (is (str/starts-with? out ";; Example 1 of "))
+      (is (str/ends-with? out "\n\n;; https://clojuredocs.org/clojure.core/reduce-kv\n")))
+    (testing "for an alias, and a special form"
+      (doseq [[args the-ns the-name] [[["--ns" "clojure.test" "str/replace"] "clojure.string" "replace"]
+                                      [["if"] "clojure.core" "if"]]]
+        (let [{:keys [ns name examples]} (json/read-str (:out (apply run :clojure "examples" "--format" "json" args)))]
+          (is (= [the-ns the-name] [ns name]))
+          (is (every? string? examples))
+          (is (seq examples)))))
+    (is (= {:status 1 :out "" :err "neorepl: No examples of demo.core/greet from ClojureDocs\n"}
+           (run :clojure "examples" "demo.core/greet")))
+    (is (= {:status 1 :out "" :err "neorepl: Nothing called no-such-thing in user\n"}
+           (run :clojure "examples" "no-such-thing"))))
+  (testing "babashka, with a copy it downloads the first time"
+    ;; 1.13.227's fails for some vars, map and others.
+    (is (str/ends-with? (:out (run :bb "examples" "clojure.string/triml"))
+                        "\n\n;; https://clojuredocs.org/clojure.string/triml\n"))
+    (is (= {:status 1 :out "" :err "neorepl: No examples of demo.core/greet from ClojureDocs\n"}
+           (run :bb "examples" "demo.core/greet")))))
+
 (deftest reload-test
   (let [file (io/file (project-dir :clojure) "src" "demo" "core.clj")
         ;; Newer than clj-reload's last look, as in eval-reload-test.

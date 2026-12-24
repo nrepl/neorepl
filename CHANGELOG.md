@@ -10,6 +10,7 @@
 - [#144](https://github.com/nrepl/neorepl/pull/144): `test` and `,test` show the frames of a ClojureScript test's error, down to the test, the way `pst` has them.
 - [#145](https://github.com/nrepl/neorepl/pull/145): On Windows, `neorepl` and `neorepl server` start the Clojure CLI when it's the PowerShell module, through PowerShell.
 - [#153](https://github.com/nrepl/neorepl/pull/153): `neorepl test --watch` reloads what changed whenever you save a file, reruns the tests that didn't pass and, once they do, the rest.
+- [#155](https://github.com/nrepl/neorepl/pull/155): `neorepl examples`, `,examples` and an MCP tool show ClojureDocs' examples of a var, with cider-nrepl or babashka on the server.
 
 ### Changes
 

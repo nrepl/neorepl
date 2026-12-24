@@ -369,3 +369,8 @@
              (render/reload-text {:reloaded (pop names) :count 10})))
       (is (= "warned\nReloaded 11 namespaces"
              (render/reload-text {:reloaded names :count 11 :output "warned\n"}))))))
+
+(deftest examples-text-test
+  (is (= ";; Example 1 of 2\n(inc 1)\n\n;; Example 2 of 2\n(inc 2)\n;;=> 3\n\n;; https://clojuredocs.org/clojure.core/inc"
+         (render/examples-text {:ns "clojure.core" :name "inc" :examples ["(inc 1)" "(inc 2)\n;;=> 3"]
+                                :url "https://clojuredocs.org/clojure.core/inc"}))))

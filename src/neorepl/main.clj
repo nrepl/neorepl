@@ -65,6 +65,8 @@ agent and the eval tool see the same *ns*, *1 and *e."
     :main (lookup/lookup-command "doc")}
    {:name "source" :summary "Show a var's source" :options lookup/lookup-options :help lookup/source-help
     :main (lookup/lookup-command "source")}
+   {:name "examples" :summary "Show ClojureDocs' examples of a var" :options lookup/lookup-options :help lookup/examples-help
+    :main (lookup/lookup-command "examples")}
    {:name "complete" :summary "List completions" :options lookup/lookup-options :help lookup/complete-help
     :main lookup/complete-command}
    {:name "apropos" :summary "Find vars by name" :options lookup/apropos-options :help lookup/apropos-help

@@ -126,12 +126,33 @@
                "neorepl.sample-suite/erring" (transport/respond-to msg :status "done" :ns "neorepl.sample-suite"
                                                                    :name "erring" :file "file:/src/neorepl/sample_suite.clj"
                                                                    :line 14)
+               ;; As a ClojureScript session has it.
+               "cljs-map" (transport/respond-to msg :status "done" :ns "cljs.core" :name "map")
+               "demo/if" (transport/respond-to msg :status "done" :ns "demo.core" :name "if")
                ;; Says which session it was asked in.
                "session" (transport/respond-to msg :status "done" :ns "user" :name "session"
                                                :doc (:session msg))
                (transport/respond-to msg :status ["done" "no-info"]))
       "complete" (transport/respond-to msg :status "done"
                                        :completions [{:candidate "map" :type "function" :ns "clojure.core"}])
+      ;; Looks sym up in Clojure, saying no-doc for one that's not there and
+      ;; for one ClojureDocs doesn't have.
+      "clojuredocs-lookup" (case [(:ns msg) sym]
+                             (["user" "map"] ["clojure.core" "clojure.core/map"])
+                             (transport/respond-to msg :status "done"
+                                                   :clojuredocs {:ns "clojure.core" :name "map" :type "function"
+                                                                 :href "/clojure.core/map" :notes []
+                                                                 :examples ["\n  \n  (map inc [1])\r\n;;=> (2)\n\n" "(map + [1] [2])"]})
+                             ["user" "mapv"]
+                             (transport/respond-to msg :status "done"
+                                                   :clojuredocs {:ns "clojure.core" :name "mapv" :href "/clojure.core/mapv"
+                                                                 :examples []})
+                             ;; A special form whatever the namespace.
+                             (["user" "if"] ["demo.core" "if"])
+                             (transport/respond-to msg :status "done"
+                                                   :clojuredocs {:ns "clojure.core" :name "if" :href "/clojure.core/if"
+                                                                 :examples ["(if 1 2)"]})
+                             (transport/respond-to msg :status ["done" "no-doc"]))
       ;; Nothing for a var they don't know.
       "fn-refs" (transport/respond-to msg (cond-> {:status "done"}
                                             (= "greet" sym)
@@ -256,7 +277,8 @@
                                                          "ns-vars-with-meta" {} "spec-list" {} "spec-example" {}
                                                          "macroexpand" {} "analyze-last-stacktrace" {} "test-stacktrace" {}
                                                          "refresh" {} "refresh-all" {} "refresh-clear" {} "test-var-query" {} "retest" {}
-                                                         "inspect-last-exception" {} "fn-refs" {} "fn-deps" {}}
+                                                         "inspect-last-exception" {} "fn-refs" {} "fn-deps" {}
+                                                         "clojuredocs-lookup" {}}
                                           ;; As cider-nrepl says which it is.
                                           :describe-fn (fn [_] {:cider-version {:version-string "0.63.1"}})})
 
@@ -284,6 +306,30 @@
             (testing "and nothing called that"
               (is (thrown-with-msg? clojure.lang.ExceptionInfo #"^Nothing called lonely in demo.core$"
                                     (symbols/references client "lonely" ctx false))))))
+        (testing "ClojureDocs' examples, without the blank lines around them"
+          (let [examples {:ns "clojure.core" :name "map"
+                          :examples ["  (map inc [1])\n;;=> (2)" "(map + [1] [2])"]
+                          :url "https://clojuredocs.org/clojure.core/map"}]
+            (is (= examples (symbols/examples client "map" user)))
+            (testing "of the Clojure var for ClojureScript's"
+              (is (= examples (symbols/examples client "cljs-map" {:ns "cljs.user"})))))
+          (testing "none for a var without any, one it doesn't have, or a class"
+            (is (nil? (symbols/examples client "mapv" user)))
+            (is (nil? (symbols/examples client "made-at-the-repl" user)))
+            (is (nil? (symbols/examples client "String" user))))
+          (testing "nor a special form's for a var named like one"
+            (is (nil? (symbols/examples client "demo/if" user))))
+          (testing "which a server without its copy of ClojureDocs says for everything, as babashka's does offline"
+            (let [ask ops/ask]
+              (with-redefs [ops/ask (fn [client msg opts]
+                                      (if (= "clojuredocs-lookup" (:op msg))
+                                        [{:status ["done" "no-doc"]}]
+                                        (ask client msg opts)))]
+                (is (thrown-with-msg? clojure.lang.ExceptionInfo #"^The server couldn't get its copy of ClojureDocs"
+                                      (symbols/examples client "map" user))))))
+          (testing "and nothing called that"
+            (is (thrown-with-msg? clojure.lang.ExceptionInfo #"^Nothing called no-such-thing in user$"
+                                  (symbols/examples client "no-such-thing" user)))))
         (testing "cider-nrepl's ops come first"
           (is (= {:ns "clojure.core" :name "map" :arglists ["[f]" "[f coll]"] :doc "Cider's map."
                   :file (str (io/file "/tmp/a b/core.clj")) :line 1}

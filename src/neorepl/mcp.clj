@@ -229,6 +229,7 @@
                                                  %3))))))}
    (symbol-tool "doc" "Show a var's arglists and documentation.")
    (symbol-tool "source" "Show a var's source.")
+   (symbol-tool "examples" "Show ClojureDocs' examples of using a var of Clojure's. Takes cider-nrepl or babashka's server.")
    (symbol-tool "where" "Show the file and line a var is defined at.")
    (-> (symbol-tool "refs" "List the functions that use a var, or with deps, the ones it uses, each with where it's defined, in the project's code that's loaded. Takes cider-nrepl.")
        (assoc-in [:inputSchema :properties :deps] {:type "boolean" :description "List the functions the var uses instead"})

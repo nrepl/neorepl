@@ -43,6 +43,11 @@
     :text :source
     :code? true
     :none (fn [{:keys [ns]} sym] (str "No source for " sym " in " ns))}
+   {:name "examples" :arg "SYM" :help "Show ClojureDocs' examples of SYM"
+    :find (fn [client ctx sym] (symbols/examples client sym ctx))
+    :text render/examples-text
+    :code? true
+    :none (fn [_ sym] (str "No examples of " sym " from ClojureDocs"))}
    {:name "apropos" :key :vars :arg "REGEX" :help "List the vars whose names match REGEX"
     :find (fn [client ctx regex] (not-empty (symbols/apropos client regex (select-keys ctx [:tooling?]))))
     :text render/apropos-text

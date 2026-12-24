@@ -1,6 +1,6 @@
 (ns neorepl.commands.lookup
-  "The commands that ask the server about code: doc, source, where, refs,
-  complete, apropos, macroexpand and pst, and the ones that change how it
+  "The commands that ask the server about code: doc, source, examples, where,
+  refs, complete, apropos, macroexpand and pst, and the ones that change how it
   runs, reload, trace and profile."
   (:require [clojure.string :as str]
             [neorepl.command :as command]
@@ -94,6 +94,22 @@ and 3 when there's no server to talk to."
    "Examples:
   neorepl source when
   neorepl source --ns my.app my.app/start"))
+
+(def examples-help
+  (command/help-text
+   "Usage: neorepl examples [options] SYM"
+   "Prints the examples ClojureDocs, https://clojuredocs.org, has of SYM, a var
+of Clojure's or of some of its contrib libraries, or a special form. It
+takes cider-nrepl on the server, which brings a copy of them, or babashka's,
+which downloads one the first time. In a ClojureScript session they're the
+Clojure var's."
+   lookup-options
+   command/discovery-note
+   "Exit status: 0 when there are examples, 1 when there are none or the server
+can't look, 2 on usage errors and 3 when there's no server to talk to."
+   "Examples:
+  neorepl examples reduce-kv
+  neorepl examples --format json clojure.string/replace"))
 
 (def complete-help
   (command/help-text

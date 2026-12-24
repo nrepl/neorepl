@@ -58,6 +58,12 @@
       (is (thrown-with-msg? clojure.lang.ExceptionInfo #"^Cross-references take cider-nrepl on the server$"
                             (symbols/references client "greet" user false))))))
 
+(deftest examples-test
+  (testing "takes cider-nrepl, which cider-test fakes"
+    (with-client [client {:port *port*}]
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"^ClojureDocs examples take cider-nrepl on the server$"
+                            (symbols/examples client "map" user))))))
+
 (deftest complete-test
   (with-client [client {:port *port*}]
     ;; Only the JVM's nREPL says what type a candidate is.

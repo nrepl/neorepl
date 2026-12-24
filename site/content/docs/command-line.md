@@ -78,6 +78,19 @@ neorepl source --ns my.app my.app/start
 neorepl pst --format json
 ```
 
+`neorepl examples` shows [ClojureDocs](https://clojuredocs.org)' examples of
+a var, or a special form, with the address of their page at the end. It's
+`,examples` in the REPL. ClojureDocs covers Clojure's own namespaces and a
+few of its contrib libraries, like core.async, and in ClojureScript you get
+the examples of the Clojure var, if the server has its namespace loaded in
+Clojure too, which it may not for core.async. It takes cider-nrepl on the server, which
+brings a copy of the examples, so it works offline. babashka's server
+downloads one the first time you ask:
+
+```shell
+neorepl examples reduce-kv
+```
+
 ## Reloading code
 
 `neorepl reload` reloads the namespaces you name, as `require` does with

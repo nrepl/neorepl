@@ -37,8 +37,8 @@ way the other commands do. With Claude Code:
 claude mcp add neorepl -- neorepl mcp
 ```
 
-Its tools are `eval`, `load`, `doc`, `source`, `where`, `refs`, `apropos`,
-`macroexpand`, `reload`, `test`, `retest`, `pst`, `interrupt`, `check` and
+Its tools are `eval`, `load`, `doc`, `source`, `examples`, `where`, `refs`,
+`apropos`, `macroexpand`, `reload`, `test`, `retest`, `pst`, `interrupt`, `check` and
 `ports`, with `check` taking a `fix` argument for `--fix` and `refs` a `deps`
 one for `--deps`, and they share the CLI's sessions, the one called `agent`
 unless a call names another, so `neorepl eval --session agent` and the `eval`

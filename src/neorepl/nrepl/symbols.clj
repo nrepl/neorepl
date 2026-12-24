@@ -126,6 +126,45 @@
          (throw (ex-info (str "Nothing called " sym " in " (:ns ctx)) {:type ::ops/failed})))
        found))))
 
+(defn examples
+  "The examples ClojureDocs has of what sym names where ctx says, by
+  cider-nrepl's clojuredocs-lookup, which looks in a copy that comes with
+  it, or that babashka's server downloads the first time: a map with the
+  :ns and :name, the :examples, a string each, and the :url of its page.
+  Nil when it has none. A ClojureScript var gets the ones of the Clojure
+  var it takes after. Throws ::failed when there's nothing called sym, or
+  the server has no copy to look in, neither of which the op tells from
+  there being no examples."
+  ([client sym ctx] (examples client sym ctx {}))
+  ([client sym ctx opts]
+   (let [op (or (first (filter #(ops/supports? client %) ["cider/clojuredocs-lookup" "clojuredocs-lookup"]))
+                (throw (ex-info "ClojureDocs examples take cider-nrepl on the server" {:type ::ops/failed})))
+         ;; It resolves sym in Clojure whatever the session's language.
+         entry (fn [ns sym] (some :clojuredocs (ops/ask client {:op op :ns ns :sym sym} opts)))
+         {:keys [ns name examples href]}
+         (or (entry (:ns ctx) sym)
+             (let [{:keys [ns name] :as found} (info client sym ctx opts)]
+               (when-not found
+                 (throw (ex-info (str "Nothing called " sym " in " (:ns ctx)) {:type ::ops/failed})))
+               (or (when ns
+                     ;; Qualified, or def would be the special form for my.app/def.
+                     (let [ns (str/replace ns #"^cljs\." "clojure.")]
+                       (entry ns (str ns "/" name))))
+                   ;; ClojureDocs has if, so a server without it has nothing.
+                   (when-not (entry "user" "if")
+                     (throw (ex-info "The server couldn't get its copy of ClojureDocs, which babashka's downloads the first time"
+                                     {:type ::ops/failed}))))))]
+     (when (seq examples)
+       {:ns ns
+        :name name
+        :examples (mapv #(-> %
+                             (str/replace #"\r\n?" "\n")
+                             ;; Blank lines before the first, keeping its indentation.
+                             (str/replace #"\A(?:[ \t]*\n)+" "")
+                             str/trimr)
+                        examples)
+        :url (str "https://clojuredocs.org" href)}))))
+
 (defn complete
   "The completions for prefix where ctx says, as maps with the :candidate
   and, when the server says, its :type and :ns."
